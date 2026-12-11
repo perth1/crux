@@ -585,9 +585,13 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
 ## 12. Roadmap (ประมาณ 9–10 สัปดาห์ ทำพาร์ทไทม์)
 
 ### Phase 0 — Setup (สัปดาห์ 1)
-- [ ] Monorepo, Next.js + Tailwind + shadcn, FastAPI skeleton + `/health`, Supabase project, CI  _(ทำในเครื่องเสร็จแล้ว — เหลือสร้าง Supabase cloud project + push ให้ CI รัน)_
+- [x] Monorepo, Next.js + Tailwind + shadcn, FastAPI skeleton + `/health`, Supabase project, CI
 - [x] Design tokens + `AppShell` + dark mode
-- [ ] **Acceptance:** Deploy ได้ทั้ง 3 ส่วน, CI เขียว
+- [x] **Acceptance:** Deploy ได้ทั้ง 3 ส่วน, CI เขียว
+  - Web: Vercel (`apps/web`) — `GET /api/health` → `{"status":"ok"}` ครบ web / supabase / quant
+  - Quant: Railway (Dockerfile, `services/quant`, watch path `/services/quant/**`) — `/health` public, `/v1/*` ต้องมี `X-Internal-Key`
+  - Supabase: cloud project (ap-northeast-1) linked ผ่าน CLI — schema เริ่ม Phase 1
+  - CI: GitHub Actions jobs `web` + `quant` เขียว
 
 ### Phase 1 — Auth & Portfolios (สัปดาห์ 2)
 - [ ] Supabase Auth (magic link + Google), `profiles` auto-create trigger

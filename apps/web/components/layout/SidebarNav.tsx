@@ -15,10 +15,10 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const enabled = item.phase <= CURRENT_PHASE;
   const active = enabled && pathname === item.href;
   const classes = cn(
-    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+    "flex h-control items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-(--duration-fast)",
     active
       ? "bg-sidebar-accent text-sidebar-accent-foreground"
-      : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+      : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
     !enabled && "pointer-events-none opacity-50",
   );
 
@@ -43,15 +43,15 @@ export function SidebarNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex h-full flex-col gap-6" aria-label="เมนูหลัก">
-      <div className="flex flex-col gap-1">
+    <nav className="flex h-full flex-col gap-4" aria-label="เมนูหลัก">
+      <div className="flex flex-col gap-0.5">
         {GLOBAL_NAV.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <p className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <div className="flex flex-col gap-0.5">
+        <p className="px-2.5 pb-1 type-label text-muted-foreground">
           พอร์ตที่เลือก
         </p>
         {PORTFOLIO_NAV.map((item) => (
@@ -59,7 +59,7 @@ export function SidebarNav() {
         ))}
       </div>
 
-      <div className="mt-auto flex flex-col gap-1">
+      <div className="mt-auto flex flex-col gap-0.5">
         {FOOTER_NAV.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}

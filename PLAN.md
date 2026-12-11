@@ -446,46 +446,42 @@ X-Internal-Key: <secret>
 - **Light + Dark mode** ตั้งแต่วันแรก (CSS variables)
 
 ### 8.2 Tokens
-Source of truth: `apps/web/app/tokens.css` (map เข้า Tailwind ใน `globals.css` และ alias ให้ตัวแปรของ shadcn)
-```css
-:root {
-  /* Neutral */
-  --bg: #FFFFFF;  --surface: #F7F8FA;  --surface-hover: #F2F4F7;  --border: #E4E7EC;
-  --text: #101828; --text-muted: #667085;
-  /* Brand */
-  --primary: #1F4FD1; --primary-fg: #FFFFFF;
-  /* Semantic (สีขึ้น-ลง) */
-  --gain: #0F7A57; --loss: #C4320A; --warning: #B54708; --info: #1F4FD1;
-  /* Asset class (categorical) */
-  --ac-th-equity: #1F4FD1; --ac-us-equity: #7A5AF8; --ac-gold: #B07503;
-  --ac-crypto: #0E9384;    --ac-cash: #7D8799;
-  /* Radius / Spacing (4px scale) */
-  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
-}
-.dark {
-  --bg: #0B0F17; --surface: #121826; --surface-hover: #1A2233; --border: #232B3B;
-  --text: #F2F4F7; --text-muted: #98A2B3;
-  --primary: #528BFF; --primary-fg: #0B0F17;
-  --gain: #32D583; --loss: #F97066; --warning: #F79009; --info: #528BFF;
-  --ac-th-equity: #528BFF; --ac-gold: #CA8504; --ac-cash: #98A2B3;
-}
-```
-- ตรวจ contrast ทุกคู่สีด้วย `pnpm --filter web check:contrast` (รันใน CI): ข้อความ ≥ 4.5:1, สีกราฟ/UI ≥ 3:1 บน bg, surface, surface-hover
-- ค่าที่ปรับจากร่างแรกเพราะไม่ผ่าน WCAG AA (Phase 0):
-  | Token | ร่างแรก | ปรับเป็น | เหตุผล |
-  |---|---|---|---|
-  | `--gain` (light) | #12805C | #0F7A57 | 4.47:1 บน surface-hover |
-  | `--ac-gold` (light) | #CA8504 | #B07503 | 2.88:1 บน surface |
-  | `--ac-cash` (light) | #98A2B3 | #7D8799 | 2.42:1 บน surface |
-  | `--primary`, `--info`, `--ac-th-equity` (dark) | #1F4FD1 | #528BFF | 2.62:1 บน surface |
-  | `--primary-fg` (dark) | #FFFFFF | #0B0F17 | ให้อ่านได้บน primary สีอ่อนลง |
-  | `--warning` (dark) | #B54708 | #F79009 | 3.27:1 บน surface |
-  | `--surface-hover` | — | ใหม่ | สีพื้นหลังเมื่อ hover/active |
+Source of truth: `apps/web/app/tokens.css` (light `:root` + `.dark`) → map เข้า Tailwind ใน `globals.css` (`@theme inline`) และ alias ให้ตัวแปรของ shadcn
+ดูทุก token ได้ที่หน้า `/design` (style guide ภายใน)
 
-### 8.3 Typography
-- Font: **Inter** (Latin) + **IBM Plex Sans Thai** (ไทย)
-- ตัวเลขทุกจุดใช้ `font-variant-numeric: tabular-nums` (ตัวเลขเรียงตรงหลัก)
-- Scale: 12 / 14 (body) / 16 / 20 / 24 / 32 (KPI)
+| กลุ่ม | Tokens | Light | Dark |
+|---|---|---|---|
+| Neutrals (slate) | `bg`, `surface`, `surface-hover`, `surface-raised`, `surface-selected`, `border`, `border-strong` (form control ≥ 3:1), `divider`, `text`, `text-muted`, `text-disabled` | `#ffffff` / `#f8fafc` / `#0f172b` | `#0b0f1a` / `#121826` / `#f1f5f9` |
+| Interaction (brand **indigo-600**) | `primary` (fill), `primary-hover`, `primary-active`, `primary-fg`, `primary-text` (Tailwind: `text-brand`), `primary-subtle(-fg)`, `focus-ring`, `overlay` | `#4f39f6` | fill คง `#4f39f6`, ข้อความ/ลิงก์ `#8b95ff` |
+| Alert | `success` emerald · `warning` amber · `danger` red · `info` **sky** (ไม่ชนกับ brand) — แต่ละตัวมี `-subtle` (bg) และ `-border`; `danger-solid` สำหรับปุ่มลบ | shade 700 | shade 400 |
+| Market | `gain` / `loss` (+ `-subtle`) — ใช้คู่กับ ▲▼ และ +/− เสมอ | emerald-700 / red-700 | emerald-400 / red-400 |
+| Asset class (ลำดับคงที่) | `ac-th-equity` indigo · `ac-us-equity` navy/blue · `ac-gold` yellow · `ac-crypto` teal · `ac-cash` slate | `#4f39f6` `#1c398e` `#a65f00` `#009689` `#45556c` | `#7c86ff` `#8ec5ff` `#fdc700` `#00bba7` `#62748e` |
+| Chart | `chart-grid`, `chart-axis`, `chart-crosshair`, `chart-benchmark` (เส้นประ), sequential `seq-1…5` (indigo), diverging `div-neg-2 … div-mid … div-pos-2` (orange ↔ indigo, สำหรับ correlation) | | |
+| Elevation | `elevation-raised` / `elevation-overlay` → Tailwind `shadow-raised` / `shadow-overlay` (ใช้เฉพาะ layer ที่ลอย) | | |
+
+- `pnpm --filter web check:contrast` (รันใน CI) ตรวจ 2 อย่าง:
+  1. WCAG AA — ข้อความ ≥ 4.5:1 บนทุก surface และบน subtle bg ของตัวเอง; border ของ form control, focus ring, สีกราฟ ≥ 3:1
+  2. Color-vision — สี asset class ทั้ง 5 ต้องห่างกัน OKLab ΔE ≥ 0.10 ทั้งตาปกติและเมื่อจำลอง protanopia / deuteranopia (Machado 2009)
+- ประวัติ: Phase 0 ใช้ primary น้ำเงิน `#1F4FD1` + Inter/IBM Plex Sans Thai → เปลี่ยนเป็น indigo-600 + Roboto/Noto Sans Thai + compact density ก่อนเริ่ม Phase 1
+
+### 8.3 Typography & Density
+- Font: **Roboto** (Latin + ตัวเลข) + **Noto Sans Thai** (ไทย) — variable fonts ผ่าน `next/font`
+- ตัวเลขทุกจุดใช้ `font-variant-numeric: tabular-nums` (class `num`)
+- Compact (Bloomberg-style) — body 13px; line-height ≥ 1.45 สำหรับข้อความที่อาจมีภาษาไทย (สระ/วรรณยุกต์บน-ล่าง)
+- Type roles (ใช้แทนการเลือก size/weight เอง):
+  | Role | px / line-height · weight | ใช้กับ |
+  |---|---|---|
+  | `type-h1` | 22 / 32 · 600 | หัวข้อหน้า |
+  | `type-h2` | 18 / 26 · 600 | หัวข้อส่วน |
+  | `type-h3` | 14 / 22 · 600 | หัวข้อการ์ด/panel |
+  | `type-body` | 13 / 20 · 400 | เนื้อหา, ตาราง (ค่า default ของ body) |
+  | `type-label` | 12 / 18 · 500 | label ฟอร์ม, หัวตาราง |
+  | `type-caption` | 12 / 18 · 400 | คำอธิบายประกอบ |
+  | `type-micro` | 11 / 16 · 400 | ตัวเลข/อังกฤษเท่านั้น (แกนกราฟ) — ห้ามใช้กับภาษาไทย |
+  | `type-kpi` / `type-kpi-sm` | 28 / 36 · 18 / 26 · 600 + tnum | ตัวเลข KPI |
+- Density (Tailwind spacing tokens): แถวตาราง `h-row` 28px (`h-row-lg` 32px), ปุ่ม/อินพุต `h-control` 32px (`-sm` 28, `-lg` 36), topbar `h-topbar` 44px, sidebar `w-sidebar` 216px
+- Radius: 4 / 6 / 8 / 12px (`rounded-sm/md/lg/xl`)
+- Motion: `--duration-fast` 100ms, `--duration-base` 160ms, `ease-standard`; ปิดอัตโนมัติเมื่อ `prefers-reduced-motion`
 - Number formatting (util กลาง `formatNumber`, `formatPercent`, `formatTHB`):
   - เงิน: `1,234,567.89 บาท`
   - % และอัตราส่วน: ทศนิยม 2 ตำแหน่ง `5.50%`, `Sharpe 0.85`
@@ -587,6 +583,7 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
 ### Phase 0 — Setup (สัปดาห์ 1)
 - [x] Monorepo, Next.js + Tailwind + shadcn, FastAPI skeleton + `/health`, Supabase project, CI
 - [x] Design tokens + `AppShell` + dark mode
+- [x] Design foundations (ก่อน Phase 1): Roboto + Noto Sans Thai, brand indigo-600, compact density, alert/market/chart tokens, contrast + color-vision check ใน CI
 - [x] **Acceptance:** Deploy ได้ทั้ง 3 ส่วน, CI เขียว
   - Web: Vercel (`apps/web`) — `GET /api/health` → `{"status":"ok"}` ครบ web / supabase / quant
   - Quant: Railway (Dockerfile, `services/quant`, watch path `/services/quant/**`) — `/health` public, `/v1/*` ต้องมี `X-Internal-Key`

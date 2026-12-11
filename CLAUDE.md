@@ -6,6 +6,7 @@
 - ตัวเลขแสดงผลผ่าน `apps/web/lib/format` เท่านั้น (คอมมาหลักพัน, ทศนิยม 2 ตำแหน่ง) และใส่ class `num` (tabular-nums)
 - สีและ spacing ใช้ design tokens เท่านั้น (`apps/web/app/tokens.css` → Tailwind classes เช่น `text-gain`, `bg-ac-gold`) ห้าม hard-code hex
   - แก้ tokens แล้วต้องรัน `pnpm --filter web check:contrast` ให้ผ่าน
+- ตัวอักษรใช้ type roles (`type-h1` … `type-caption`, `type-kpi`) และ density tokens (`h-row`, `h-control`) ตาม PLAN.md §8.3 — ดูตัวอย่างที่ `/design`
 - Secrets อยู่ใน .env (ไม่ commit) — มี `.env.example`
 - ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี `<Disclaimer />` (`components/common/Disclaimer.tsx`)
 - ห้ามเขียนข้อความในระบบที่แนะนำให้ซื้อ/ขาย/ถือหลักทรัพย์

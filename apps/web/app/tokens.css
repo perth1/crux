@@ -1,60 +1,159 @@
 /*
- * Crux design tokens (PLAN.md §8.2) — single source of truth for colors.
- * Components must use these (via Tailwind classes) and never hard-code hex.
- * Contrast is verified by `pnpm check:contrast` (scripts/check-contrast.ts).
+ * Crux design tokens (PLAN.md §8.2) — single source of truth for colors, elevation and motion.
+ * Components use these via Tailwind classes (globals.css) and never hard-code hex.
+ * Contrast + color-vision checks: `pnpm --filter web check:contrast` (scripts/check-contrast.ts).
+ *
+ * Palette base: Tailwind v4 (slate / indigo / emerald / amber / red / sky …), converted to hex
+ * so the checker can measure them. Brand = indigo-600.
  */
 
 :root {
-  /* Neutral */
-  --bg: #ffffff;
-  --surface: #f7f8fa;
-  --surface-hover: #f2f4f7;
-  --border: #e4e7ec;
-  --text: #101828;
-  --text-muted: #667085;
+  /* ── Neutrals ─────────────────────────────────────────────── */
+  --bg: #ffffff; /* page canvas */
+  --surface: #f8fafc; /* panels, sidebar, table header (slate-50) */
+  --surface-hover: #f1f5f9; /* row / item hover (slate-100) */
+  --surface-raised: #ffffff; /* popover, dropdown, dialog (+ shadow) */
+  --surface-selected: #eef2ff; /* selected row / active nav (indigo-50) */
+  --border: #e2e8f0; /* panel & card borders (slate-200) */
+  --border-strong: #7a8aa0; /* form controls — ≥ 3:1 so inputs are identifiable */
+  --divider: #eef2f6; /* table row separators */
+  --text: #0f172b; /* slate-900 */
+  --text-muted: #55657d; /* secondary text, labels, placeholder */
+  --text-disabled: #90a1b9; /* slate-400 — exempt from contrast (WCAG 1.4.3) */
 
-  /* Brand */
-  --primary: #1f4fd1;
-  --primary-fg: #ffffff;
+  /* ── Interaction (brand = indigo-600) ─────────────────────── */
+  --primary: #4f39f6; /* fill: primary button, toggles */
+  --primary-hover: #432dd7; /* indigo-700 */
+  --primary-active: #372aac; /* indigo-800 */
+  --primary-fg: #ffffff; /* text on primary fill */
+  --primary-text: #4f39f6; /* links, brand-colored text/icons on bg */
+  --primary-subtle: #eef2ff; /* tinted bg: selected chip, badge */
+  --primary-subtle-fg: #372aac;
+  --focus-ring: #4f39f6;
+  --overlay: rgb(15 23 43 / 0.5); /* modal scrim */
 
-  /* Semantic */
-  --gain: #0f7a57;
-  --loss: #c4320a;
-  --warning: #b54708;
-  --info: #1f4fd1;
+  /* ── Alert / status (fg = text & icon, subtle = bg, border) ─ */
+  --success: #007a55; /* emerald-700 */
+  --success-subtle: #ecfdf5;
+  --success-border: #a4f4cf;
+  --warning: #b04700;
+  --warning-subtle: #fffbeb;
+  --warning-border: #fee685;
+  --danger: #c10007; /* red-700 */
+  --danger-subtle: #fef2f2;
+  --danger-border: #ffc9c9;
+  --danger-solid: #c10007; /* destructive button fill */
+  --danger-solid-fg: #ffffff;
+  --info: #0069a8; /* sky-700 — distinct from brand indigo */
+  --info-subtle: #f0f9ff;
+  --info-border: #b8e6fe;
 
-  /* Asset class (categorical) — order: th_equity, us_equity, gold, crypto, cash */
-  --ac-th-equity: #1f4fd1;
-  --ac-us-equity: #7a5af8;
-  --ac-gold: #b07503;
-  --ac-crypto: #0e9384;
-  --ac-cash: #7d8799;
+  /* ── Market direction (always paired with ▲▼ and +/−) ───── */
+  --gain: #007a55;
+  --gain-subtle: #ecfdf5;
+  --loss: #c10007;
+  --loss-subtle: #fef2f2;
 
-  /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  /* ── Visualization ────────────────────────────────────────── */
+  /* Asset classes — fixed order th_equity, us_equity, gold, crypto, cash.
+     Chosen for ≥ 3:1 on every surface AND separation under protan/deutan simulation. */
+  --ac-th-equity: #4f39f6; /* indigo-600 */
+  --ac-us-equity: #1c398e; /* blue-900 */
+  --ac-gold: #a65f00; /* yellow-700 */
+  --ac-crypto: #009689; /* teal-600 */
+  --ac-cash: #45556c; /* slate-600 */
+  /* Chart chrome */
+  --chart-grid: #e2e8f0;
+  --chart-axis: #cad5e2;
+  --chart-crosshair: #90a1b9;
+  --chart-benchmark: #55657d; /* drawn dashed */
+  /* Sequential (magnitude, e.g. weights heatmap) — low → high */
+  --seq-1: #eef2ff;
+  --seq-2: #c6d2ff;
+  --seq-3: #7c86ff;
+  --seq-4: #4f39f6;
+  --seq-5: #312c85;
+  /* Diverging (correlation −1 … 0 … +1) — orange ↔ indigo is color-blind safe */
+  --div-neg-2: #ca3500;
+  --div-neg-1: #ffb86a;
+  --div-mid: #f1f5f9;
+  --div-pos-1: #a3b3ff;
+  --div-pos-2: #432dd7;
+
+  /* ── Elevation ────────────────────────────────────────────── */
+  --elevation-raised: 0 1px 2px rgb(15 23 43 / 0.06), 0 4px 12px rgb(15 23 43 / 0.08);
+  --elevation-overlay: 0 8px 24px rgb(15 23 43 / 0.14), 0 2px 6px rgb(15 23 43 / 0.08);
 }
 
 .dark {
-  --bg: #0b0f17;
+  /* ── Neutrals ─────────────────────────────────────────────── */
+  --bg: #0b0f1a;
   --surface: #121826;
   --surface-hover: #1a2233;
-  --border: #232b3b;
-  --text: #f2f4f7;
-  --text-muted: #98a2b3;
+  --surface-raised: #161e2e;
+  --surface-selected: #1e1a4d; /* indigo-950 */
+  --border: #263042;
+  --border-strong: #5f6f89;
+  --divider: #1a2233;
+  --text: #f1f5f9;
+  --text-muted: #90a1b9;
+  --text-disabled: #45556c;
 
-  --primary: #528bff;
-  --primary-fg: #0b0f17;
+  /* ── Interaction — fill stays indigo-600; text lightens for legibility ── */
+  --primary: #4f39f6;
+  --primary-hover: #615fff; /* indigo-500 */
+  --primary-active: #432dd7;
+  --primary-fg: #ffffff;
+  --primary-text: #8b95ff;
+  --primary-subtle: #1e1a4d;
+  --primary-subtle-fg: #c6d2ff;
+  --focus-ring: #7c86ff;
+  --overlay: rgb(0 0 0 / 0.6);
 
-  --gain: #32d583;
-  --loss: #f97066;
-  --warning: #f79009;
-  --info: #528bff;
+  /* ── Alert / status ───────────────────────────────────────── */
+  --success: #00d492; /* emerald-400 */
+  --success-subtle: #002c22;
+  --success-border: #006045;
+  --warning: #ffb900; /* amber-400 */
+  --warning-subtle: #461901;
+  --warning-border: #973c00;
+  --danger: #ff6467; /* red-400 */
+  --danger-subtle: #460809;
+  --danger-border: #9f0712;
+  --danger-solid: #c10007;
+  --danger-solid-fg: #ffffff;
+  --info: #00bcff; /* sky-400 */
+  --info-subtle: #052f4a;
+  --info-border: #00598a;
 
-  --ac-th-equity: #528bff;
-  --ac-us-equity: #7a5af8;
-  --ac-gold: #ca8504;
-  --ac-crypto: #0e9384;
-  --ac-cash: #98a2b3;
+  /* ── Market direction ─────────────────────────────────────── */
+  --gain: #00d492;
+  --gain-subtle: #002c22;
+  --loss: #ff6467;
+  --loss-subtle: #460809;
+
+  /* ── Visualization ────────────────────────────────────────── */
+  --ac-th-equity: #7c86ff; /* indigo-400 */
+  --ac-us-equity: #8ec5ff; /* blue-300 */
+  --ac-gold: #fdc700; /* yellow-400 */
+  --ac-crypto: #00bba7; /* teal-500 */
+  --ac-cash: #62748e; /* slate-500 */
+  --chart-grid: #1f2838;
+  --chart-axis: #314158;
+  --chart-crosshair: #62748e;
+  --chart-benchmark: #90a1b9;
+  --seq-1: #1e1a4d;
+  --seq-2: #372aac;
+  --seq-3: #4f39f6;
+  --seq-4: #7c86ff;
+  --seq-5: #c6d2ff;
+  --div-neg-2: #ff8904;
+  --div-neg-1: #7e2a0c;
+  --div-mid: #1a2233;
+  --div-pos-1: #312c85;
+  --div-pos-2: #8b95ff;
+
+  /* ── Elevation — shadows read poorly on dark, so rely on border + deeper shadow ── */
+  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
+  --elevation-overlay: 0 8px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
 }

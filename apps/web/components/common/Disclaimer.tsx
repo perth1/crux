@@ -18,7 +18,7 @@ export function Disclaimer({
       <div
         role="note"
         className={cn(
-          "flex items-start gap-2 rounded-md border bg-surface px-4 py-3 text-xs text-muted-foreground",
+          "flex items-start gap-2 rounded-md border bg-surface px-3 py-2 type-caption text-muted-foreground",
           className,
         )}
       >
@@ -29,7 +29,7 @@ export function Disclaimer({
   }
 
   return (
-    <p role="note" className={cn("border-t pt-4 text-xs text-muted-foreground", className)}>
+    <p role="note" className={cn("border-t pt-3 type-caption text-muted-foreground", className)}>
       {DISCLAIMER_TEXT}
     </p>
   );

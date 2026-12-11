@@ -11,9 +11,9 @@ import { ThemeToggle } from "./ThemeToggle";
 
 function Brand() {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2 px-3 text-base font-semibold">
+    <Link href="/dashboard" className="flex h-control items-center gap-2 px-2 type-h3">
       <span
-        className="grid size-7 place-items-center rounded-sm bg-primary text-xs font-bold text-primary-foreground"
+        className="grid size-6 place-items-center rounded-sm bg-primary text-2xs font-bold text-primary-foreground"
         aria-hidden
       >
         Cx
@@ -27,21 +27,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 border-r bg-sidebar px-3 py-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col gap-4 border-r bg-sidebar px-2 py-2 lg:flex">
         <Brand />
         <SidebarNav />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-40 flex h-topbar items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:px-4">
           {/* Mobile sidebar */}
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="เปิดเมนู">
-                <Menu className="size-5" aria-hidden />
+                <Menu aria-hidden />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-64 gap-6 bg-sidebar px-3 py-4">
+            <SheetContent side="left" className="w-sidebar gap-4 bg-sidebar px-2 py-2">
               <SheetTitle className="sr-only">เมนูหลัก</SheetTitle>
               <Brand />
               <SidebarNav />
@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-3 py-4 lg:px-4">{children}</main>
       </div>
     </div>
   );

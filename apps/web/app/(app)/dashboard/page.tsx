@@ -9,7 +9,7 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold">ภาพรวมทุกพอร์ต</h1>
+        <h1 className="type-h1">ภาพรวมทุกพอร์ต</h1>
         <p className="text-sm text-muted-foreground">มูลค่ารวมและสัดส่วนสินทรัพย์ของทุกพอร์ต (หน่วย: บาท)</p>
       </div>
       <EmptyState

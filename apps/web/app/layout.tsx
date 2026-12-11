@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Inter } from "next/font/google";
+import { Noto_Sans_Thai, Roboto } from "next/font/google";
 
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+// Variable fonts: any weight 100–900 without extra downloads.
+const roboto = Roboto({
+  variable: "--font-roboto",
   subsets: ["latin"],
 });
 
-// Inter has no Thai glyphs, so Thai text falls through to IBM Plex Sans Thai (see --font-sans).
-const plexThai = IBM_Plex_Sans_Thai({
-  variable: "--font-plex-thai",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+// Roboto has no Thai glyphs, so Thai text falls through to Noto Sans Thai (see --font-sans).
+const notoThai = Noto_Sans_Thai({
+  variable: "--font-noto-thai",
+  subsets: ["thai"],
 });
 
 export const metadata: Metadata = {
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${plexThai.variable} h-full antialiased`}
+      className={`${roboto.variable} ${notoThai.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full">

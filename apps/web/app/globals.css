@@ -15,7 +15,7 @@
   --foreground: var(--text);
   --card: var(--bg);
   --card-foreground: var(--text);
-  --popover: var(--bg);
+  --popover: var(--surface-raised);
   --popover-foreground: var(--text);
   --primary-foreground: var(--primary-fg);
   --secondary: var(--surface);
@@ -24,9 +24,9 @@
   --muted-foreground: var(--text-muted);
   --accent: var(--surface-hover);
   --accent-foreground: var(--text);
-  --destructive: var(--loss);
-  --input: var(--border);
-  --ring: var(--primary);
+  --destructive: var(--danger-solid);
+  --input: var(--border-strong);
+  --ring: var(--focus-ring);
   --chart-1: var(--ac-th-equity);
   --chart-2: var(--ac-us-equity);
   --chart-3: var(--ac-gold);
@@ -36,20 +36,22 @@
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-fg);
-  --sidebar-accent: var(--surface-hover);
-  --sidebar-accent-foreground: var(--text);
+  --sidebar-accent: var(--surface-selected);
+  --sidebar-accent-foreground: var(--primary-subtle-fg);
   --sidebar-border: var(--border);
-  --sidebar-ring: var(--primary);
-}
+  --sidebar-ring: var(--focus-ring);
 
-.dark {
-  --popover: var(--surface);
+  /* Motion (PLAN.md §8.3) — short and functional; disabled under prefers-reduced-motion */
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --duration-slow: 240ms;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
+  /* Roboto for Latin + digits, Noto Sans Thai for Thai (Roboto has no Thai glyphs). */
+  --font-sans: var(--font-roboto), var(--font-noto-thai), ui-sans-serif, system-ui, sans-serif;
 
-  /* shadcn semantic colors */
+  /* ── shadcn semantic colors ── */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -82,40 +84,187 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Crux tokens */
+  /* ── Crux: neutrals ── */
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
-  --color-gain: var(--gain);
-  --color-loss: var(--loss);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-selected: var(--surface-selected);
+  --color-border-strong: var(--border-strong);
+  --color-divider: var(--divider);
+  --color-disabled: var(--text-disabled);
+  --color-overlay: var(--overlay);
+
+  /* ── Crux: interaction ── */
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-brand: var(--primary-text); /* text-brand: links & brand text on any surface */
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-subtle-foreground: var(--primary-subtle-fg);
+
+  /* ── Crux: alert / status ── */
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-border: var(--success-border);
   --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-border: var(--danger-border);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-foreground: var(--danger-solid-fg);
   --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-border: var(--info-border);
+
+  /* ── Crux: market direction ── */
+  --color-gain: var(--gain);
+  --color-gain-subtle: var(--gain-subtle);
+  --color-loss: var(--loss);
+  --color-loss-subtle: var(--loss-subtle);
+
+  /* ── Crux: visualization ── */
   --color-ac-th-equity: var(--ac-th-equity);
   --color-ac-us-equity: var(--ac-us-equity);
   --color-ac-gold: var(--ac-gold);
   --color-ac-crypto: var(--ac-crypto);
   --color-ac-cash: var(--ac-cash);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-crosshair: var(--chart-crosshair);
+  --color-chart-benchmark: var(--chart-benchmark);
+  --color-seq-1: var(--seq-1);
+  --color-seq-2: var(--seq-2);
+  --color-seq-3: var(--seq-3);
+  --color-seq-4: var(--seq-4);
+  --color-seq-5: var(--seq-5);
+  --color-div-neg-2: var(--div-neg-2);
+  --color-div-neg-1: var(--div-neg-1);
+  --color-div-mid: var(--div-mid);
+  --color-div-pos-1: var(--div-pos-1);
+  --color-div-pos-2: var(--div-pos-2);
 
-  /* Radius (4px scale, PLAN.md §8.2) */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* ── Radius — tight, data-dense ── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
-  /* Type scale (PLAN.md §8.3): 12 / 14 body / 16 / 20 / 24 / 32 KPI */
-  --text-kpi: 2rem;
-  --text-kpi--line-height: 2.5rem;
+  /* ── Elevation ── */
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+
+  /* ── Motion ── */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /*
+   * ── Type scale (compact) ──
+   * Body = 13px. Line-heights ≥ 1.45 for text Thai may appear in, because Thai stacks
+   * vowels and tone marks above and below the baseline. 11px (2xs) is for digits/Latin only.
+   */
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-2xs--line-height: 1rem; /* 16 */
+  --text-xs: 0.75rem; /* 12 */
+  --text-xs--line-height: 1.125rem; /* 18 */
+  --text-sm: 0.8125rem; /* 13 — body */
+  --text-sm--line-height: 1.25rem; /* 20 */
+  --text-base: 0.875rem; /* 14 */
+  --text-base--line-height: 1.375rem; /* 22 */
+  --text-lg: 1rem; /* 16 */
+  --text-lg--line-height: 1.5rem; /* 24 */
+  --text-xl: 1.125rem; /* 18 */
+  --text-xl--line-height: 1.625rem; /* 26 */
+  --text-2xl: 1.375rem; /* 22 */
+  --text-2xl--line-height: 2rem; /* 32 */
+  --text-3xl: 1.75rem; /* 28 — KPI (digits) */
+  --text-3xl--line-height: 2.25rem; /* 36 */
+
+  /* ── Density / layout (compact, Bloomberg-style) ── */
+  --spacing-row: 1.75rem; /* 28 — table row */
+  --spacing-row-lg: 2rem; /* 32 — comfortable row */
+  --spacing-control-sm: 1.75rem; /* 28 */
+  --spacing-control: 2rem; /* 32 — default button/input */
+  --spacing-control-lg: 2.25rem; /* 36 */
+  --spacing-topbar: 2.75rem; /* 44 */
+  --spacing-sidebar: 13.5rem; /* 216 */
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground text-sm;
-  }
+/* ── Type roles — use these instead of ad-hoc size/weight combos ── */
+@utility type-h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility type-h2 {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: 600;
+}
+@utility type-h3 {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: 600;
+}
+@utility type-body {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 400;
+}
+@utility type-label {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 500;
+}
+@utility type-caption {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 400;
+}
+@utility type-micro {
+  font-size: var(--text-2xs);
+  line-height: var(--text-2xs--line-height);
+  font-weight: 400;
+}
+@utility type-kpi {
+  font-size: var(--text-3xl);
+  line-height: var(--text-3xl--line-height);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-kpi-sm {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Numbers always align by column (PLAN.md §8.3). */
 @utility num {
   font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground type-body;
+  }
+  ::selection {
+    background-color: var(--primary-subtle);
+    color: var(--primary-subtle-fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

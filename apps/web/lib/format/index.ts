@@ -130,3 +130,19 @@ export function formatDate(value: Date | string | null | undefined): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return Number.isNaN(date.getTime()) ? PLACEHOLDER : dateFormatter.format(date);
 }
+
+const monthFormatter = new Intl.DateTimeFormat("th-TH", { month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+
+/** Chart axis month — e.g. `ธ.ค. 69`. Accepts a timestamp, Date or ISO string. */
+export function formatMonth(value: Date | string | number): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? PLACEHOLDER : monthFormatter.format(date);
+}
+
+const dayMonthFormatter = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
+
+/** Chart axis day — e.g. `12 ธ.ค.`. */
+export function formatDayMonth(value: Date | string | number): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? PLACEHOLDER : dayMonthFormatter.format(date);
+}

@@ -6,7 +6,11 @@ import { Suspense } from "react";
 
 import { NewPortfolioButton } from "@/components/portfolio/NewPortfolioButton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
+import Decimal from "decimal.js";
+
+import { Disclaimer } from "@/components/common/Disclaimer";
+import { formatDate, formatNumber } from "@/lib/format";
+import { getPortfolioValues } from "@/lib/portfolio/data";
 import { listPortfolios, type PortfolioSummary } from "@/lib/portfolios/data";
 
 export const metadata: Metadata = { title: "ภาพรวมทุกพอร์ต" };
@@ -18,7 +22,7 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-1">
           <h1 className="type-h1">ภาพรวมทุกพอร์ต</h1>
           <p className="text-muted-foreground">
-            พอร์ตทั้งหมดของคุณ มูลค่าและสัดส่วนสินทรัพย์จะแสดงเมื่อบันทึกรายการซื้อขาย
+            พอร์ตทั้งหมดของคุณ มูลค่าเป็นเงินบาทที่ราคาปิดล่าสุด
           </p>
         </div>
         <NewPortfolioButton />
@@ -32,7 +36,7 @@ export default function DashboardPage() {
 }
 
 async function Portfolios() {
-  const portfolios = await listPortfolios();
+  const [portfolios, values] = await Promise.all([listPortfolios(), getPortfolioValues()]);
   if (portfolios.length === 0) redirect("/onboarding");
 
   const active = portfolios.filter((p) => !p.isArchived);
@@ -41,7 +45,7 @@ async function Portfolios() {
   return (
     <>
       {active.length > 0 ? (
-        <Ledger portfolios={active} caption="พอร์ตที่ใช้งานอยู่" />
+        <Ledger portfolios={active} values={values} caption="พอร์ตที่ใช้งานอยู่" showTotal />
       ) : (
         <p className="border-y py-6 text-muted-foreground">
           ไม่มีพอร์ตที่ใช้งานอยู่ สร้างพอร์ตใหม่ หรือนำพอร์ตที่เก็บถาวรกลับมาใช้งาน
@@ -54,9 +58,10 @@ async function Portfolios() {
             <Archive className="size-3.5" aria-hidden />
             พอร์ตที่เก็บถาวร <span className="num">({archived.length})</span>
           </summary>
-          <Ledger portfolios={archived} caption="พอร์ตที่เก็บถาวร" className="mt-2" />
+          <Ledger portfolios={archived} values={values} caption="พอร์ตที่เก็บถาวร" className="mt-2" />
         </details>
       )}
+      <Disclaimer />
     </>
   );
 }
@@ -67,20 +72,30 @@ async function Portfolios() {
  */
 function Ledger({
   portfolios,
+  values,
   caption,
+  showTotal = false,
   className,
 }: {
   portfolios: PortfolioSummary[];
+  values: Map<string, string | null>;
   caption: string;
+  showTotal?: boolean;
   className?: string;
 }) {
+  const known = portfolios.map((p) => values.get(p.id));
+  // A total is only honest when every portfolio has a value (no unpriced holdings).
+  const total = known.some((v) => v === null)
+    ? null
+    : known.reduce<Decimal>((sum, v) => sum.add(v ?? 0), new Decimal(0)).toString();
   return (
     // table-fixed + colgroup: the active and archived ledgers share column edges.
     <table className={`w-full table-fixed border-collapse text-sm ${className ?? ""}`}>
       <caption className="sr-only">{caption}</caption>
       <colgroup>
         <col />
-        <col className="hidden md:table-column md:w-1/2" />
+        <col className="hidden md:table-column md:w-2/5" />
+        <col className="w-40" />
         <col className="w-32" />
       </colgroup>
       <thead>
@@ -90,6 +105,9 @@ function Ledger({
           </th>
           <th scope="col" className="hidden h-row pr-4 font-medium md:table-cell">
             คำอธิบาย
+          </th>
+          <th scope="col" className="h-row pr-4 text-right font-medium whitespace-nowrap">
+            มูลค่า (บาท)
           </th>
           <th scope="col" className="h-row text-right font-medium whitespace-nowrap">
             สร้างเมื่อ
@@ -117,12 +135,37 @@ function Ledger({
             <td className="hidden py-2.5 pr-4 align-top text-muted-foreground md:table-cell">
               <span className="line-clamp-1">{portfolio.description ?? "ไม่มีคำอธิบาย"}</span>
             </td>
+            <td className="py-2.5 pr-4 text-right align-top whitespace-nowrap num font-medium">
+              {values.has(portfolio.id) ? (
+                values.get(portfolio.id) === null ? (
+                  <span className="font-normal text-muted-foreground">รอราคา</span>
+                ) : (
+                  formatNumber(values.get(portfolio.id))
+                )
+              ) : (
+                <span className="font-normal text-muted-foreground">ยังไม่มีรายการ</span>
+              )}
+            </td>
             <td className="py-2.5 text-right align-top whitespace-nowrap text-muted-foreground num">
               {formatDate(portfolio.createdAt)}
             </td>
           </tr>
         ))}
       </tbody>
+      {showTotal && portfolios.length > 1 && (
+        <tfoot>
+          <tr className="border-b">
+            <th scope="row" className="py-2.5 pr-4 text-left font-medium">
+              รวม
+            </th>
+            <td className="hidden md:table-cell" />
+            <td className="py-2.5 pr-4 text-right whitespace-nowrap num font-semibold">
+              {total === null ? <span className="font-normal text-muted-foreground">รอราคา</span> : formatNumber(total)}
+            </td>
+            <td />
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }

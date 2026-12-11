@@ -41,7 +41,7 @@ export const FOOTER_NAV: NavItem[] = [
 ];
 
 /** Highest phase whose pages are live (PLAN.md §12). Bump as each phase ships. */
-export const CURRENT_PHASE = 1;
+export const CURRENT_PHASE = 2;
 
 const PORTFOLIO_PATH = /^\/p\/([0-9a-f-]{36})(?:\/|$)/i;
 

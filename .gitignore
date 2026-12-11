@@ -37,3 +37,6 @@ coverage/
 
 # personal notes between Claude sessions
 question.md
+
+# Hallmark design runs (screenshots, local rotation log)
+.hallmark/

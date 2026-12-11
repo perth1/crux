@@ -1,159 +1,172 @@
 /*
- * Crux design tokens (PLAN.md §8.2) — single source of truth for colors, elevation and motion.
- * Components use these via Tailwind classes (globals.css) and never hard-code hex.
- * Contrast + color-vision checks: `pnpm --filter web check:contrast` (scripts/check-contrast.ts).
+ * Crux design tokens (PLAN.md §8.2): the single source of truth for colour, elevation and motion.
+ * Components reach them through Tailwind classes (globals.css) and never hard-code a colour.
+ * Contrast + colour-vision checks: `pnpm --filter web check:contrast` (scripts/check-contrast.ts).
  *
- * Palette base: Tailwind v4 (slate / indigo / emerald / amber / red / sky …), converted to hex
- * so the checker can measure them. Brand = indigo-600.
+ * Brand = the primary-25…900 scale. Neutrals are mixed in OKLCH, tinted toward the brand hue
+ * (h 255, chroma 0.002–0.025) and written as hex so the checker can measure them.
  */
 
 :root {
-  /* ── Neutrals ─────────────────────────────────────────────── */
-  --bg: #ffffff; /* page canvas */
-  --surface: #f8fafc; /* panels, sidebar, table header (slate-50) */
-  --surface-hover: #f1f5f9; /* row / item hover (slate-100) */
-  --surface-raised: #ffffff; /* popover, dropdown, dialog (+ shadow) */
-  --surface-selected: #eef2ff; /* selected row / active nav (indigo-50) */
-  --border: #e2e8f0; /* panel & card borders (slate-200) */
-  --border-strong: #7a8aa0; /* form controls — ≥ 3:1 so inputs are identifiable */
-  --divider: #eef2f6; /* table row separators */
-  --text: #0f172b; /* slate-900 */
-  --text-muted: #55657d; /* secondary text, labels, placeholder */
-  --text-disabled: #90a1b9; /* slate-400 — exempt from contrast (WCAG 1.4.3) */
+  /* ── Brand scale (same in both modes; semantic tokens below pick from it) ── */
+  --primary-25: #f0f7ff;
+  --primary-50: #e6f2ff;
+  --primary-100: #cce5ff;
+  --primary-200: #99ccff;
+  --primary-300: #66b2ff; /* hover edge of a clickable row or tile */
+  --primary-400: #3399ff; /* edge of a selected row or tile */
+  --primary-500: #007dfe;
+  --primary-600: #085fc5;
+  --primary-700: #064c9e;
+  --primary-800: #053a78;
+  --primary-900: #032651;
 
-  /* ── Interaction (brand = indigo-600) ─────────────────────── */
-  --primary: #4f39f6; /* fill: primary button, toggles */
-  --primary-hover: #432dd7; /* indigo-700 */
-  --primary-active: #372aac; /* indigo-800 */
-  --primary-fg: #ffffff; /* text on primary fill */
-  --primary-text: #4f39f6; /* links, brand-colored text/icons on bg */
-  --primary-subtle: #eef2ff; /* tinted bg: selected chip, badge */
-  --primary-subtle-fg: #372aac;
-  --focus-ring: #4f39f6;
-  --overlay: rgb(15 23 43 / 0.5); /* modal scrim */
+  /* ── Neutrals (oklch L / C at h 255) ─────────────────────────── */
+  --bg: #fcfdff; /* .995 / .002  page canvas */
+  --surface: #f5f8fb; /* .978 / .005  sidebar, wells, table head */
+  --surface-hover: #eef1f7; /* .958 / .008  row and item hover */
+  --surface-raised: #fcfdff; /* popover, dropdown, dialog */
+  --surface-selected: #e6f2ff; /* primary-50: selected row, active nav */
+  --border: #dee2e9; /* .912 / .010  hairlines between regions */
+  --border-strong: #78818e; /* .600 / .022  form-control edges, 3:1 on every surface */
+  --divider: #e9edf1; /* .944 / .007  table row rules */
+  --text: #121a25; /* .215 / .025 */
+  --text-muted: #58616d; /* .490 / .022  secondary text, labels, placeholder */
+  --text-disabled: #989fa8; /* exempt from contrast (WCAG 1.4.3) */
 
-  /* ── Alert / status (fg = text & icon, subtle = bg, border) ─ */
-  --success: #007a55; /* emerald-700 */
+  /* ── Interaction ──────────────────────────────────────────────── */
+  --primary: #085fc5; /* primary-600: the one filled control */
+  --primary-hover: #064c9e; /* primary-700 */
+  --primary-active: #053a78; /* primary-800 */
+  --primary-fg: #fcfdff;
+  --primary-text: #085fc5; /* links and brand text on any neutral */
+  --primary-subtle: #e6f2ff; /* primary-50 */
+  --primary-subtle-fg: #053a78; /* primary-800 */
+  --focus-ring: #007dfe; /* primary-500 */
+  --overlay: rgb(18 26 37 / 0.45); /* modal scrim, from --text */
+
+  /* ── Alert / status (fg = text and icon, subtle = fill, border) ── */
+  --success: #007a55;
   --success-subtle: #ecfdf5;
   --success-border: #a4f4cf;
   --warning: #b04700;
   --warning-subtle: #fffbeb;
   --warning-border: #fee685;
-  --danger: #c10007; /* red-700 */
+  --danger: #c10007;
   --danger-subtle: #fef2f2;
   --danger-border: #ffc9c9;
-  --danger-solid: #c10007; /* destructive button fill */
-  --danger-solid-fg: #ffffff;
-  --info: #0069a8; /* sky-700 — distinct from brand indigo */
+  --danger-solid: #c10007; /* destructive confirm fill */
+  --danger-solid-fg: #fcfdff;
+  --info: #0069a8;
   --info-subtle: #f0f9ff;
   --info-border: #b8e6fe;
 
-  /* ── Market direction (always paired with ▲▼ and +/−) ───── */
+  /* ── Market direction (always paired with ▲▼ and +/−) ───────── */
   --gain: #007a55;
   --gain-subtle: #ecfdf5;
   --loss: #c10007;
   --loss-subtle: #fef2f2;
 
-  /* ── Visualization ────────────────────────────────────────── */
-  /* Asset classes — fixed order th_equity, us_equity, gold, crypto, cash.
-     Chosen for ≥ 3:1 on every surface AND separation under protan/deutan simulation. */
-  --ac-th-equity: #4f39f6; /* indigo-600 */
-  --ac-us-equity: #1c398e; /* blue-900 */
-  --ac-gold: #a65f00; /* yellow-700 */
-  --ac-crypto: #009689; /* teal-600 */
-  --ac-cash: #45556c; /* slate-600 */
+  /* ── Visualization ───────────────────────────────────────────── */
+  /* Asset classes, fixed order th_equity, us_equity, gold, crypto, cash.
+     ≥ 3:1 on every surface and separable under protan/deutan simulation. */
+  --ac-th-equity: #085fc5; /* primary-600 */
+  --ac-us-equity: #5b3177; /* plum: kept off the brand blue so the two equities never merge */
+  --ac-gold: #b77610;
+  --ac-crypto: #00695c;
+  --ac-cash: #78818c; /* a neutral, h 255 */
   /* Chart chrome */
-  --chart-grid: #e2e8f0;
-  --chart-axis: #cad5e2;
-  --chart-crosshair: #90a1b9;
-  --chart-benchmark: #55657d; /* drawn dashed */
-  /* Sequential (magnitude, e.g. weights heatmap) — low → high */
-  --seq-1: #eef2ff;
-  --seq-2: #c6d2ff;
-  --seq-3: #7c86ff;
-  --seq-4: #4f39f6;
-  --seq-5: #312c85;
-  /* Diverging (correlation −1 … 0 … +1) — orange ↔ indigo is color-blind safe */
+  --chart-grid: #e9edf1;
+  --chart-axis: #c5ccd6;
+  --chart-crosshair: #989fa8;
+  --chart-benchmark: #58616d; /* drawn dashed */
+  /* Sequential (magnitude), low → high, on the brand scale */
+  --seq-1: #e6f2ff;
+  --seq-2: #99ccff;
+  --seq-3: #3399ff;
+  --seq-4: #085fc5;
+  --seq-5: #053a78;
+  /* Diverging (correlation −1 … 0 … +1): orange ↔ blue is colour-blind safe */
   --div-neg-2: #ca3500;
   --div-neg-1: #ffb86a;
-  --div-mid: #f1f5f9;
-  --div-pos-1: #a3b3ff;
-  --div-pos-2: #432dd7;
+  --div-mid: #eef1f7;
+  --div-pos-1: #99ccff;
+  --div-pos-2: #064c9e;
 
-  /* ── Elevation ────────────────────────────────────────────── */
-  --elevation-raised: 0 1px 2px rgb(15 23 43 / 0.06), 0 4px 12px rgb(15 23 43 / 0.08);
-  --elevation-overlay: 0 8px 24px rgb(15 23 43 / 0.14), 0 2px 6px rgb(15 23 43 / 0.08);
+  /* ── Elevation: floating layers only; resting regions use hairlines ── */
+  --elevation-raised: 0 1px 2px rgb(18 26 37 / 0.06);
+  --elevation-overlay: 0 12px 32px rgb(18 26 37 / 0.12), 0 1px 3px rgb(18 26 37 / 0.08);
 }
 
 .dark {
-  /* ── Neutrals ─────────────────────────────────────────────── */
-  --bg: #0b0f1a;
-  --surface: #121826;
-  --surface-hover: #1a2233;
-  --surface-raised: #161e2e;
-  --surface-selected: #1e1a4d; /* indigo-950 */
-  --border: #263042;
-  --border-strong: #5f6f89;
-  --divider: #1a2233;
-  --text: #f1f5f9;
-  --text-muted: #90a1b9;
-  --text-disabled: #45556c;
+  /* ── Neutrals (oklch L / C at h 255) ─────────────────────────── */
+  --bg: #0b0f14; /* .165 / .012 */
+  --surface: #11151b; /* .195 / .014 */
+  --surface-hover: #191f26; /* .235 / .016 */
+  --surface-raised: #151a20; /* .215 / .015  lighter than the canvas, never darker */
+  --surface-selected: #032651; /* primary-900 */
+  --border: #282e37; /* .300 / .018 */
+  --border-strong: #616a76; /* .520 / .022 */
+  --divider: #1c2128; /* .245 / .015 */
+  --text: #edf0f4; /* .955 / .006 */
+  --text-muted: #a2aab5; /* .735 / .018 */
+  --text-disabled: #50565e;
 
-  /* ── Interaction — fill stays indigo-600; text lightens for legibility ── */
-  --primary: #4f39f6;
-  --primary-hover: #615fff; /* indigo-500 */
-  --primary-active: #432dd7;
-  --primary-fg: #ffffff;
-  --primary-text: #8b95ff;
-  --primary-subtle: #1e1a4d;
-  --primary-subtle-fg: #c6d2ff;
-  --focus-ring: #7c86ff;
-  --overlay: rgb(0 0 0 / 0.6);
+  /* ── Interaction: the fill stays primary-600; text and ring lighten ── */
+  --primary: #085fc5;
+  --primary-hover: #0a6ad8;
+  --primary-active: #064c9e;
+  --primary-fg: #fcfdff;
+  --primary-text: #66b2ff; /* primary-300 */
+  --primary-subtle: #032651; /* primary-900 */
+  --primary-subtle-fg: #99ccff; /* primary-200 */
+  --focus-ring: #3399ff; /* primary-400 */
+  --overlay: rgb(5 7 10 / 0.6);
 
-  /* ── Alert / status ───────────────────────────────────────── */
-  --success: #00d492; /* emerald-400 */
+  /* ── Alert / status ───────────────────────────────────────────── */
+  --success: #00d492;
   --success-subtle: #002c22;
   --success-border: #006045;
-  --warning: #ffb900; /* amber-400 */
+  --warning: #ffb900;
   --warning-subtle: #461901;
   --warning-border: #973c00;
-  --danger: #ff6467; /* red-400 */
+  --danger: #ff6467;
   --danger-subtle: #460809;
   --danger-border: #9f0712;
   --danger-solid: #c10007;
-  --danger-solid-fg: #ffffff;
-  --info: #00bcff; /* sky-400 */
+  --danger-solid-fg: #fcfdff;
+  --info: #00bcff;
   --info-subtle: #052f4a;
   --info-border: #00598a;
 
-  /* ── Market direction ─────────────────────────────────────── */
+  /* ── Market direction ─────────────────────────────────────────── */
   --gain: #00d492;
   --gain-subtle: #002c22;
   --loss: #ff6467;
   --loss-subtle: #460809;
 
-  /* ── Visualization ────────────────────────────────────────── */
-  --ac-th-equity: #7c86ff; /* indigo-400 */
-  --ac-us-equity: #8ec5ff; /* blue-300 */
-  --ac-gold: #fdc700; /* yellow-400 */
-  --ac-crypto: #00bba7; /* teal-500 */
-  --ac-cash: #62748e; /* slate-500 */
-  --chart-grid: #1f2838;
-  --chart-axis: #314158;
-  --chart-crosshair: #62748e;
-  --chart-benchmark: #90a1b9;
-  --seq-1: #1e1a4d;
-  --seq-2: #372aac;
-  --seq-3: #4f39f6;
-  --seq-4: #7c86ff;
-  --seq-5: #c6d2ff;
+  /* ── Visualization ───────────────────────────────────────────── */
+  --ac-th-equity: #3399ff; /* primary-400 */
+  --ac-us-equity: #c35aa4;
+  --ac-gold: #ffd242;
+  --ac-crypto: #00bb6b; /* greener than light mode: the only teal-side value that separates under deutan here */
+  --ac-cash: #b5bfcb;
+  --chart-grid: #1c2128;
+  --chart-axis: #343b46;
+  --chart-crosshair: #616a76;
+  --chart-benchmark: #a2aab5;
+  --seq-1: #032651;
+  --seq-2: #064c9e;
+  --seq-3: #085fc5;
+  --seq-4: #3399ff;
+  --seq-5: #99ccff;
   --div-neg-2: #ff8904;
   --div-neg-1: #7e2a0c;
-  --div-mid: #1a2233;
-  --div-pos-1: #312c85;
-  --div-pos-2: #8b95ff;
+  --div-mid: #191f26;
+  --div-pos-1: #053a78;
+  --div-pos-2: #66b2ff;
 
-  /* ── Elevation — shadows read poorly on dark, so rely on border + deeper shadow ── */
-  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
-  --elevation-overlay: 0 8px 28px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
+  /* ── Elevation: on dark, lightness and an inner hairline do the lifting ── */
+  --elevation-raised: 0 0 0 1px rgb(237 240 244 / 0.04);
+  --elevation-overlay: 0 0 0 1px rgb(237 240 244 / 0.06), 0 16px 40px rgb(5 7 10 / 0.55);
 }

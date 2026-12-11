@@ -451,37 +451,40 @@ Source of truth: `apps/web/app/tokens.css` (light `:root` + `.dark`) → map เ
 
 | กลุ่ม | Tokens | Light | Dark |
 |---|---|---|---|
-| Neutrals (slate) | `bg`, `surface`, `surface-hover`, `surface-raised`, `surface-selected`, `border`, `border-strong` (form control ≥ 3:1), `divider`, `text`, `text-muted`, `text-disabled` | `#ffffff` / `#f8fafc` / `#0f172b` | `#0b0f1a` / `#121826` / `#f1f5f9` |
-| Interaction (brand **indigo-600**) | `primary` (fill), `primary-hover`, `primary-active`, `primary-fg`, `primary-text` (Tailwind: `text-brand`), `primary-subtle(-fg)`, `focus-ring`, `overlay` | `#4f39f6` | fill คง `#4f39f6`, ข้อความ/ลิงก์ `#8b95ff` |
+| Brand scale | `primary-25 … primary-900` (Tailwind: `bg-primary-50`, `border-primary-300` ฯลฯ) — 300 = hover border ของการ์ดที่คลิกได้, 400 = border ของการ์ดที่เลือก | `#f0f7ff` … `#007dfe` (500) … `#032651` | ค่าเดียวกัน |
+| Neutrals (เทาอมฟ้า OKLCH h 255) | `bg`, `surface`, `surface-hover`, `surface-raised`, `surface-selected`, `border`, `border-strong` (form control ≥ 3:1), `divider`, `text`, `text-muted`, `text-disabled` | `#fcfdff` / `#f5f8fb` / `#121a25` | `#0b0f14` / `#11151b` / `#edf0f4` |
+| Interaction (brand **primary-600**) | `primary` (fill), `primary-hover`, `primary-active`, `primary-fg`, `primary-text` (Tailwind: `text-brand`), `primary-subtle(-fg)`, `focus-ring`, `overlay` | `#085fc5` | fill คง `#085fc5`, ข้อความ/ลิงก์ `#66b2ff` (primary-300) |
 | Alert | `success` emerald · `warning` amber · `danger` red · `info` **sky** (ไม่ชนกับ brand) — แต่ละตัวมี `-subtle` (bg) และ `-border`; `danger-solid` สำหรับปุ่มลบ | shade 700 | shade 400 |
 | Market | `gain` / `loss` (+ `-subtle`) — ใช้คู่กับ ▲▼ และ +/− เสมอ | emerald-700 / red-700 | emerald-400 / red-400 |
-| Asset class (ลำดับคงที่) | `ac-th-equity` indigo · `ac-us-equity` navy/blue · `ac-gold` yellow · `ac-crypto` teal · `ac-cash` slate | `#4f39f6` `#1c398e` `#a65f00` `#009689` `#45556c` | `#7c86ff` `#8ec5ff` `#fdc700` `#00bba7` `#62748e` |
-| Chart | `chart-grid`, `chart-axis`, `chart-crosshair`, `chart-benchmark` (เส้นประ), sequential `seq-1…5` (indigo), diverging `div-neg-2 … div-mid … div-pos-2` (orange ↔ indigo, สำหรับ correlation) | | |
+| Asset class (ลำดับคงที่) | `ac-th-equity` brand blue · `ac-us-equity` plum · `ac-gold` yellow · `ac-crypto` teal/green · `ac-cash` neutral | `#085fc5` `#5b3177` `#b77610` `#00695c` `#78818c` | `#3399ff` `#c35aa4` `#ffd242` `#00bb6b` `#b5bfcb` |
+| Chart | `chart-grid`, `chart-axis`, `chart-crosshair`, `chart-benchmark` (เส้นประ), sequential `seq-1…5` (primary-50 → 800), diverging `div-neg-2 … div-mid … div-pos-2` (orange ↔ brand blue, สำหรับ correlation) | | |
 | Elevation | `elevation-raised` / `elevation-overlay` → Tailwind `shadow-raised` / `shadow-overlay` (ใช้เฉพาะ layer ที่ลอย) | | |
 
 - `pnpm --filter web check:contrast` (รันใน CI) ตรวจ 2 อย่าง:
   1. WCAG AA — ข้อความ ≥ 4.5:1 บนทุก surface และบน subtle bg ของตัวเอง; border ของ form control, focus ring, สีกราฟ ≥ 3:1
   2. Color-vision — สี asset class ทั้ง 5 ต้องห่างกัน OKLab ΔE ≥ 0.10 ทั้งตาปกติและเมื่อจำลอง protanopia / deuteranopia (Machado 2009)
-- ประวัติ: Phase 0 ใช้ primary น้ำเงิน `#1F4FD1` + Inter/IBM Plex Sans Thai → เปลี่ยนเป็น indigo-600 + Roboto/Noto Sans Thai + compact density ก่อนเริ่ม Phase 1
+- ประวัติ: Phase 0 ใช้ primary น้ำเงิน `#1F4FD1` + Inter/IBM Plex Sans Thai → เปลี่ยนเป็น indigo-600 + Roboto/Noto Sans Thai + compact density ก่อนเริ่ม Phase 1 → หลัง Phase 1 เปลี่ยน brand เป็น scale `primary-25…900` (`#085fc5` เป็น fill), neutrals อมฟ้า, body 15px และ redesign ตาม Hallmark (หน้าภาพรวมเป็นตาราง ledger แทนการ์ด, ไม่มี card ซ้อน, ไม่มี eyebrow)
 
 ### 8.3 Typography & Density
 - Font: **Roboto** (Latin + ตัวเลข) + **Noto Sans Thai** (ไทย) — variable fonts ผ่าน `next/font`
 - ตัวเลขทุกจุดใช้ `font-variant-numeric: tabular-nums` (class `num`)
-- Compact (Bloomberg-style) — body 13px; line-height ≥ 1.45 สำหรับข้อความที่อาจมีภาษาไทย (สระ/วรรณยุกต์บน-ล่าง)
+- Compact (Bloomberg-style) — body 15px, ตาราง/เมนู/ปุ่ม 14px; line-height ≥ 1.45 สำหรับข้อความที่อาจมีภาษาไทย (สระ/วรรณยุกต์บน-ล่าง)
 - Type roles (ใช้แทนการเลือก size/weight เอง):
   | Role | px / line-height · weight | ใช้กับ |
   |---|---|---|
-  | `type-h1` | 22 / 32 · 600 | หัวข้อหน้า |
-  | `type-h2` | 18 / 26 · 600 | หัวข้อส่วน |
-  | `type-h3` | 14 / 22 · 600 | หัวข้อการ์ด/panel |
-  | `type-body` | 13 / 20 · 400 | เนื้อหา, ตาราง (ค่า default ของ body) |
-  | `type-label` | 12 / 18 · 500 | label ฟอร์ม, หัวตาราง |
-  | `type-caption` | 12 / 18 · 400 | คำอธิบายประกอบ |
-  | `type-micro` | 11 / 16 · 400 | ตัวเลข/อังกฤษเท่านั้น (แกนกราฟ) — ห้ามใช้กับภาษาไทย |
-  | `type-kpi` / `type-kpi-sm` | 28 / 36 · 18 / 26 · 600 + tnum | ตัวเลข KPI |
-- Density (Tailwind spacing tokens): แถวตาราง `h-row` 28px (`h-row-lg` 32px), ปุ่ม/อินพุต `h-control` 32px (`-sm` 28, `-lg` 36), topbar `h-topbar` 44px, sidebar `w-sidebar` 216px
+  | `type-h1` | 23 / 32 · 600 | หัวข้อหน้า |
+  | `type-h2` | 19 / 28 · 600 | หัวข้อส่วน |
+  | `type-h3` | 15 / 24 · 600 | หัวข้อย่อย/panel |
+  | `type-body` | 15 / 24 · 400 | เนื้อหา (ค่า default ของ body) |
+  | `text-sm` | 14 / 22 · 400 | ตาราง, เมนู, ปุ่ม |
+  | `type-label` | 13 / 20 · 500 | label ฟอร์ม, หัวตาราง |
+  | `type-caption` | 13 / 20 · 400 | คำอธิบายประกอบ |
+  | `type-micro` | 12 / 16 · 400 | ตัวเลข/อังกฤษเท่านั้น (แกนกราฟ) — ห้ามใช้กับภาษาไทย |
+  | `type-kpi` / `type-kpi-sm` | 30 / 38 · 19 / 28 · 600 + tnum | ตัวเลข KPI |
+  - อินพุตใช้ 16px บนจอมือถือ (กัน iOS zoom) และ 14px ตั้งแต่ `md`
+- Density (Tailwind spacing tokens): แถวตาราง `h-row` 32px (`h-row-lg` 40px), ปุ่ม/อินพุต `h-control` 32px (`-sm` 28, `-lg` 40), topbar `h-topbar` 48px, sidebar `w-sidebar` 232px
 - Radius: 4 / 6 / 8 / 12px (`rounded-sm/md/lg/xl`)
-- Motion: `--duration-fast` 100ms, `--duration-base` 160ms, `ease-standard`; ปิดอัตโนมัติเมื่อ `prefers-reduced-motion`
+- Motion: `--duration-fast` 120ms, `--duration-base` 180ms, `--duration-slow` 240ms, `ease-standard` (ease-out); เคลื่อนเฉพาะ `transform`/`opacity`/สี; ปิดอัตโนมัติเมื่อ `prefers-reduced-motion`
 - Number formatting (util กลาง `formatNumber`, `formatPercent`, `formatTHB`):
   - เงิน: `1,234,567.89 บาท`
   - % และอัตราส่วน: ทศนิยม 2 ตำแหน่ง `5.50%`, `Sharpe 0.85`

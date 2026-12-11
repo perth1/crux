@@ -40,7 +40,7 @@ export function LoginForm({
         </div>
         <p>
           ตรวจสอบอีเมล <span className="font-medium">{state.email}</span> แล้วกดลิงก์
-          <span className="text-muted-foreground"> — เปิดในเบราว์เซอร์นี้ ลิงก์ใช้ได้ภายใน 1 ชั่วโมง</span>
+          <span className="text-muted-foreground"> (เปิดในเบราว์เซอร์นี้ ลิงก์ใช้ได้ภายใน 1 ชั่วโมง)</span>
         </p>
         <Button variant="link" className="self-start" onClick={() => setDismissedSent(true)}>
           ใช้อีเมลอื่น

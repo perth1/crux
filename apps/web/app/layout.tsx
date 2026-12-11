@@ -21,7 +21,7 @@ const notoThai = Noto_Sans_Thai({
 
 export const metadata: Metadata = {
   title: { default: "Crux", template: "%s · Crux" },
-  description: "Multi-asset portfolio & allocation manager — find the crux of your portfolio.",
+  description: "Multi-asset portfolio and allocation manager. Find the crux of your portfolio.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

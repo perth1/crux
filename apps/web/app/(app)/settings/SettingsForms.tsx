@@ -46,7 +46,7 @@ export function ProfileForm({
     <form action={action} className="flex max-w-md flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">อีเมล</Label>
-        <Input id="email" value={email ?? "—"} readOnly disabled />
+        <Input id="email" value={email ?? "ไม่มีอีเมล"} readOnly disabled />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="displayName">ชื่อที่แสดง</Label>
@@ -76,7 +76,7 @@ export function ProfileForm({
           </span>
         </div>
         <p id="riskFreeRate-hint" className="type-caption text-muted-foreground">
-          ต่อปี 0.00–{RISK_FREE_MAX_PERCENT}.00% เช่น อัตราผลตอบแทนพันธบัตรรัฐบาลระยะสั้น
+          ต่อปี ตั้งแต่ 0.00% ถึง {RISK_FREE_MAX_PERCENT}.00% เช่น อัตราผลตอบแทนพันธบัตรรัฐบาลระยะสั้น
         </p>
         {rateError && <p className="type-caption text-danger">{rateError}</p>}
       </div>
@@ -141,7 +141,12 @@ export function DeleteAccountSection({ email }: { email: string | null }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="destructive">ลบบัญชีและข้อมูลทั้งหมด</Button>
+        <Button
+          variant="outline"
+          className="border-danger-border text-danger hover:border-danger hover:bg-danger-subtle"
+        >
+          ลบบัญชีและข้อมูลทั้งหมด
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <form action={action} className="flex flex-col gap-4">

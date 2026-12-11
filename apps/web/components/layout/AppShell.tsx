@@ -1,5 +1,4 @@
 import { Menu } from "lucide-react";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,20 +11,7 @@ import { PortfolioSwitcher } from "./PortfolioSwitcher";
 import { SidebarNav, SidebarNavFallback } from "./SidebarNav";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
-
-function Brand() {
-  return (
-    <Link href="/dashboard" className="flex h-control items-center gap-2 px-2 type-h3">
-      <span
-        className="grid size-6 place-items-center rounded-sm bg-primary text-2xs font-bold text-primary-foreground"
-        aria-hidden
-      >
-        Cx
-      </span>
-      Crux
-    </Link>
-  );
-}
+import { Wordmark } from "./Wordmark";
 
 async function PortfolioSwitcherLoader() {
   const portfolios = await listPortfolios();
@@ -41,17 +27,17 @@ async function AccountMenu() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col gap-4 border-r bg-sidebar px-2 py-2 lg:flex">
-        <Brand />
+      <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col gap-5 border-r bg-sidebar px-2 pt-2 pb-3 lg:flex">
+        <Wordmark />
         <Suspense fallback={<SidebarNavFallback />}>
           <SidebarNav />
         </Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-topbar items-center gap-2 border-b bg-background/95 px-3 backdrop-blur lg:px-4">
+        <header className="sticky top-0 z-40 flex h-topbar items-center gap-2 border-b bg-background px-3 lg:px-6">
           {/* Mobile sidebar */}
           <Sheet>
             <SheetTrigger asChild>
@@ -59,9 +45,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Menu aria-hidden />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-sidebar gap-4 bg-sidebar px-2 py-2">
+            <SheetContent side="left" className="w-sidebar gap-5 bg-sidebar px-2 pt-2 pb-3">
               <SheetTitle className="sr-only">เมนูหลัก</SheetTitle>
-              <Brand />
+              <Wordmark />
               <Suspense fallback={<SidebarNavFallback />}>
                 <SidebarNav />
               </Suspense>
@@ -79,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-3 py-4 lg:px-4">{children}</main>
+        <main className="flex-1 px-4 pt-6 pb-10 lg:px-8">{children}</main>
       </div>
     </div>
   );

@@ -15,17 +15,13 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div
-      role="alert"
-      className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-lg border px-6 py-12 text-center",
-        className,
-      )}
-    >
-      <TriangleAlert className="size-6 text-danger" aria-hidden />
-      <h2 className="type-h3">{title}</h2>
-      <p className="max-w-md text-muted-foreground">{description}</p>
-      {action && <div className="pt-2">{action}</div>}
+    <div role="alert" className={cn("flex max-w-xl flex-col items-start gap-1.5 py-8", className)}>
+      <h2 className="flex items-center gap-2 type-h3">
+        <TriangleAlert className="size-4 text-danger" aria-hidden />
+        {title}
+      </h2>
+      <p className="text-muted-foreground">{description}</p>
+      {action && <div className="pt-3">{action}</div>}
     </div>
   );
 }

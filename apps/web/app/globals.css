@@ -1,3 +1,9 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * paper: oklch(99.5% 0.002 255) · accent: oklch(50.2% 0.176 257) · display: Roboto + Noto Sans Thai · body: Roboto + Noto Sans Thai
+ * nav: kept (sidebar + top bar, sidebar earned by ten destinations) · signature: the portfolio ledger · states: loading, empty, error, not found
+ * axes: light/grotesk-sans/cool · posture: restrained · modes: light+dark · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, an app shell is meant to feel familiar; the variety is spent on the ledger (a table that will carry value, weight and drift) instead of a card grid */
+/* Hallmark · dismissed F18 · data-slot here is shadcn's component name (data-slot="label", "button"), never an image slot */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -42,8 +48,8 @@
   --sidebar-ring: var(--focus-ring);
 
   /* Motion (PLAN.md §8.3) — short and functional; disabled under prefers-reduced-motion */
-  --duration-fast: 100ms;
-  --duration-base: 160ms;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
   --duration-slow: 240ms;
 }
 
@@ -100,6 +106,18 @@
   --color-brand: var(--primary-text); /* text-brand: links & brand text on any surface */
   --color-primary-subtle: var(--primary-subtle);
   --color-primary-subtle-foreground: var(--primary-subtle-fg);
+  /* Brand scale: bg-primary-50, border-primary-300, text-primary-700 … */
+  --color-primary-25: var(--primary-25);
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
 
   /* ── Crux: alert / status ── */
   --color-success: var(--success);
@@ -155,38 +173,40 @@
   --shadow-overlay: var(--elevation-overlay);
 
   /* ── Motion ── */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1); /* exponential ease-out, no overshoot */
 
   /*
-   * ── Type scale (compact) ──
-   * Body = 13px. Line-heights ≥ 1.45 for text Thai may appear in, because Thai stacks
-   * vowels and tone marks above and below the baseline. 11px (2xs) is for digits/Latin only.
+   * ── Type scale (compact, ratio ≈ 1.125–1.2 around a 15px body) ──
+   * Line-heights ≥ 1.45 wherever Thai may appear: Thai stacks vowels and tone marks above and
+   * below the baseline. 12px (2xs) is for digits and Latin only.
    */
-  --text-2xs: 0.6875rem; /* 11 */
+  --text-2xs: 0.75rem; /* 12 */
   --text-2xs--line-height: 1rem; /* 16 */
-  --text-xs: 0.75rem; /* 12 */
-  --text-xs--line-height: 1.125rem; /* 18 */
-  --text-sm: 0.8125rem; /* 13 — body */
-  --text-sm--line-height: 1.25rem; /* 20 */
-  --text-base: 0.875rem; /* 14 */
-  --text-base--line-height: 1.375rem; /* 22 */
-  --text-lg: 1rem; /* 16 */
-  --text-lg--line-height: 1.5rem; /* 24 */
-  --text-xl: 1.125rem; /* 18 */
-  --text-xl--line-height: 1.625rem; /* 26 */
-  --text-2xl: 1.375rem; /* 22 */
+  --text-xs: 0.8125rem; /* 13: labels, captions, table heads */
+  --text-xs--line-height: 1.25rem; /* 20 */
+  --text-sm: 0.875rem; /* 14: controls, menus, table cells */
+  --text-sm--line-height: 1.375rem; /* 22 */
+  --text-base: 0.9375rem; /* 15: body */
+  --text-base--line-height: 1.5rem; /* 24 */
+  --text-md: 1rem; /* 16: form fields on touch screens (no iOS zoom) */
+  --text-md--line-height: 1.5rem; /* 24 */
+  --text-lg: 1.0625rem; /* 17 */
+  --text-lg--line-height: 1.625rem; /* 26 */
+  --text-xl: 1.1875rem; /* 19 */
+  --text-xl--line-height: 1.75rem; /* 28 */
+  --text-2xl: 1.4375rem; /* 23 */
   --text-2xl--line-height: 2rem; /* 32 */
-  --text-3xl: 1.75rem; /* 28 — KPI (digits) */
-  --text-3xl--line-height: 2.25rem; /* 36 */
+  --text-3xl: 1.875rem; /* 30: KPI (digits) */
+  --text-3xl--line-height: 2.375rem; /* 38 */
 
   /* ── Density / layout (compact, Bloomberg-style) ── */
-  --spacing-row: 1.75rem; /* 28 — table row */
-  --spacing-row-lg: 2rem; /* 32 — comfortable row */
+  --spacing-row: 2rem; /* 32: table row */
+  --spacing-row-lg: 2.5rem; /* 40: row with a second line */
   --spacing-control-sm: 1.75rem; /* 28 */
-  --spacing-control: 2rem; /* 32 — default button/input */
-  --spacing-control-lg: 2.25rem; /* 36 */
-  --spacing-topbar: 2.75rem; /* 44 */
-  --spacing-sidebar: 13.5rem; /* 216 */
+  --spacing-control: 2rem; /* 32: default button and input */
+  --spacing-control-lg: 2.5rem; /* 40 */
+  --spacing-topbar: 3rem; /* 48 */
+  --spacing-sidebar: 14.5rem; /* 232 */
 }
 
 /* ── Type roles — use these instead of ad-hoc size/weight combos ── */
@@ -194,12 +214,13 @@
   font-size: var(--text-2xl);
   line-height: var(--text-2xl--line-height);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 @utility type-h2 {
   font-size: var(--text-xl);
   line-height: var(--text-xl--line-height);
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 @utility type-h3 {
   font-size: var(--text-base);
@@ -207,8 +228,8 @@
   font-weight: 600;
 }
 @utility type-body {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
   font-weight: 400;
 }
 @utility type-label {
@@ -249,8 +270,35 @@
   * {
     @apply border-border outline-ring;
   }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  html {
+    color-scheme: light;
+    scrollbar-color: var(--border-strong) var(--bg);
+  }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
     @apply bg-background text-foreground type-body;
+    caret-color: var(--primary-text);
+    font-synthesis: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   ::selection {
     background-color: var(--primary-subtle);

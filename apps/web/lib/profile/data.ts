@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,7 +12,8 @@ export interface Profile {
   riskFreeRate: number;
 }
 
-export async function getProfile(): Promise<Profile> {
+/** Deduped per request: the settings page reads it from two Suspense boundaries. */
+export const getProfile = cache(async (): Promise<Profile> => {
   const user = await getCurrentUser();
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -20,4 +23,4 @@ export async function getProfile(): Promise<Profile> {
     .single();
   if (error) throw new Error(`getProfile: ${error.message}`);
   return { email: user.email, displayName: data.display_name, riskFreeRate: data.risk_free_rate };
-}
+});

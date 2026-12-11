@@ -38,7 +38,7 @@ const NEUTRALS: Swatch[] = [
 ];
 
 const INTERACTION: Swatch[] = [
-  ["bg-primary", "--primary", "indigo-600 · fill"],
+  ["bg-primary", "--primary", "primary-600, the one fill"],
   ["bg-primary-hover", "--primary-hover"],
   ["bg-primary-active", "--primary-active"],
   ["bg-brand", "--primary-text", "link / brand text"],
@@ -55,13 +55,28 @@ const ASSET_CLASSES = [
 ] as const;
 
 const TYPE_ROLES = [
-  ["type-h1", "22 / 32 · 600", "หัวข้อหน้า Page title"],
-  ["type-h2", "18 / 26 · 600", "หัวข้อส่วน Section title"],
-  ["type-h3", "14 / 22 · 600", "หัวข้อการ์ด Panel title"],
-  ["type-body", "13 / 20 · 400", "เนื้อหาหลัก Body — ข้อความทั่วไปและตาราง"],
-  ["type-label", "12 / 18 · 500", "ป้ายฟอร์ม หัวตาราง Label"],
-  ["type-caption", "12 / 18 · 400", "คำอธิบายประกอบ Caption"],
-  ["type-micro", "11 / 16 · 400", "1,234.56 — ตัวเลข/อังกฤษเท่านั้น (แกนกราฟ)"],
+  ["type-h1", "23 / 32", "600", "หัวข้อหน้า Page title"],
+  ["type-h2", "19 / 28", "600", "หัวข้อส่วน Section title"],
+  ["type-h3", "15 / 24", "600", "หัวข้อย่อย Item title"],
+  ["type-body", "15 / 24", "400", "เนื้อหาหลัก Body ข้อความทั่วไป"],
+  ["text-sm", "14 / 22", "400", "ตาราง เมนู ปุ่ม Controls and cells"],
+  ["type-label", "13 / 20", "500", "ป้ายฟอร์ม หัวตาราง Label"],
+  ["type-caption", "13 / 20", "400", "คำอธิบายประกอบ Caption"],
+  ["type-micro", "12 / 16", "400", "1,234.56 ตัวเลขและอังกฤษเท่านั้น (แกนกราฟ)"],
+] as const;
+
+const BRAND_SCALE = [
+  ["bg-primary-25", "25"],
+  ["bg-primary-50", "50"],
+  ["bg-primary-100", "100"],
+  ["bg-primary-200", "200"],
+  ["bg-primary-300", "300"],
+  ["bg-primary-400", "400"],
+  ["bg-primary-500", "500"],
+  ["bg-primary-600", "600"],
+  ["bg-primary-700", "700"],
+  ["bg-primary-800", "800"],
+  ["bg-primary-900", "900"],
 ] as const;
 
 const ALERTS: Array<[string, LucideIcon, string, string]> = [
@@ -91,7 +106,7 @@ function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("flex flex-col gap-3 rounded-lg border p-4", className)}>
+    <section className={cn("flex flex-col gap-3 border-t pt-4", className)}>
       <div>
         <h2 className="type-h3">{title}</h2>
         {note && <p className="type-caption text-muted-foreground">{note}</p>}
@@ -166,46 +181,60 @@ function ChartPreview() {
 
 export default function DesignPage() {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
-      <div>
+    <div className="mx-auto flex max-w-7xl flex-col gap-10">
+      <div className="flex flex-col gap-1">
         <h1 className="type-h1">Design System</h1>
         <p className="text-muted-foreground">
-          Tokens, typography, density และ data viz (PLAN.md §8) — ชื่อและตัวเลขทั้งหมดในหน้านี้เป็นข้อมูลสมมติ
+          Tokens, typography, density และ data viz (PLAN.md §8) ชื่อและตัวเลขทั้งหมดในหน้านี้เป็นข้อมูลสมมติ
         </p>
       </div>
 
+      {/* ── Brand ── */}
+      <Section title="Brand scale" note="primary-25 ถึง 900 ใช้ผ่านคลาส เช่น bg-primary-50, border-primary-300">
+        <div className="grid grid-cols-11 gap-1">
+          {BRAND_SCALE.map(([cls, step]) => (
+            <div key={step} className="flex flex-col gap-1">
+              <div className={cn("h-10 rounded-sm border", cls)} />
+              <span className="num type-micro text-muted-foreground">{step}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
       {/* ── Typography ── */}
       <Section
-        title="Typography — Roboto + Noto Sans Thai"
-        note="Body 13px · line-height ≥ 1.45 สำหรับข้อความที่มีภาษาไทย (สระ/วรรณยุกต์บน-ล่าง)"
+        title="Typography (Roboto + Noto Sans Thai)"
+        note="Body 15px, line-height ≥ 1.45 สำหรับข้อความที่มีภาษาไทย (สระและวรรณยุกต์บนล่าง)"
       >
-        <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-[8rem_9rem_1fr]">
-          {TYPE_ROLES.map(([cls, spec, sample]) => (
+        <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-[8rem_5rem_3rem_1fr]">
+          {TYPE_ROLES.map(([cls, size, weight, sample]) => (
             <div key={cls} className="contents">
               <code className="type-caption text-brand">{cls}</code>
-              <span className="num type-caption text-muted-foreground">{spec}</span>
+              <span className="num type-caption text-muted-foreground">{size}</span>
+              <span className="num type-caption text-muted-foreground">{weight}</span>
               <p className={cls}>{sample}</p>
             </div>
           ))}
           <code className="type-caption text-brand">type-kpi</code>
-          <span className="num type-caption text-muted-foreground">28 / 36 · 600 · tnum</span>
+          <span className="num type-caption text-muted-foreground">30 / 38</span>
+          <span className="num type-caption text-muted-foreground">600</span>
           <p className="type-kpi">{formatTHB(1234567.89)}</p>
         </div>
         <p className="type-body text-muted-foreground">
           ผสมภาษา: พอร์ต Growth มี Sharpe Ratio {formatRatio(0.8512)} และ Max Drawdown{" "}
-          <span className="num">{formatPercent(-0.1834)}</span> — ฤดูกาล ฎีกา ปฏิทิน ญาติ (ทดสอบสระล่าง)
+          <span className="num">{formatPercent(-0.1834)}</span> (ทดสอบสระล่าง: ฤดูกาล ฎีกา ปฏิทิน ญาติ)
         </p>
       </Section>
 
       {/* ── Colors ── */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Section title="Neutrals" note="slate — โทนเย็นเข้ากับ indigo">
+      <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-4">
+        <Section title="Neutrals" note="เทาอมฟ้า (OKLCH h 255) ตามโทนแบรนด์">
           <SwatchList items={NEUTRALS} />
         </Section>
-        <Section title="Interaction" note="brand = indigo-600">
+        <Section title="Interaction" note="fill primary-600, ลิงก์ primary-600 และ 300 ในโหมดมืด">
           <SwatchList items={INTERACTION} />
         </Section>
-        <Section title="Alert" note="fg / subtle / border — ทุกคู่ ≥ 4.5:1">
+        <Section title="Alert" note="fg, subtle และ border ทุกคู่ ≥ 4.5:1">
           <div className="flex flex-col gap-2">
             {ALERTS.map(([cls, Icon, title, body]) => (
               <div key={title} role="status" className={cn("flex gap-2 rounded-md border px-2.5 py-2", cls)}>
@@ -243,10 +272,10 @@ export default function DesignPage() {
       </div>
 
       {/* ── Visualization ── */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-x-6 gap-y-10 lg:grid-cols-3">
         <Section
           title="Asset class"
-          note="ลำดับคงที่ทุกกราฟ · ผ่าน contrast ≥ 3:1 และแยกได้เมื่อจำลองตาบอดสี (protan/deutan)"
+          note="ลำดับคงที่ทุกกราฟ ผ่าน contrast ≥ 3:1 และแยกได้เมื่อจำลองตาบอดสี (protan, deutan)"
         >
           <div className="flex h-6 overflow-hidden rounded-sm" role="img" aria-label="แถบสัดส่วนตัวอย่าง">
             {ASSET_CLASSES.map(([cls, label, , w]) => (
@@ -263,10 +292,10 @@ export default function DesignPage() {
             ))}
           </div>
         </Section>
-        <Section title="Chart chrome" note="grid · axis · crosshair · benchmark (เส้นประ)">
+        <Section title="Chart chrome" note="grid, axis, crosshair และ benchmark (เส้นประ)">
           <ChartPreview />
         </Section>
-        <Section title="Scales" note="sequential (ขนาด) · diverging (correlation −1 … +1)">
+        <Section title="Scales" note="sequential (ขนาด) และ diverging (correlation −1 … +1)">
           <div className="flex flex-col gap-2">
             <div className="flex h-6 overflow-hidden rounded-sm">
               {["bg-seq-1", "bg-seq-2", "bg-seq-3", "bg-seq-4", "bg-seq-5"].map((c) => (
@@ -289,12 +318,12 @@ export default function DesignPage() {
 
       {/* ── Density ── */}
       <Section
-        title="Density — compact table"
-        note="แถว 28px · หัวตาราง bg-surface · ตัวเลขชิดขวา tabular-nums · เส้นคั่น divider · แถวที่เลือก surface-selected"
+        title="Density (compact table)"
+        note="แถว 32px, ตัวอักษร 14px, ตัวเลขชิดขวา tabular-nums, เส้นคั่น divider, แถวที่เลือก surface-selected"
       >
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full">
-            <thead className="bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
               <tr className="h-row border-b text-left type-label text-muted-foreground">
                 <th className="px-2.5 font-medium">สินทรัพย์</th>
                 <th className="px-2.5 font-medium">ประเภท</th>
@@ -337,14 +366,14 @@ export default function DesignPage() {
       </Section>
 
       {/* ── Components ── */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Buttons" note="default 32px · sm 28px · lg 36px · focus ring ทึบ (กด Tab เพื่อดู)">
+      <div className="grid gap-x-6 gap-y-10 lg:grid-cols-2">
+        <Section title="Buttons" note="default 32px, sm 28px, lg 40px, focus ring ทึบ (กด Tab เพื่อดู)">
           <div className="flex flex-wrap items-center gap-2">
             <Button>Primary</Button>
             <Button variant="outline">Outline</Button>
             <Button variant="secondary">Secondary</Button>
             <Button variant="ghost">Ghost</Button>
-            <Button variant="destructive">ลบพอร์ต</Button>
+            <Button variant="destructive">ยืนยันการลบ</Button>
             <Button variant="link">ลิงก์</Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -354,7 +383,7 @@ export default function DesignPage() {
             <Button disabled>Disabled</Button>
           </div>
         </Section>
-        <Section title="Radius · Elevation" note="radius 4 / 6 / 8 / 12 · shadow ใช้เฉพาะ layer ที่ลอย">
+        <Section title="Radius และ Elevation" note="radius 4, 6, 8, 12 และ shadow ใช้เฉพาะ layer ที่ลอย">
           <div className="flex flex-wrap items-end gap-3">
             {["rounded-sm", "rounded-md", "rounded-lg", "rounded-xl"].map((r) => (
               <div key={r} className={cn("grid size-14 place-items-center border bg-surface type-micro", r)}>

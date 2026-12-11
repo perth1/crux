@@ -30,16 +30,20 @@ function NavLink({
   const live = item.phase <= CURRENT_PHASE;
   const active = live && href !== null && pathname === href;
   const classes = cn(
-    "flex h-control items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-(--duration-fast)",
+    "flex h-control items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-(--duration-fast)",
     active
-      ? "bg-sidebar-accent text-sidebar-accent-foreground"
+      ? "bg-surface-selected font-medium text-primary-subtle-foreground"
       : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
-    (!live || href === null) && "pointer-events-none opacity-50",
   );
 
   if (!live || href === null) {
+    // Not built yet: plain muted text, no hover, so it never reads as a broken link.
     return (
-      <span className={classes} aria-disabled="true" title={live ? disabledReason : "เร็ว ๆ นี้"}>
+      <span
+        className="flex h-control items-center gap-2.5 rounded-md px-2.5 text-sm text-disabled"
+        aria-disabled="true"
+        title={live ? disabledReason : "เร็ว ๆ นี้"}
+      >
         <Icon className="size-4" aria-hidden />
         {item.label}
       </span>
@@ -48,7 +52,7 @@ function NavLink({
 
   return (
     <Link href={href} className={classes} aria-current={active ? "page" : undefined}>
-      <Icon className="size-4" aria-hidden />
+      <Icon className={cn("size-4", active && "text-brand")} aria-hidden />
       {item.label}
     </Link>
   );
@@ -77,15 +81,20 @@ function SidebarNavList({ pathname }: { pathname: string }) {
 
       <div className="flex flex-col gap-0.5">
         <p className="px-2.5 pb-1 type-label text-muted-foreground">พอร์ตที่เลือก</p>
-        {PORTFOLIO_NAV.map((item) => (
-          <NavLink
-            key={item.label}
-            item={item}
-            href={portfolioId ? `/p/${portfolioId}${item.href}` : null}
-            pathname={pathname}
-            disabledReason="เลือกพอร์ตก่อน"
-          />
-        ))}
+        {portfolioId ? (
+          PORTFOLIO_NAV.map((item) => (
+            <NavLink
+              key={item.label}
+              item={item}
+              href={portfolioId ? `/p/${portfolioId}${item.href}` : null}
+              pathname={pathname}
+            />
+          ))
+        ) : (
+          <p className="px-2.5 type-caption text-muted-foreground">
+            เลือกพอร์ตจากเมนูด้านบน เพื่อดูสินทรัพย์ รายการ และผลวิเคราะห์ของพอร์ตนั้น
+          </p>
+        )}
       </div>
 
       <div className="mt-auto flex flex-col gap-0.5">

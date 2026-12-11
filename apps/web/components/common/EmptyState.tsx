@@ -16,21 +16,15 @@ export function EmptyState({
   action?: ReactNode;
   className?: string;
 }) {
+  // Left-aligned on the page's own axis: no dashed box, no icon tile. The icon sits inline.
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center",
-        className,
-      )}
-    >
-      {Icon && (
-        <div className="grid size-10 place-items-center rounded-full bg-surface">
-          <Icon className="size-5 text-muted-foreground" aria-hidden />
-        </div>
-      )}
-      <h2 className="type-h3">{title}</h2>
-      {description && <p className="max-w-md text-muted-foreground">{description}</p>}
-      {action && <div className="pt-2">{action}</div>}
+    <div className={cn("flex max-w-xl flex-col items-start gap-1.5 py-8", className)}>
+      <h2 className="flex items-center gap-2 type-h3">
+        {Icon && <Icon className="size-4 text-muted-foreground" aria-hidden />}
+        {title}
+      </h2>
+      {description && <p className="text-muted-foreground">{description}</p>}
+      {action && <div className="pt-3">{action}</div>}
     </div>
   );
 }

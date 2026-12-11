@@ -25,8 +25,14 @@ See [PLAN.md](PLAN.md) for the full spec and roadmap.
 
 ## Run locally
 
+Requires Docker Desktop for the local Supabase stack.
+
 ```bash
 pnpm install
+
+# database + auth (local Supabase stack, applies supabase/migrations)
+supabase start                # prints API URL, anon key, service_role key
+                              # magic-link emails: Mailpit at http://127.0.0.1:54324
 
 # quant service
 cd services/quant
@@ -35,11 +41,18 @@ uv sync
 uv run uvicorn app.main:app --reload       # http://127.0.0.1:8000/health
 
 # web (new terminal, repo root)
-cp apps/web/.env.example apps/web/.env.local   # QUANT_INTERNAL_KEY = INTERNAL_KEY above
+cp apps/web/.env.example apps/web/.env.local   # Supabase keys from `supabase status`;
+                                                # QUANT_INTERNAL_KEY = INTERNAL_KEY above
 pnpm dev                                        # http://localhost:3000
 ```
 
 `GET /api/health` on the web app checks that the web app, Supabase and the quant service can all reach each other.
+
+## Database tests
+
+```bash
+supabase test db              # pgTAP: RLS isolation between users (supabase/tests/database)
+```
 
 ## Checks (same as CI)
 

@@ -107,3 +107,17 @@ export function formatSignedChange(
   const arrow = direction === "up" ? "▲" : direction === "down" ? "▼" : "";
   return { text, arrow, direction };
 }
+
+const dateFormatter = new Intl.DateTimeFormat("th-TH", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Bangkok",
+});
+
+/** Thai short date in Bangkok time, Buddhist-era year — e.g. `11 ธ.ค. 2569`. */
+export function formatDate(value: Date | string | null | undefined): string {
+  if (value === null || value === undefined) return PLACEHOLDER;
+  const date = typeof value === "string" ? new Date(value) : value;
+  return Number.isNaN(date.getTime()) ? PLACEHOLDER : dateFormatter.format(date);
+}

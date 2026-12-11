@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatDate,
   formatCompact,
   formatNumber,
   formatPercent,
@@ -98,5 +99,17 @@ describe("formatSignedChange", () => {
 
   it("returns a placeholder for invalid input", () => {
     expect(formatSignedChange(undefined)).toEqual({ text: "—", arrow: "", direction: "flat" });
+  });
+});
+
+describe("formatDate", () => {
+  it("formats in Bangkok time with a Buddhist-era year", () => {
+    // 17:30 UTC on 10 Dec is already 11 Dec in Bangkok (UTC+7).
+    expect(formatDate("2026-12-10T17:30:00Z")).toBe("11 ธ.ค. 2569");
+  });
+
+  it("returns the placeholder for missing or invalid input", () => {
+    expect(formatDate(null)).toBe("—");
+    expect(formatDate("not a date")).toBe("—");
   });
 });

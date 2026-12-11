@@ -26,7 +26,7 @@ export const GLOBAL_NAV: NavItem[] = [
 ];
 
 export const PORTFOLIO_NAV: NavItem[] = [
-  { label: "ภาพรวมพอร์ต", href: "", icon: PieChart, phase: 2 },
+  { label: "ภาพรวมพอร์ต", href: "", icon: PieChart, phase: 1 },
   { label: "สินทรัพย์ที่ถือ", href: "/holdings", icon: Wallet, phase: 2 },
   { label: "รายการซื้อขาย", href: "/transactions", icon: ArrowLeftRight, phase: 2 },
   { label: "สัดส่วนการลงทุน", href: "/allocation", icon: Target, phase: 3 },
@@ -39,3 +39,13 @@ export const PORTFOLIO_NAV: NavItem[] = [
 export const FOOTER_NAV: NavItem[] = [
   { label: "ตั้งค่า", href: "/settings", icon: Settings, phase: 1 },
 ];
+
+/** Highest phase whose pages are live (PLAN.md §12). Bump as each phase ships. */
+export const CURRENT_PHASE = 1;
+
+const PORTFOLIO_PATH = /^\/p\/([0-9a-f-]{36})(?:\/|$)/i;
+
+/** The portfolio id in the current URL (`/p/<id>/…`), if any. */
+export function currentPortfolioId(pathname: string): string | null {
+  return PORTFOLIO_PATH.exec(pathname)?.[1] ?? null;
+}

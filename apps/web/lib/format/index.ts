@@ -49,6 +49,15 @@ export function formatNumber(value: Numeric | null | undefined, decimals = 2): s
   return fmt(value, fixed(decimals));
 }
 
+/**
+ * Quantities and unit prices keep the precision the asset trades in, with at least 2 decimals:
+ * `1000` → `1,000.00`, `0.01523` BTC → `0.01523`. Trailing zeros past 2 decimals are dropped.
+ */
+export function formatQuantity(value: Numeric | null | undefined, maxDecimals = 4): string {
+  if (!isValid(value)) return PLACEHOLDER;
+  return fmt(value, { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, maxDecimals) });
+}
+
 /** `1234567.891` → `1,234,567.89 บาท` */
 export function formatTHB(value: Numeric | null | undefined, decimals = 2): string {
   if (!isValid(value)) return PLACEHOLDER;

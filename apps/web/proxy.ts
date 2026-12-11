@@ -36,6 +36,10 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   const { pathname, search } = request.nextUrl;
 
+  if (!signedIn && pathname.startsWith("/api/")) {
+    // A fetch() caller needs a status it can act on, not an HTML login page.
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
   if (!signedIn && !isPublicPath(pathname)) {
     const url = new URL("/login", request.url);
     if (pathname !== "/") url.searchParams.set("next", `${pathname}${search}`);

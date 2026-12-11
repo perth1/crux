@@ -1,0 +1,89 @@
+import { ASSET_CLASS_BG, CURRENCY_LABEL, priceDecimals, quantityDecimals } from "@/lib/assets/meta";
+import { formatDate, formatQuantity, formatSignedChange } from "@/lib/format";
+import type { TransactionRow } from "@/lib/transactions/data";
+import { isCashType, TXN_TYPE_LABEL } from "@/lib/transactions/schema";
+import { cashEffect, displayAmounts, toEditable } from "@/lib/transactions/view";
+import { cn } from "@/lib/utils";
+
+import { TransactionRowActions } from "./TransactionRowActions";
+
+const TH = "h-row px-2 font-medium first:pl-0 last:pr-0";
+const TD = "h-row px-2 first:pl-0 last:pr-0";
+
+/** Ledger of every transaction, newest first. Gold quantities and prices are shown in baht-weight. */
+export function TransactionTable({ portfolioId, rows }: { portfolioId: string; rows: TransactionRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[760px] border-collapse text-sm">
+        <caption className="sr-only">รายการซื้อขาย เงินปันผล และเงินสด เรียงจากล่าสุด</caption>
+        <thead>
+          <tr className="border-b text-left type-label text-muted-foreground">
+            <th scope="col" className={TH}>
+              วันที่
+            </th>
+            <th scope="col" className={TH}>
+              ประเภท
+            </th>
+            <th scope="col" className={TH}>
+              สินทรัพย์
+            </th>
+            <th scope="col" className={cn(TH, "text-right")}>
+              จำนวน
+            </th>
+            <th scope="col" className={cn(TH, "text-right")}>
+              ราคา
+            </th>
+            <th scope="col" className={cn(TH, "text-right")}>
+              ค่าธรรมเนียม
+            </th>
+            <th scope="col" className={cn(TH, "text-right")}>
+              เงินสดเปลี่ยน
+            </th>
+            <th scope="col" className={cn(TH, "w-10")}>
+              <span className="sr-only">จัดการ</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((t) => {
+            const cash = isCashType(t.type);
+            const dividend = t.type === "dividend";
+            const shown = displayAmounts(t);
+            const effect = formatSignedChange(cashEffect(t).toString());
+            const currency = CURRENCY_LABEL[t.asset.currency];
+            const unit = t.asset.assetClass === "gold" ? " บาททองคำ" : "";
+            const summary = `${TXN_TYPE_LABEL[t.type]} ${cash ? t.asset.currency : t.asset.displaySymbol} ${formatDate(t.tradedAt)}`;
+            return (
+              <tr key={t.id} className="border-b border-divider align-middle hover:bg-surface-hover">
+                <td className={cn(TD, "num whitespace-nowrap")}>{formatDate(t.tradedAt)}</td>
+                <td className={cn(TD, "whitespace-nowrap")}>{TXN_TYPE_LABEL[t.type]}</td>
+                <td className={cn(TD, "max-w-64")}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[t.asset.assetClass])} aria-hidden />
+                    <span className="shrink-0 font-medium">{cash ? `เงินสด ${t.asset.currency}` : t.asset.displaySymbol}</span>
+                    {t.note && <span className="truncate text-muted-foreground">{t.note}</span>}
+                  </span>
+                </td>
+                <td className={cn(TD, "num text-right whitespace-nowrap")}>
+                  {cash || dividend ? "" : `${formatQuantity(shown.quantity, quantityDecimals(t.asset.assetClass))}${unit}`}
+                </td>
+                <td className={cn(TD, "num text-right whitespace-nowrap")}>
+                  {cash || dividend ? "" : formatQuantity(shown.price, priceDecimals(t.asset.assetClass))}
+                </td>
+                <td className={cn(TD, "num text-right whitespace-nowrap text-muted-foreground")}>
+                  {Number(t.fee) === 0 ? "" : formatQuantity(t.fee, 2)}
+                </td>
+                <td className={cn(TD, "num text-right whitespace-nowrap")}>
+                  {effect.text} <span className="text-muted-foreground">{currency}</span>
+                </td>
+                <td className={cn(TD, "text-right")}>
+                  <TransactionRowActions portfolioId={portfolioId} transaction={toEditable(t)} summary={summary} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,0 +1,107 @@
+"use client";
+
+import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { deleteTransaction } from "@/lib/transactions/actions";
+
+import type { EditableTransaction } from "./TransactionForm";
+import { TransactionSheet } from "./TransactionSheet";
+
+export function TransactionRowActions({
+  portfolioId,
+  transaction,
+  summary,
+}: {
+  portfolioId: string;
+  transaction: EditableTransaction;
+  /** e.g. "ซื้อ PTT 12 ธ.ค. 2569", used in labels and the delete prompt. */
+  summary: string;
+}) {
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [deleting, startDelete] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const confirmDelete = () =>
+    startDelete(async () => {
+      const result = await deleteTransaction(portfolioId, transaction.id);
+      if (result.status === "success") {
+        toast.success(result.message);
+        setDialog(null);
+      } else {
+        setError(result.message ?? "ลบไม่สำเร็จ");
+      }
+    });
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`จัดการรายการ ${summary}`}>
+            <Ellipsis aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuItem onSelect={() => setDialog("edit")}>
+            <Pencil aria-hidden /> แก้ไข
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              setError(null);
+              setDialog("delete");
+            }}
+          >
+            <Trash2 aria-hidden /> ลบ
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <TransactionSheet
+        portfolioId={portfolioId}
+        transaction={transaction}
+        open={dialog === "edit"}
+        onOpenChange={(o) => setDialog(o ? "edit" : null)}
+      />
+
+      <AlertDialog open={dialog === "delete"} onOpenChange={(o) => setDialog(o ? "delete" : null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>ลบรายการ {summary}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              ยอดคงเหลือ เงินสด และกราฟมูลค่าพอร์ตจะคำนวณใหม่จากรายการที่เหลือ
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && (
+            <p role="alert" className="type-caption text-danger">
+              {error}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">ยกเลิก</AlertDialogCancel>
+            <Button variant="destructive" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? "กำลังลบ…" : "ลบรายการ"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

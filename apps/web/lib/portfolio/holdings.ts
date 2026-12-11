@@ -1,0 +1,226 @@
+import Decimal from "decimal.js";
+
+/**
+ * Holdings engine (PLAN.md §5.3): replays transactions in trade order to get quantity, weighted
+ * average cost, cost basis in THB (FX of each trade day), realized P/L and dividends.
+ *
+ * Quantities must match the database view v_holdings; the view prices them, this engine adds the
+ * order-dependent part SQL is bad at. Every amount is a Decimal — never a float.
+ */
+
+export type AssetClass = "th_equity" | "us_equity" | "gold" | "crypto" | "cash";
+export type TxnType = "buy" | "sell" | "dividend" | "deposit" | "withdraw" | "fee";
+export type Currency = "THB" | "USD";
+
+export interface EngineAsset {
+  id: string;
+  assetClass: AssetClass;
+  currency: Currency;
+}
+
+export interface EngineTxn {
+  id: string;
+  type: TxnType;
+  asset: EngineAsset;
+  /** Decimal strings, as stored. */
+  quantity: string;
+  price: string;
+  fee: string;
+  amount: string;
+  fxRateToThb: string;
+  tradedAt: string;
+  createdAt: string;
+}
+
+export interface Position {
+  assetId: string;
+  assetClass: AssetClass;
+  currency: Currency;
+  quantity: Decimal;
+  /** Remaining cost of the position, in the asset's currency (fees included). */
+  costNative: Decimal;
+  /** Remaining cost in THB at the FX of each buy. */
+  costThb: Decimal;
+  realizedThb: Decimal;
+  dividendsThb: Decimal;
+}
+
+export interface Oversell {
+  transactionId: string;
+  assetId: string;
+  tradedAt: string;
+  held: Decimal;
+  sold: Decimal;
+}
+
+export interface EngineResult {
+  positions: Map<string, Position>;
+  /** Net THB put in: deposits minus withdrawals, each at its own FX. */
+  netInvestedThb: Decimal;
+  realizedThb: Decimal;
+  dividendsThb: Decimal;
+  oversells: Oversell[];
+}
+
+const ZERO = new Decimal(0);
+
+/** Trade order: by trade time, then by entry time for trades on the same day. */
+export function byTradeOrder(a: EngineTxn, b: EngineTxn): number {
+  return a.tradedAt === b.tradedAt
+    ? a.createdAt.localeCompare(b.createdAt)
+    : new Date(a.tradedAt).getTime() - new Date(b.tradedAt).getTime();
+}
+
+function cashKey(currency: Currency): string {
+  return `cash:${currency}`;
+}
+
+/**
+ * @param cashAssets the catalog's CASH-THB / CASH-USD rows, so the implicit cash leg of a buy lands
+ *   on the same asset id the database view uses even before any deposit was recorded.
+ */
+export function computeHoldings(
+  transactions: readonly EngineTxn[],
+  cashAssets: readonly EngineAsset[] = [],
+): EngineResult {
+  const positions = new Map<string, Position>();
+  const oversells: Oversell[] = [];
+  let netInvestedThb = ZERO;
+  let realizedThb = ZERO;
+  let dividendsThb = ZERO;
+
+  const position = (asset: EngineAsset): Position => {
+    let p = positions.get(asset.id);
+    if (!p) {
+      p = {
+        assetId: asset.id,
+        assetClass: asset.assetClass,
+        currency: asset.currency,
+        quantity: ZERO,
+        costNative: ZERO,
+        costThb: ZERO,
+        realizedThb: ZERO,
+        dividendsThb: ZERO,
+      };
+      positions.set(asset.id, p);
+    }
+    return p;
+  };
+
+  // Cash balances keyed by currency; merged into `positions` under the cash asset id once seen.
+  const cash = new Map<string, Decimal>();
+  const cashAsset = new Map<string, EngineAsset>(cashAssets.map((a) => [cashKey(a.currency), a]));
+  const moveCash = (currency: Currency, delta: Decimal) => {
+    const key = cashKey(currency);
+    cash.set(key, (cash.get(key) ?? ZERO).add(delta));
+  };
+
+  for (const t of [...transactions].sort(byTradeOrder)) {
+    const qty = new Decimal(t.quantity);
+    const price = new Decimal(t.price);
+    const fee = new Decimal(t.fee);
+    const fx = new Decimal(t.fxRateToThb);
+
+    switch (t.type) {
+      case "deposit":
+      case "withdraw":
+      case "fee": {
+        cashAsset.set(cashKey(t.asset.currency), t.asset);
+        const sign = t.type === "deposit" ? 1 : -1;
+        moveCash(t.asset.currency, qty.mul(sign));
+        if (t.type !== "fee") netInvestedThb = netInvestedThb.add(qty.mul(fx).mul(sign));
+        break;
+      }
+      case "buy": {
+        const p = position(t.asset);
+        const gross = qty.mul(price).add(fee);
+        p.quantity = p.quantity.add(qty);
+        p.costNative = p.costNative.add(gross);
+        p.costThb = p.costThb.add(gross.mul(fx));
+        moveCash(t.asset.currency, gross.neg());
+        break;
+      }
+      case "sell": {
+        const p = position(t.asset);
+        if (qty.gt(p.quantity)) {
+          oversells.push({
+            transactionId: t.id,
+            assetId: t.asset.id,
+            tradedAt: t.tradedAt,
+            held: p.quantity,
+            sold: qty,
+          });
+        }
+        const share = p.quantity.isZero() ? ZERO : Decimal.min(qty.div(p.quantity), 1);
+        const costThbOut = p.costThb.mul(share);
+        const costNativeOut = p.costNative.mul(share);
+        const proceeds = qty.mul(price).sub(fee);
+        const gain = proceeds.mul(fx).sub(costThbOut);
+
+        p.quantity = p.quantity.sub(qty);
+        p.costThb = p.costThb.sub(costThbOut);
+        p.costNative = p.costNative.sub(costNativeOut);
+        if (p.quantity.lte(0)) {
+          p.costThb = ZERO;
+          p.costNative = ZERO;
+        }
+        p.realizedThb = p.realizedThb.add(gain);
+        realizedThb = realizedThb.add(gain);
+        moveCash(t.asset.currency, proceeds);
+        break;
+      }
+      case "dividend": {
+        const p = position(t.asset);
+        const net = new Decimal(t.amount).sub(fee);
+        p.dividendsThb = p.dividendsThb.add(net.mul(fx));
+        dividendsThb = dividendsThb.add(net.mul(fx));
+        moveCash(t.asset.currency, net);
+        break;
+      }
+    }
+  }
+
+  for (const [key, balance] of cash) {
+    const asset = cashAsset.get(key);
+    const currency = key.slice("cash:".length) as Currency;
+    const id = asset?.id ?? key; // a buy before any deposit: no cash asset row seen yet
+    positions.set(id, {
+      assetId: id,
+      assetClass: "cash",
+      currency,
+      quantity: balance,
+      costNative: balance,
+      costThb: ZERO,
+      realizedThb: ZERO,
+      dividendsThb: ZERO,
+    });
+  }
+
+  return { positions, netInvestedThb, realizedThb, dividendsThb, oversells };
+}
+
+/** Average cost per unit in the asset's currency, or null for an empty position. */
+export function averageCost(p: Position): Decimal | null {
+  return p.quantity.gt(0) ? p.costNative.div(p.quantity) : null;
+}
+
+export interface Quote {
+  /** Latest price per unit in the asset's currency (ignored for cash). */
+  price: Decimal.Value;
+  /** THB per unit of the asset's currency (1 for THB). */
+  fxRate: Decimal.Value;
+}
+
+/** Market value in THB, or null when the asset has no price yet. */
+export function marketValueThb(p: Position, quote: Quote | undefined): Decimal | null {
+  if (!quote) return p.assetClass === "cash" && p.currency === "THB" ? p.quantity : null;
+  const unit = p.assetClass === "cash" ? new Decimal(1) : new Decimal(quote.price);
+  return p.quantity.mul(unit).mul(quote.fxRate);
+}
+
+/** Unrealized P/L in THB against the remaining cost basis; null for cash and unpriced assets. */
+export function unrealizedThb(p: Position, quote: Quote | undefined): Decimal | null {
+  if (p.assetClass === "cash") return null;
+  const value = marketValueThb(p, quote);
+  return value === null ? null : value.sub(p.costThb);
+}

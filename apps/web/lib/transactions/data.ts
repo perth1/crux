@@ -1,0 +1,116 @@
+import "server-only";
+
+import { cache } from "react";
+
+import type { AssetClass, Currency } from "@/lib/assets/meta";
+import { getCurrentUser } from "@/lib/auth";
+import { formatQuantity } from "@/lib/format";
+import { computeHoldings, type EngineAsset, type EngineTxn, type TxnType } from "@/lib/portfolio/holdings";
+import { createClient } from "@/lib/supabase/server";
+
+export interface AssetRef extends EngineAsset {
+  providerSymbol: string;
+  displaySymbol: string;
+  name: string;
+}
+
+export interface TransactionRow extends EngineTxn {
+  portfolioId: string;
+  asset: AssetRef;
+  note: string | null;
+}
+
+/**
+ * numeric columns are read as text: PostgREST would otherwise send them as JSON numbers and
+ * numeric(28, 10) values would pass through a float.
+ */
+const SELECT =
+  "id, portfolio_id, type, quantity::text, price::text, fee::text, amount::text, " +
+  "fx_rate_to_thb::text, traded_at, created_at, note, " +
+  "asset:assets!inner(id, provider_symbol, display_symbol, name, asset_class, currency)";
+
+type AssetDb = {
+  id: string;
+  provider_symbol: string;
+  display_symbol: string;
+  name: string;
+  asset_class: AssetClass;
+  currency: string;
+};
+
+export const toAssetRef = (a: AssetDb): AssetRef => ({
+  id: a.id,
+  providerSymbol: a.provider_symbol,
+  displaySymbol: a.display_symbol,
+  name: a.name,
+  assetClass: a.asset_class,
+  currency: a.currency as Currency,
+});
+
+type Row = {
+  id: string;
+  portfolio_id: string;
+  type: TxnType;
+  quantity: string;
+  price: string;
+  fee: string;
+  amount: string;
+  fx_rate_to_thb: string;
+  traded_at: string;
+  created_at: string;
+  note: string | null;
+  asset: AssetDb;
+};
+
+const toRow = (r: Row): TransactionRow => ({
+  id: r.id,
+  portfolioId: r.portfolio_id,
+  type: r.type,
+  quantity: r.quantity,
+  price: r.price,
+  fee: r.fee,
+  amount: r.amount,
+  fxRateToThb: r.fx_rate_to_thb,
+  tradedAt: r.traded_at,
+  createdAt: r.created_at,
+  note: r.note,
+  asset: toAssetRef(r.asset),
+});
+
+/** Every transaction of a portfolio, newest first. RLS hides other users' portfolios. */
+export const listTransactions = cache(async (portfolioId: string): Promise<TransactionRow[]> => {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select(SELECT)
+    .eq("portfolio_id", portfolioId)
+    .order("traded_at", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`listTransactions: ${error.message}`);
+  return (data as unknown as Row[]).map(toRow);
+});
+
+/** CASH-THB and CASH-USD from the catalog. */
+export const listCashAssets = cache(async (): Promise<AssetRef[]> => {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("assets")
+    .select("id, provider_symbol, display_symbol, name, asset_class, currency")
+    .eq("asset_class", "cash");
+  if (error) throw new Error(`listCashAssets: ${error.message}`);
+  return data.map(toAssetRef);
+});
+
+/** Cash that went negative (buys larger than deposits): shown as a warning, never blocked. */
+export async function getCashWarning(portfolioId: string): Promise<string | null> {
+  const [rows, cash] = await Promise.all([listTransactions(portfolioId), listCashAssets()]);
+  const negative = [...computeHoldings(rows, cash).positions.values()].filter(
+    (p) => p.assetClass === "cash" && p.quantity.isNegative(),
+  );
+  if (negative.length === 0) return null;
+  return negative
+    .map((p) => `เงินสด ${p.currency} ติดลบ ${formatQuantity(p.quantity.abs().toString(), 2)}`)
+    .join(" และ ");
+}

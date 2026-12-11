@@ -23,7 +23,55 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "portfolios": {
+            "assets": {
+                  Row: {
+                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from": string | null,"created_at": string,"currency": string,"display_symbol": string,"exchange": string | null,"id": string,"is_active": boolean,"name": string,"provider_symbol": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency": string,"display_symbol": string,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"provider_symbol": string
+                  }
+                  Update: {
+                    "asset_class"?: Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency"?: string,"display_symbol"?: string,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"provider_symbol"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"fx_daily": {
+                  Row: {
+                    "date": string,"pair": string,"rate": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "date": string,"pair": string,"rate": number
+                  }
+                  Update: {
+                    "date"?: string,"pair"?: string,"rate"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"portfolio_snapshots": {
+                  Row: {
+                    "by_class": NonNullable<Json>,"date": string,"portfolio_id": string,"total_value_thb": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "by_class": NonNullable<Json>,"date": string,"portfolio_id": string,"total_value_thb": number
+                  }
+                  Update: {
+                    "by_class"?: NonNullable<Json>,"date"?: string,"portfolio_id"?: string,"total_value_thb"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_snapshots_portfolio_id_fkey"
+      columns: ["portfolio_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portfolios": {
                   Row: {
                     "created_at": string,"description": string | null,"id": string,"is_archived": boolean,"name": string,"rebalance_band": number,"user_id": string
                   }
@@ -43,6 +91,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"prices_daily": {
+                  Row: {
+                    "adj_close": number,"asset_id": string,"close": number,"date": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adj_close": number,"asset_id": string,"close": number,"date": string,"source"?: string
+                  }
+                  Update: {
+                    "adj_close"?: number,"asset_id"?: string,"close"?: number,"date"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prices_daily_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "base_currency": string,"created_at": string,"display_name": string | null,"id": string,"risk_free_rate": number
@@ -57,16 +125,74 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"transactions": {
+                  Row: {
+                    "amount": number,"asset_id": string,"created_at": string,"fee": number,"fx_rate_to_thb": number,"id": string,"note": string | null,"portfolio_id": string,"price": number,"quantity": number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number,"asset_id": string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"note"?: string | null,"portfolio_id": string,"price"?: number,"quantity"?: number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
+                  }
+                  Update: {
+                    "amount"?: number,"asset_id"?: string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"note"?: string | null,"portfolio_id"?: string,"price"?: number,"quantity"?: number,"traded_at"?: string,"type"?: Database["public"]['Enums']["txn_type"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "transactions_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transactions_portfolio_id_fkey"
+      columns: ["portfolio_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "v_holdings": {
+                  Row: {
+                    "asset_id": string | null,"portfolio_id": string | null,"quantity": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"v_holdings_valued": {
+                  Row: {
+                    "asset_class": Database["public"]['Enums']["asset_class"],"asset_id": string | null,"currency": string,"display_symbol": string,"fx_date": string | null,"fx_rate": number | null,"market_value_thb": number | null,"name": string,"portfolio_id": string | null,"price": number | null,"price_date": string | null,"price_is_trade": boolean | null,"provider_symbol": string,"quantity": number | null,"weight": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"v_transaction_legs": {
+                  Row: {
+                    "asset_id": string | null,"portfolio_id": string | null,"quantity": number | null,"traded_date": string | null,"transaction_id": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
-            [_ in never]: never
+            "refresh_portfolio_snapshots":
+{ Args: { "p_from"?: string,"p_portfolio_id": string }; Returns: number
+                           },
+"refresh_snapshots_for_asset":
+{ Args: { "p_asset_id": string }; Returns: number
+                           },
+"refresh_snapshots_since":
+{ Args: { "p_from": string }; Returns: number
+                           }
           }
           Enums: {
-            [_ in never]: never
+            "asset_class": "th_equity"|"us_equity"|"gold"|"crypto"|"cash","txn_type": "buy"|"sell"|"dividend"|"deposit"|"withdraw"|"fee"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -186,7 +312,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            
+            "asset_class": ["th_equity", "us_equity", "gold", "crypto", "cash"],"txn_type": ["buy", "sell", "dividend", "deposit", "withdraw", "fee"]
           }
         }
 } as const

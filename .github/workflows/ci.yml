@@ -30,6 +30,23 @@ jobs:
       - run: pnpm --filter web check:contrast
       - run: pnpm --filter web build
 
+  db:
+    # Migrations + RLS tests on a throwaway local Postgres — never touches the cloud project.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - run: supabase db start
+      - run: supabase db lint --level warning --fail-on warning
+      - run: supabase test db
+      - name: Generated types are up to date
+        run: |
+          supabase gen types typescript --local > /tmp/database.types.ts
+          diff -u apps/web/lib/supabase/database.types.ts /tmp/database.types.ts
+
   quant:
     runs-on: ubuntu-latest
     timeout-minutes: 15

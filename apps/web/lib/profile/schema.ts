@@ -38,4 +38,6 @@ export interface ProfileFormState {
   status: "idle" | "error" | "success";
   message?: string;
   fieldErrors?: Partial<Record<ProfileField, string>>;
+  /** Echo of the submitted input on error — React resets the form after an action. */
+  values?: { displayName: string; riskFreeRate: string };
 }

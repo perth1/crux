@@ -30,6 +30,8 @@ export interface PortfolioFormState {
   status: "idle" | "error" | "success";
   message?: string;
   fieldErrors?: Partial<Record<PortfolioField, string>>;
+  /** Echo of the submitted input on error — React resets the form after an action. */
+  values?: { name: string; description: string };
 }
 
 export function fieldErrorsOf(error: z.ZodError): Partial<Record<PortfolioField, string>> {

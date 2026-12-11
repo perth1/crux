@@ -21,6 +21,7 @@ export function PortfolioFields({
   defaults?: { name?: string; description?: string | null };
 }) {
   const nameError = state.fieldErrors?.name;
+  const values = state.values ?? defaults;
   const descriptionError = state.fieldErrors?.description;
 
   return (
@@ -33,7 +34,7 @@ export function PortfolioFields({
           required
           maxLength={PORTFOLIO_NAME_MAX}
           placeholder="เช่น พอร์ตเกษียณ"
-          defaultValue={defaults?.name}
+          defaultValue={values?.name}
           aria-invalid={nameError ? true : undefined}
           aria-describedby={nameError ? "portfolio-name-error" : undefined}
           autoFocus
@@ -54,7 +55,7 @@ export function PortfolioFields({
           rows={2}
           maxLength={PORTFOLIO_DESCRIPTION_MAX}
           placeholder="เป้าหมายหรือกลยุทธ์ของพอร์ตนี้"
-          defaultValue={defaults?.description ?? undefined}
+          defaultValue={values?.description ?? undefined}
           aria-invalid={descriptionError ? true : undefined}
         />
         {descriptionError && <p className="type-caption text-danger">{descriptionError}</p>}

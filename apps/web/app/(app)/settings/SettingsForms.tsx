@@ -54,7 +54,7 @@ export function ProfileForm({
           id="displayName"
           name="displayName"
           maxLength={60}
-          defaultValue={displayName ?? ""}
+          defaultValue={state.values?.displayName ?? displayName ?? ""}
           aria-invalid={nameError ? true : undefined}
         />
         {nameError && <p className="type-caption text-danger">{nameError}</p>}
@@ -67,7 +67,7 @@ export function ProfileForm({
             name="riskFreeRate"
             inputMode="decimal"
             className="num pr-8 text-right"
-            defaultValue={riskFreePercent}
+            defaultValue={state.values?.riskFreeRate ?? riskFreePercent}
             aria-invalid={rateError ? true : undefined}
             aria-describedby="riskFreeRate-hint"
           />

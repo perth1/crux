@@ -14,17 +14,18 @@ export async function updateProfile(
   formData: FormData,
 ): Promise<ProfileFormState> {
   const user = await getCurrentUser();
-  const parsed = ProfileInput.safeParse({
-    displayName: formData.get("displayName") ?? "",
-    riskFreeRate: formData.get("riskFreeRate") ?? "",
-  });
+  const values = {
+    displayName: String(formData.get("displayName") ?? ""),
+    riskFreeRate: String(formData.get("riskFreeRate") ?? ""),
+  };
+  const parsed = ProfileInput.safeParse(values);
   if (!parsed.success) {
     const fieldErrors: Partial<Record<ProfileField, string>> = {};
     for (const issue of parsed.error.issues) {
       const f = issue.path[0];
       if ((f === "displayName" || f === "riskFreeRate") && !fieldErrors[f]) fieldErrors[f] = issue.message;
     }
-    return { status: "error", fieldErrors };
+    return { status: "error", fieldErrors, values };
   }
 
   const supabase = await createClient();
@@ -36,7 +37,7 @@ export async function updateProfile(
       risk_free_rate: Number(parsed.data.riskFreeRate),
     })
     .eq("id", user.id);
-  if (error) return { status: "error", message: "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error) return { status: "error", message: "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", values };
 
   revalidatePath("/", "layout");
   return { status: "success", message: "บันทึกการตั้งค่าแล้ว" };

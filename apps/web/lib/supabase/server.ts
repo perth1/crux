@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import type { Database } from "./database.types";
@@ -12,6 +13,10 @@ import type { Database } from "./database.types";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // Session data counts as App Shell input under partialPrefetching, so a cookie read alone does
+  // not end prerendering. supabase-js reads Date.now() (token expiry) — defer all of it to the
+  // request. Auth checks and RLS-scoped data must never be prerendered anyway.
+  await io();
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

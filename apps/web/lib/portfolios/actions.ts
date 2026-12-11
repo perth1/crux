@@ -11,18 +11,27 @@ import { fieldErrorsOf, PortfolioId, PortfolioInput, type PortfolioFormState } f
 
 const GENERIC_ERROR = "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
 
-function fromDbError(error: PostgrestError): PortfolioFormState {
+function submitted(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? ""),
+    description: String(formData.get("description") ?? ""),
+  };
+}
+
+function fromDbError(error: PostgrestError, formData?: FormData): PortfolioFormState {
+  const values = formData ? submitted(formData) : undefined;
   if (error.code === "23505") {
-    return { status: "error", fieldErrors: { name: "มีพอร์ตชื่อนี้อยู่แล้ว" } };
+    return { status: "error", fieldErrors: { name: "มีพอร์ตชื่อนี้อยู่แล้ว" }, values };
   }
-  return { status: "error", message: GENERIC_ERROR };
+  return { status: "error", message: GENERIC_ERROR, values };
 }
 
 function readForm(formData: FormData) {
-  return PortfolioInput.safeParse({
-    name: formData.get("name") ?? "",
-    description: formData.get("description") ?? undefined,
-  });
+  return PortfolioInput.safeParse(submitted(formData));
+}
+
+function invalid(error: Parameters<typeof fieldErrorsOf>[0], formData: FormData): PortfolioFormState {
+  return { status: "error", fieldErrors: fieldErrorsOf(error), values: submitted(formData) };
 }
 
 /** Switcher, sidebar and dashboard all list portfolios — refresh every page of the app. */
@@ -36,7 +45,7 @@ export async function createPortfolio(
 ): Promise<PortfolioFormState> {
   const user = await getCurrentUser();
   const parsed = readForm(formData);
-  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
+  if (!parsed.success) return invalid(parsed.error, formData);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -44,7 +53,7 @@ export async function createPortfolio(
     .insert({ user_id: user.id, ...parsed.data })
     .select("id")
     .single();
-  if (error) return fromDbError(error);
+  if (error) return fromDbError(error, formData);
 
   refreshApp();
   redirect(`/p/${data.id}`);
@@ -58,7 +67,7 @@ export async function updatePortfolio(
   const id = PortfolioId.safeParse(formData.get("id"));
   if (!id.success) return { status: "error", message: "ไม่พบพอร์ต" };
   const parsed = readForm(formData);
-  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
+  if (!parsed.success) return invalid(parsed.error, formData);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -66,7 +75,7 @@ export async function updatePortfolio(
     .update(parsed.data)
     .eq("id", id.data)
     .select("id");
-  if (error) return fromDbError(error);
+  if (error) return fromDbError(error, formData);
   if (data.length === 0) return { status: "error", message: "ไม่พบพอร์ต" };
 
   refreshApp();

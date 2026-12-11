@@ -21,12 +21,22 @@ class Settings(BaseSettings):
         default=False,
         description="Expose /docs, /redoc and /openapi.json. Keep off in production.",
     )
+    database_url: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Postgres URL for the crux_ingest role (ingest endpoints only). "
+            "Unset: the service runs, /ingest/* answers 503."
+        ),
+    )
 
-    @field_validator("internal_key", mode="before")
+    @field_validator("internal_key", "database_url", mode="before")
     @classmethod
     def _strip_key(cls, v: object) -> object:
         # Dashboards often keep a pasted trailing newline/space; HTTP clients strip header values.
-        return v.strip() if isinstance(v, str) else v
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
 
     @property
     def cors_origins(self) -> list[str]:

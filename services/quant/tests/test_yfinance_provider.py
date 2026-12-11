@@ -1,0 +1,99 @@
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+import pandas as pd
+import pytest
+
+from app.data import yfinance_provider as yfp
+from app.data.provider import ProviderError
+
+
+def test_to_decimal() -> None:
+    assert yfp.to_decimal(38.3) == Decimal("38.3")
+    assert yfp.to_decimal(0.000012) == Decimal("1.2e-05")
+    assert yfp.to_decimal(float("nan")) is None
+    assert yfp.to_decimal(0.0) is None
+    assert yfp.to_decimal(-1.0) is None
+    assert yfp.to_decimal(None) is None
+    assert yfp.to_decimal(True) is None
+
+
+def _frame() -> pd.DataFrame:
+    index = pd.DatetimeIndex(["2026-12-10", "2026-12-11"], name="Date")
+    columns = pd.MultiIndex.from_product([["PTT.BK"], ["Close", "Adj Close"]])
+    return pd.DataFrame([[37.0, 36.5], [37.8, float("nan")]], index=index, columns=columns)
+
+
+def test_history_parses_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+
+    def fake_download(tickers: list[str], **kwargs: Any) -> pd.DataFrame:
+        calls.append((tickers, kwargs))
+        return _frame()
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.download", fake_download)
+    out = yfp.YFinanceProvider(sleep=lambda _: None).history(
+        ["PTT.BK", "MISSING.BK"], date(2026, 12, 1)
+    )
+
+    assert list(out) == ["PTT.BK"]
+    assert [b.close for b in out["PTT.BK"]] == [Decimal("37.0"), Decimal("37.8")]
+    assert out["PTT.BK"][1].adj_close == Decimal("37.8")  # NaN adj falls back to close
+    assert calls[0][1]["rounding"] is True and calls[0][1]["auto_adjust"] is False
+
+
+def test_history_retries_then_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts = 0
+    waits: list[float] = []
+
+    def boom(*_: Any, **__: Any) -> pd.DataFrame:
+        nonlocal attempts
+        attempts += 1
+        raise RuntimeError("429 Too Many Requests")
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.download", boom)
+    provider = yfp.YFinanceProvider(retries=3, backoff_seconds=1, sleep=waits.append)
+    with pytest.raises(ProviderError):
+        provider.history(["PTT.BK"], date(2026, 12, 1))
+    assert attempts == 3
+    assert waits == [1, 2]
+
+
+def test_history_recovers_after_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    results: list[Any] = [RuntimeError("timeout"), _frame()]
+
+    def flaky(*_: Any, **__: Any) -> pd.DataFrame:
+        r = results.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r  # type: ignore[no-any-return]
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.download", flaky)
+    out = yfp.YFinanceProvider(sleep=lambda _: None).history(["PTT.BK"], date(2026, 12, 1))
+    assert "PTT.BK" in out
+
+
+def test_quote_matches_exact_symbol(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeSearch:
+        def __init__(self, query: str, **_: Any) -> None:
+            self.quotes = [
+                {
+                    "symbol": "KBANK-R.BK",
+                    "shortname": "KBANK NVDR",
+                    "exchange": "SET",
+                    "quoteType": "EQUITY",
+                },
+                {
+                    "symbol": "KBANK.BK",
+                    "longname": "Kasikornbank",
+                    "exchange": "SET",
+                    "quoteType": "EQUITY",
+                },
+                {"shortname": "no symbol"},
+            ]
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
+    quote = yfp.YFinanceProvider(sleep=lambda _: None).quote("kbank.bk")
+    assert quote is not None
+    assert quote.symbol == "KBANK.BK" and quote.name == "Kasikornbank"

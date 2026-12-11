@@ -1,0 +1,79 @@
+name: Ingest prices
+
+# Daily close prices + USDTHB into Supabase through the quant service (PLAN.md §4.2).
+# Needs repository secrets QUANT_URL and QUANT_INTERNAL_KEY; the quant service itself holds
+# DATABASE_URL for the least-privileged crux_ingest role.
+on:
+  schedule:
+    - cron: "30 23 * * *" # 06:30 Asia/Bangkok, after the US close
+  workflow_dispatch:
+    inputs:
+      job:
+        description: daily = last 10 days of every asset; backfill-all = 10 years for assets without history
+        type: choice
+        options: [daily, backfill-all]
+        default: daily
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      QUANT_URL: ${{ secrets.QUANT_URL }}
+      QUANT_INTERNAL_KEY: ${{ secrets.QUANT_INTERNAL_KEY }}
+      JOB: ${{ inputs.job || 'daily' }}
+    steps:
+      - name: Check secrets
+        run: |
+          if [ -z "$QUANT_URL" ] || [ -z "$QUANT_INTERNAL_KEY" ]; then
+            # Until the secrets exist, the nightly run is a quiet no-op instead of a daily failure.
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "::notice::QUANT_URL / QUANT_INTERNAL_KEY not set; skipping"
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::error::Set repository secrets QUANT_URL and QUANT_INTERNAL_KEY"
+            exit 1
+          fi
+
+      - name: Wake the quant service
+        if: env.SKIP != '1'
+        run: curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "${QUANT_URL%/}/health"
+
+      - name: Daily prices
+        if: env.SKIP != '1' && env.JOB == 'daily'
+        run: |
+          res=$(curl -fsS --max-time 900 -X POST "${QUANT_URL%/}/ingest/daily" \
+            -H "X-Internal-Key: $QUANT_INTERNAL_KEY")
+          echo "$res" | jq .
+          # A delisted symbol alone should not page anyone; no prices or no FX at all should.
+          echo "$res" | jq -e '.prices > 0 and .fx > 0' > /dev/null \
+            || { echo "::error::ingest wrote no prices or no FX"; exit 1; }
+          failed=$(echo "$res" | jq -r '.failed | join(", ")')
+          if [ -n "$failed" ]; then echo "::warning::no data for: $failed"; fi
+
+      - name: Backfill all
+        if: env.SKIP != '1' && env.JOB == 'backfill-all'
+        run: |
+          # Batches of 15 keep each request well under the platform's HTTP timeout.
+          for round in $(seq 1 20); do
+            res=$(curl -fsS --max-time 900 -X POST "${QUANT_URL%/}/ingest/backfill-all?limit=15" \
+              -H "X-Internal-Key: $QUANT_INTERNAL_KEY")
+            echo "round $round: $res"
+            remaining=$(echo "$res" | jq '.remaining')
+            assets=$(echo "$res" | jq '.assets')
+            if [ "$remaining" -eq 0 ]; then exit 0; fi
+            if [ "$assets" -eq 0 ]; then
+              echo "::warning::$remaining assets still without history (provider returned no data)"
+              exit 0
+            fi
+          done
+          echo "::error::backfill did not finish in 20 rounds"
+          exit 1

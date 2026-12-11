@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, v1
+from app.api import assets, health, ingest, v1
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 
@@ -29,6 +29,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(v1.router)
+    app.include_router(assets.router)
+    app.include_router(ingest.router)
     return app
 
 

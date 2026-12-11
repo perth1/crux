@@ -1,0 +1,129 @@
+"""yfinance implementation of PriceProvider.
+
+yfinance is an unofficial API (PLAN.md §15): every call retries with backoff, downloads are batched,
+and prices are read with `rounding=True` so 38.29999923706055 arrives as 38.3.
+"""
+
+import math
+import time
+from collections.abc import Callable, Sequence
+from datetime import date
+from decimal import Decimal
+from functools import partial
+from typing import Any
+
+import yfinance as yf  # type: ignore[import-untyped]
+
+from app.data.models import PriceBar, Quote
+from app.data.provider import ProviderError
+
+BATCH_SIZE = 25
+
+
+def to_decimal(value: object) -> Decimal | None:
+    """A provider float as an exact Decimal, or None for NaN, zero or negative values."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return None
+    if math.isnan(value) or value <= 0:
+        return None
+    return Decimal(repr(float(value)))
+
+
+def _bars(frame: Any, symbol: str) -> list[PriceBar]:
+    try:
+        sub = frame[symbol][["Close", "Adj Close"]]
+    except KeyError:
+        return []
+    bars: list[PriceBar] = []
+    for index, row in sub.iterrows():
+        close = to_decimal(row["Close"])
+        adj = to_decimal(row["Adj Close"])
+        if close is None:
+            continue
+        bars.append(PriceBar(date=index.date(), close=close, adj_close=adj or close))
+    bars.sort(key=lambda b: b.date)
+    return bars
+
+
+def _frame_empty(frame: Any) -> bool:
+    return frame is None or bool(frame.empty)
+
+
+class YFinanceProvider:
+    source = "yfinance"
+
+    def __init__(
+        self,
+        retries: int = 3,
+        backoff_seconds: float = 2.0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._retries = retries
+        self._backoff = backoff_seconds
+        self._sleep = sleep
+
+    def _call[T](self, fn: Callable[[], T], is_empty: Callable[[T], bool]) -> T:
+        last_error: Exception | None = None
+        for attempt in range(self._retries):
+            try:
+                result = fn()
+                if not is_empty(result):
+                    return result
+            except Exception as exc:  # yfinance raises a wide range of transport errors
+                last_error = exc
+            if attempt < self._retries - 1:
+                self._sleep(self._backoff * 2**attempt)
+        if last_error is not None:
+            raise ProviderError(f"yfinance failed: {last_error}") from last_error
+        return fn()  # consistently empty: return the empty answer instead of failing
+
+    def history(self, symbols: Sequence[str], start: date) -> dict[str, list[PriceBar]]:
+        result: dict[str, list[PriceBar]] = {}
+        unique = list(dict.fromkeys(symbols))
+        for i in range(0, len(unique), BATCH_SIZE):
+            batch = unique[i : i + BATCH_SIZE]
+            frame = self._call(
+                partial(
+                    yf.download,
+                    batch,
+                    start=start.isoformat(),
+                    auto_adjust=False,
+                    actions=False,
+                    rounding=True,
+                    group_by="ticker",
+                    multi_level_index=True,
+                    threads=True,
+                    progress=False,
+                ),
+                is_empty=_frame_empty,
+            )
+            for symbol in batch:
+                bars = _bars(frame, symbol) if frame is not None else []
+                if bars:
+                    result[symbol] = bars
+        return result
+
+    def search(self, query: str, limit: int) -> list[Quote]:
+        found = self._call(
+            lambda: yf.Search(query, max_results=limit, news_count=0).quotes,
+            is_empty=lambda _: False,
+        )
+        quotes: list[Quote] = []
+        for item in found or []:
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not symbol:
+                continue
+            name = item.get("longname") or item.get("shortname") or symbol
+            quotes.append(
+                Quote(
+                    symbol=symbol,
+                    name=str(name),
+                    exchange=item.get("exchange"),
+                    quote_type=item.get("quoteType"),
+                )
+            )
+        return quotes[:limit]
+
+    def quote(self, symbol: str) -> Quote | None:
+        wanted = symbol.strip().upper()
+        return next((q for q in self.search(wanted, 10) if q.symbol.upper() == wanted), None)

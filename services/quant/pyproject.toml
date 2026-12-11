@@ -5,15 +5,18 @@ description = "Crux quant service — optimizer, backtest, Monte Carlo, risk (Fa
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.167.0",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.56.0",
+    "yfinance>=1.8.0",
 ]
 
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
     "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]

@@ -54,3 +54,11 @@ def test_cors_allows_only_configured_origin(client: TestClient) -> None:
 def test_short_internal_key_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(internal_key=SecretStr("too-short"))
+
+
+def test_env_values_tolerate_paste_artifacts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTERNAL_KEY", f"  {TEST_KEY}\n")
+    monkeypatch.setenv("ALLOWED_ORIGINS", " https://crux.example/ , https://b.example ")
+    s = Settings(_env_file=None)
+    assert s.internal_key.get_secret_value() == TEST_KEY
+    assert s.cors_origins == ["https://crux.example", "https://b.example"]

@@ -6,7 +6,7 @@ import "server-only";
  */
 export async function quantFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const baseUrl = process.env.QUANT_URL;
-  const key = process.env.QUANT_INTERNAL_KEY;
+  const key = process.env.QUANT_INTERNAL_KEY?.trim();
   if (!baseUrl || !key) throw new Error("QUANT_URL / QUANT_INTERNAL_KEY are not configured");
 
   const headers = new Headers(init.headers);

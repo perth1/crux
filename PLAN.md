@@ -594,9 +594,13 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - CI: GitHub Actions jobs `web` + `quant` เขียว
 
 ### Phase 1 — Auth & Portfolios (สัปดาห์ 2)
-- [ ] Supabase Auth (magic link + Google), `profiles` auto-create trigger
-- [ ] CRUD portfolios, `PortfolioSwitcher`, RLS + RLS tests
-- [ ] **Acceptance:** User A มองไม่เห็นพอร์ตของ User B (มี test)
+- [x] Supabase Auth (magic link + Google), `profiles` auto-create trigger
+- [x] CRUD portfolios, `PortfolioSwitcher`, RLS + RLS tests
+- [x] **Acceptance:** User A มองไม่เห็นพอร์ตของ User B (มี test)
+  - DB: migration `profiles` + `portfolios` (RLS แยก select/insert/update/delete, column-level grant บน profiles) — pgTAP `supabase/tests/database/rls_portfolios.test.sql` รันใน CI job `db`
+  - Web: `proxy.ts` refresh session, DAL `lib/auth`, `/login` (magic link + Google), `/onboarding`, `/dashboard`, `/p/[id]` (แก้ไข / เก็บถาวร / ลบ), `/settings` (โปรไฟล์, risk-free rate, theme, ลบบัญชีตาม PDPA)
+  - E2E บน local stack 20 checks ผ่าน (รวม B เปิด `/p/<id ของ A>` → not found); ทดสอบ production ด้วยมือครบ (magic link, Google, CRUD, ลบบัญชี)
+  - หลังปิด Phase: redesign UI — brand scale `primary-25…900`, body 15px, หน้าภาพรวมเป็นตาราง ledger (§8.2–8.3)
 
 ### Phase 2 — Transactions, Prices & Holdings (สัปดาห์ 3–4)
 - [ ] Assets catalog + ค้นหา asset, ingest job + backfill, FX

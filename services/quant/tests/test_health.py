@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 
 from app.core.config import Settings
+from app.main import create_app
 from tests.conftest import TEST_KEY
 
 
@@ -58,7 +59,19 @@ def test_short_internal_key_is_rejected() -> None:
 
 def test_env_values_tolerate_paste_artifacts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("INTERNAL_KEY", f"  {TEST_KEY}\n")
-    monkeypatch.setenv("ALLOWED_ORIGINS", " https://crux.example/ , https://b.example ")
+    monkeypatch.setenv("ALLOWED_ORIGINS", ' "https://crux.example/" , https://b.example ')
     s = Settings(_env_file=None)
     assert s.internal_key.get_secret_value() == TEST_KEY
     assert s.cors_origins == ["https://crux.example", "https://b.example"]
+
+
+def test_docs_disabled_by_default(client: TestClient) -> None:
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+
+
+def test_docs_can_be_enabled() -> None:
+    app = create_app(Settings(internal_key=SecretStr(TEST_KEY), enable_docs=True))
+    c = TestClient(app)
+    assert c.get("/docs").status_code == 200
+    assert c.get("/openapi.json").status_code == 200

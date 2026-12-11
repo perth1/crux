@@ -17,6 +17,10 @@ class Settings(BaseSettings):
         default="",
         description="Comma-separated CORS origins, e.g. https://crux.vercel.app",
     )
+    enable_docs: bool = Field(
+        default=False,
+        description="Expose /docs, /redoc and /openapi.json. Keep off in production.",
+    )
 
     @field_validator("internal_key", mode="before")
     @classmethod
@@ -26,8 +30,10 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        # Browsers send Origin without a trailing slash; tolerate "https://x.app/" in config.
-        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+        # Browsers send a bare Origin (no quotes, no trailing slash); tolerate both in config.
+        raw = self.allowed_origins.split(",")
+        origins = (o.strip().strip("\"'").strip().rstrip("/") for o in raw)
+        return [o for o in origins if o]
 
 
 @lru_cache

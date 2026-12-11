@@ -1,0 +1,1 @@
+-- Seed data (assets catalog + demo portfolio) — populated in Phase 2 / Phase 8.

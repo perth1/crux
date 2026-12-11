@@ -1,0 +1,39 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# next / vercel
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# supabase
+supabase/.branches/
+supabase/.temp/
+
+# env (keep examples)
+.env
+.env.*
+!.env.example
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# coverage
+coverage/
+
+# personal notes between Claude sessions
+question.md

@@ -1,0 +1,60 @@
+/*
+ * Crux design tokens (PLAN.md §8.2) — single source of truth for colors.
+ * Components must use these (via Tailwind classes) and never hard-code hex.
+ * Contrast is verified by `pnpm check:contrast` (scripts/check-contrast.ts).
+ */
+
+:root {
+  /* Neutral */
+  --bg: #ffffff;
+  --surface: #f7f8fa;
+  --surface-hover: #f2f4f7;
+  --border: #e4e7ec;
+  --text: #101828;
+  --text-muted: #667085;
+
+  /* Brand */
+  --primary: #1f4fd1;
+  --primary-fg: #ffffff;
+
+  /* Semantic */
+  --gain: #0f7a57;
+  --loss: #c4320a;
+  --warning: #b54708;
+  --info: #1f4fd1;
+
+  /* Asset class (categorical) — order: th_equity, us_equity, gold, crypto, cash */
+  --ac-th-equity: #1f4fd1;
+  --ac-us-equity: #7a5af8;
+  --ac-gold: #b07503;
+  --ac-crypto: #0e9384;
+  --ac-cash: #7d8799;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}
+
+.dark {
+  --bg: #0b0f17;
+  --surface: #121826;
+  --surface-hover: #1a2233;
+  --border: #232b3b;
+  --text: #f2f4f7;
+  --text-muted: #98a2b3;
+
+  --primary: #528bff;
+  --primary-fg: #0b0f17;
+
+  --gain: #32d583;
+  --loss: #f97066;
+  --warning: #f79009;
+  --info: #528bff;
+
+  --ac-th-equity: #528bff;
+  --ac-us-equity: #7a5af8;
+  --ac-gold: #ca8504;
+  --ac-crypto: #0e9384;
+  --ac-cash: #98a2b3;
+}

@@ -1,0 +1,676 @@
+# Crux — Multi-asset Portfolio & Allocation Manager
+
+> แผนพัฒนาสำหรับใช้คู่กับ Claude Code — ทำทีละ Phase ตามลำดับ แต่ละ Phase มี Acceptance Criteria ชัดเจน
+
+> *Find the crux of your portfolio.*
+
+---
+
+## 1. Overview
+
+เว็บแอปจัดการพอร์ตหลายสินทรัพย์ (หุ้นไทย, หุ้นสหรัฐ, ทองคำ, คริปโต, เงินสด) แสดงมูลค่าเป็นเงินบาท
+และมีเครื่องมือ Quant สำหรับวิเคราะห์ Asset Allocation: Optimizer, Rebalancing Backtest, Monte Carlo Risk
+พร้อม AI Assistant ที่ตอบคำถามเชิง What-if เป็นภาษาไทย โดยตัวเลขทั้งหมดมาจากโค้ดคำนวณจริง
+
+### เป้าหมาย
+- ใช้งานจริงได้เอง (personal use) และเป็น portfolio project ระดับ Software Engineer
+- โชว์: Full-stack, System Design, Data modeling, Quant/Numerical computing, LLM tool calling, Testing
+
+### Out of scope (ตอนนี้)
+- ข้อมูลราคา real-time / ระบบแจ้งเตือน / Mobile app
+- เชื่อมต่อโบรกเกอร์หรือส่งคำสั่งซื้อขาย
+- ห้ามใช้ข้อมูล โค้ด หรือ data feed ของบริษัทที่ทำงานอยู่ — ใช้แหล่งข้อมูลสาธารณะเท่านั้น
+
+### หลักการด้าน Compliance (สำคัญ)
+- ระบบ **ไม่ให้คำแนะนำซื้อ/ขาย/ถือ** หลักทรัพย์ใด ๆ
+- ผลจาก Optimizer/Backtest/Monte Carlo แสดงเป็น "สถานการณ์จำลองจากข้อมูลในอดีต" เท่านั้น
+- ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี Disclaimer:
+  > การวิเคราะห์นี้เป็นเพียงการรวบรวมข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำชี้ชวนในการลงทุน ผู้ลงทุนควรศึกษาข้อมูลเพิ่มเติมก่อนตัดสินใจ
+
+---
+
+## 2. Features
+
+### 2.1 Auth & Multi-portfolio
+- สมัคร/ล็อกอินด้วย Email (magic link) และ Google OAuth ผ่าน Supabase Auth
+- ผู้ใช้ 1 คนมีได้หลายพอร์ต เช่น "พอร์ตเกษียณ", "พอร์ตเทรด", "เงินสำรอง"
+- หน้า Dashboard รวมทุกพอร์ต (aggregate) + สลับพอร์ตได้จาก Portfolio Switcher
+- แต่ละพอร์ตมี Target Allocation ของตัวเอง
+- ข้อมูลแยกตามผู้ใช้ด้วย Row Level Security (RLS) — ผู้ใช้เห็นเฉพาะพอร์ตของตัวเอง
+- ลบบัญชีและข้อมูลทั้งหมดได้ (PDPA)
+
+### 2.2 Portfolio Core
+- บันทึกรายการ: Buy / Sell / Dividend / Deposit / Withdraw / Fee
+- เงินสดเป็น asset เสมอ (`CASH-THB`, `CASH-USD`) — Deposit/Withdraw อ้างถึง asset เงินสด ทำให้ holdings ทุกประเภทคำนวณด้วยวิธีเดียวกัน
+- Holdings คำนวณจากรายการ (ต้นทุนเฉลี่ยแบบ Weighted Average Cost — คำนวณในโค้ด ดู §5.3)
+- มูลค่าปัจจุบัน, Unrealized / Realized P/L เป็นเงินบาท (แปลง USD→THB ตามอัตราวันนั้น)
+- ทองคำ: บันทึกได้ทั้งหน่วย "ออนซ์" และ "บาททองคำ" (ดูสูตรใน §6.5)
+- Import รายการจาก CSV (Phase ท้าย)
+- กราฟมูลค่าพอร์ตย้อนหลังจาก Daily Snapshot
+
+### 2.3 Allocation Manager
+- ตั้ง Target Allocation ระดับ Asset Class (เช่น หุ้นไทย 30%, หุ้นสหรัฐ 30%, ทอง 15%, คริปโต 5%, เงินสด 20%)
+  และระดับรายตัว (optional)
+- แสดง Drift = สัดส่วนจริง − เป้าหมาย พร้อมแถบเตือนเมื่อเกิน band ที่ตั้ง (เช่น ±5%)
+- Rebalance Calculator: คำนวณจำนวนเงินที่ต้องปรับแต่ละสินทรัพย์เพื่อกลับสู่ "เป้าหมายที่ผู้ใช้ตั้งเอง"
+  - โหมด Full rebalance
+  - โหมด Contribution-only (ใส่เงินเพิ่มอย่างเดียว ไม่ขาย)
+
+### 2.4 Quant Tools (อ้างอิง Quant Projects Guide — ขยายจากหุ้นตัวเดียวเป็นทั้งพอร์ต)
+| เครื่องมือ | อ้างอิง PDF | สิ่งที่ทำเพิ่มจาก PDF |
+|---|---|---|
+| Portfolio Optimizer + Efficient Frontier | 01 | Ledoit-Wolf shrinkage, weight bounds, asset-class constraints, HRP, แสดงตำแหน่งพอร์ตปัจจุบันบน frontier |
+| Rebalancing Backtest | 02 (ดัดแปลง) | เทียบนโยบาย rebalance แทน SMA crossover, ใส่ transaction cost |
+| Monte Carlo Risk | 03 | Correlated multi-asset (Cholesky), Historical bootstrap, VaR/CVaR ของทั้งพอร์ต |
+| Risk Metrics | — | Volatility, Sharpe, Sortino, Max Drawdown, Correlation matrix |
+| Black-Scholes | 04 | ไม่ทำ (ไม่มีออปชันในพอร์ต) |
+
+### 2.5 AI Assistant
+- Chat ภาษาไทย ถามแบบ What-if เช่น "ถ้าลดคริปโตเหลือ 5% ความผันผวนพอร์ตเปลี่ยนยังไง"
+- ใช้ Claude API แบบ Tool calling → เรียก Quant service จริง ตัวเลขทุกตัวมาจาก tool result
+- อธิบายศัพท์/ผลลัพธ์ เช่น Sharpe, VaR, Drift
+- Guardrails: ห้ามแนะนำซื้อ/ขาย/ถือ, ห้ามสร้างตัวเลขเอง, ปิดท้ายด้วย Disclaimer
+
+### 2.6 ML (Optional, Phase 8)
+- พยากรณ์ Volatility ด้วย GARCH(1,1) (`arch`) แล้วใช้เป็น input ทางเลือกของ Risk model
+- เทียบความแม่นยำกับ historical volatility (out-of-sample)
+
+---
+
+## 3. Tech Stack
+
+| Layer | เลือกใช้ | เหตุผล |
+|---|---|---|
+| Runtime / Monorepo | Node 24 LTS + pnpm workspaces | lockfile เดียว, ติดตั้งเร็ว |
+| Frontend | Next.js (App Router) + TypeScript | SSR, Route Handlers, deploy ง่ายบน Vercel |
+| UI | Tailwind CSS v4 + shadcn/ui | ปรับ Design System ได้เต็มที่ (tokens ผ่าน `@theme`) |
+| Money math (TS) | `decimal.js` | ไม่ใช้ float กับจำนวนเงิน |
+| Charts | Apache ECharts (`echarts-for-react`) | รองรับ scatter (frontier), heatmap, fan chart |
+| Forms/Validation | React Hook Form + Zod | type-safe ทั้ง client/server |
+| Data fetching | TanStack Query | cache + loading state |
+| Auth + DB | Supabase (Postgres + Auth + RLS) | ฟรี, RLS แยกข้อมูลผู้ใช้ |
+| Quant service | Python 3.12 + FastAPI + uv | PyPortfolioOpt, NumPy, SciPy, pandas |
+| Price data | yfinance (ผ่าน Provider interface) | ครอบคลุมครบ 4 สินทรัพย์ + FX |
+| LLM | Claude API (`claude-sonnet-5-5`, ทดลอง `claude-haiku-5-5` เพื่อลดต้นทุน) | Tool calling |
+| Jobs | GitHub Actions (cron) | ingest ราคารายวัน ฟรี |
+| Hosting | Vercel (web), Railway (quant), Supabase (DB) | ค่าใช้จ่ายเกือบ 0 |
+| Testing | Vitest, Playwright, pytest, Hypothesis | unit / e2e / property-based |
+
+---
+
+## 4. System Design
+
+### 4.1 Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] --> W[Next.js on Vercel]
+    W -- Supabase JS + user JWT (RLS) --> DB[(Supabase Postgres)]
+    W -- Auth --> AUTH[Supabase Auth]
+    W -- /api/quant/* internal key --> Q[FastAPI Quant Service on Railway]
+    W -- /api/assistant --> LLM[Claude API]
+    LLM -. tool calls handled by W .-> Q
+    Q -- read-only role --> DB
+    CRON[GitHub Actions cron] --> ING[Ingest job Python]
+    ING -- yfinance --> YF[(Yahoo Finance)]
+    ING -- upsert --> DB
+```
+
+### 4.2 Responsibilities
+- **Next.js**
+  - UI ทั้งหมด, CRUD พอร์ต/รายการผ่าน Supabase client (RLS บังคับสิทธิ์)
+  - Route Handler `/api/quant/*` = BFF: ตรวจ session → ตรวจว่า portfolio เป็นของ user → ส่งต่อ Quant service พร้อม `X-Internal-Key`
+  - Route Handler `/api/assistant` = orchestration ของ LLM + tool calls (streaming)
+- **Quant Service (stateless)**
+  - รับ asset_ids + weights/holdings + params → อ่านราคาจาก DB เอง (role `quant_reader` SELECT ได้เฉพาะตารางราคา)
+  - ไม่เข้าถึงข้อมูลผู้ใช้โดยตรง → ลดความเสี่ยงข้อมูลรั่ว
+  - Cache ผลด้วย key = hash(inputs + latest price date) (in-memory LRU; ภายหลังย้ายไป Redis ได้)
+- **Ingest Job**
+  - รันทุกวัน 23:30 UTC (06:30 น. เวลาไทย หลังตลาดสหรัฐปิด)
+  - ดึงราคาปิดรายวันของทุก asset ที่มีผู้ใช้ถือ + FX
+  - Backfill ย้อนหลัง 10 ปีเมื่อมีการเพิ่ม asset ใหม่ (trigger ผ่าน endpoint `/ingest/backfill`)
+  - คำนวณ `portfolio_snapshots` รายวัน
+
+### 4.3 Key Design Decisions (ใช้เล่าใน interview)
+1. **Daily data แทน real-time** — การจัดพอร์ตไม่ต้องใช้ tick data ลดต้นทุนและความซับซ้อน
+2. **Quant service stateless + on-demand** — sleep ได้เมื่อไม่มีคนใช้, scale แนวนอนได้
+3. **Provider interface สำหรับราคา** — yfinance เป็น API ไม่ทางการ ต้องสลับแหล่งได้ (Finnhub, Settrade Open API, EODHD)
+4. **Holdings derive จาก transactions** — transactions เป็น source of truth (event-sourcing แบบเบา), แก้รายการย้อนหลังแล้ว holdings ถูกต้องเสมอ
+5. **Numeric precision** — ใช้ `numeric(28,10)` ใน Postgres และ `Decimal` ฝั่งบัญชี, ใช้ float64 เฉพาะในงานสถิติ
+6. **LLM ไม่คำนวณเอง** — ทุกตัวเลขผ่าน tool → ตรวจสอบได้, ลด hallucination
+7. **Least privilege** — service role key อยู่เฉพาะ server, quant ใช้ read-only DB role
+
+### 4.4 Data Flow ตัวอย่าง: Optimizer
+1. ผู้ใช้กด "Run Optimizer" ที่ `/p/[id]/optimize` พร้อม constraints
+2. Next.js ตรวจสิทธิ์ → ดึง holdings → POST `/v1/optimize` ไป Quant
+3. Quant โหลดราคา + FX → แปลงเป็น THB → จัดปฏิทิน → คำนวณ returns/covariance → optimize
+4. คืน weights, performance, frontier points, current portfolio point
+5. ผู้ใช้กด "Save as scenario" → บันทึกลง `analysis_runs`
+
+---
+
+## 5. Data Model
+
+### 5.1 ERD
+
+```mermaid
+erDiagram
+    profiles ||--o{ portfolios : owns
+    portfolios ||--o{ transactions : has
+    portfolios ||--o{ target_allocations : has
+    portfolios ||--o{ portfolio_snapshots : has
+    portfolios ||--o{ analysis_runs : has
+    assets ||--o{ transactions : referenced_by
+    assets ||--o{ prices_daily : has
+    profiles ||--o{ ai_conversations : has
+    ai_conversations ||--o{ ai_messages : has
+```
+
+### 5.2 Tables
+
+```sql
+-- enums
+create type asset_class as enum ('th_equity','us_equity','gold','crypto','cash');
+create type txn_type as enum ('buy','sell','dividend','deposit','withdraw','fee');
+create type analysis_type as enum ('optimize','backtest','montecarlo','risk');
+
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  display_name text,
+  base_currency char(3) not null default 'THB',
+  risk_free_rate numeric(6,4) not null default 0.0200, -- ผู้ใช้ปรับได้
+  created_at timestamptz not null default now()
+);
+
+create table portfolios (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  name text not null,
+  description text,
+  rebalance_band numeric(5,4) not null default 0.05,
+  is_archived boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+
+-- global catalog (ไม่ผูก user)
+create table assets (
+  id uuid primary key default gen_random_uuid(),
+  provider_symbol text not null unique,   -- 'PTT.BK','AAPL','GC=F','BTC-USD','CASH-THB','CASH-USD'
+  display_symbol text not null,            -- 'PTT','AAPL','GOLD','BTC'
+  name text not null,
+  asset_class asset_class not null,
+  currency char(3) not null,               -- 'THB' | 'USD'
+  is_active boolean not null default true
+);
+
+create table transactions (
+  id uuid primary key default gen_random_uuid(),
+  portfolio_id uuid not null references portfolios(id) on delete cascade,
+  asset_id uuid not null references assets(id), -- deposit/withdraw อ้างถึง CASH-THB / CASH-USD
+  type txn_type not null,
+  quantity numeric(28,10) not null default 0,
+  price numeric(28,10) not null default 0, -- ในสกุลเงินของ asset
+  fee numeric(28,10) not null default 0,
+  fx_rate_to_thb numeric(18,8) not null default 1,
+  traded_at timestamptz not null,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index on transactions (portfolio_id, traded_at);
+
+create table target_allocations (
+  id uuid primary key default gen_random_uuid(),
+  portfolio_id uuid not null references portfolios(id) on delete cascade,
+  asset_class asset_class,                 -- ระบุอย่างใดอย่างหนึ่ง
+  asset_id uuid references assets(id),
+  target_weight numeric(6,5) not null check (target_weight between 0 and 1),
+  min_weight numeric(6,5),
+  max_weight numeric(6,5),
+  check ((asset_class is null) <> (asset_id is null))
+);
+
+create table prices_daily (
+  asset_id uuid references assets(id),
+  date date not null,
+  close numeric(28,10) not null,
+  adj_close numeric(28,10) not null,
+  source text not null default 'yfinance',
+  primary key (asset_id, date)
+);
+
+create table fx_daily (
+  pair text not null,                      -- 'USDTHB'
+  date date not null,
+  rate numeric(18,8) not null,
+  primary key (pair, date)
+);
+
+create table portfolio_snapshots (
+  portfolio_id uuid references portfolios(id) on delete cascade,
+  date date not null,
+  total_value_thb numeric(28,4) not null,
+  by_class jsonb not null,                 -- {"th_equity": 120000.00, ...}
+  primary key (portfolio_id, date)
+);
+
+create table analysis_runs (
+  id uuid primary key default gen_random_uuid(),
+  portfolio_id uuid not null references portfolios(id) on delete cascade,
+  type analysis_type not null,
+  name text,
+  params jsonb not null,
+  result jsonb not null,
+  data_as_of date not null,
+  created_at timestamptz not null default now()
+);
+
+create table ai_conversations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  portfolio_id uuid references portfolios(id) on delete set null,
+  title text,
+  created_at timestamptz not null default now()
+);
+
+create table ai_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references ai_conversations(id) on delete cascade,
+  role text not null check (role in ('user','assistant','tool')),
+  content jsonb not null,
+  tokens_in int, tokens_out int,
+  created_at timestamptz not null default now()
+);
+
+-- rate limit (§10): นับจำนวนครั้งต่อ user ต่อช่วงเวลา
+create table usage_counters (
+  user_id uuid not null references profiles(id) on delete cascade,
+  bucket text not null,                    -- 'assistant' | 'quant'
+  window_start timestamptz not null,       -- ต้นวัน (assistant) / ต้นชั่วโมง (quant)
+  count int not null default 0,
+  primary key (user_id, bucket, window_start)
+);
+-- เพิ่มค่าแบบ atomic ผ่าน function: insert ... on conflict do update set count = count + 1 returning count
+```
+
+### 5.3 Views & Holdings Calculation
+- `v_holdings` — **quantity สุทธิ** ต่อ (portfolio, asset) จาก transactions เท่านั้น (aggregate ธรรมดา)
+- `v_holdings_valued` — join ราคาล่าสุด + FX → market_value_thb, weight
+- **Weighted Average Cost, cost basis, Unrealized/Realized P/L** คำนวณใน `apps/web/lib/portfolio/`
+  ด้วย `decimal.js` โดยไล่รายการตาม `traded_at`
+  - เหตุผล: WAC ขึ้นกับลำดับรายการ (ขายแล้วซื้อใหม่ทำให้ต้นทุนเฉลี่ยเปลี่ยน) เขียนใน SQL view ได้ยากและทดสอบยาก
+  - มี unit test ครอบคลุม: ซื้อหลายครั้ง, ขายบางส่วน, ขายหมดแล้วซื้อใหม่, ค่าธรรมเนียม, หุ้น USD (FX ต่างวัน)
+
+### 5.4 RLS (ตัวอย่าง)
+```sql
+alter table profiles enable row level security;
+create policy "own profile" on profiles
+  for all using (id = auth.uid()) with check (id = auth.uid());
+
+alter table portfolios enable row level security;
+create policy "own portfolios" on portfolios
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+alter table transactions enable row level security;
+create policy "own transactions" on transactions
+  for all using (exists (select 1 from portfolios p
+                 where p.id = portfolio_id and p.user_id = auth.uid()));
+-- ทำแบบเดียวกันกับ target_allocations, portfolio_snapshots, analysis_runs
+
+alter table ai_conversations enable row level security;
+create policy "own conversations" on ai_conversations
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+alter table ai_messages enable row level security;
+create policy "own messages" on ai_messages
+  for all using (exists (select 1 from ai_conversations c
+                 where c.id = conversation_id and c.user_id = auth.uid()));
+
+alter table usage_counters enable row level security;
+create policy "read own usage" on usage_counters
+  for select using (user_id = auth.uid());   -- เขียนผ่าน server เท่านั้น
+
+-- assets, prices_daily, fx_daily: select ได้ทุกคนที่ล็อกอิน, เขียนได้เฉพาะ service role
+```
+
+---
+
+## 6. Quant Specification
+
+### 6.1 Data Preparation (ทุกเครื่องมือใช้ร่วมกัน)
+1. โหลด `adj_close` + `USDTHB` → แปลงทุก asset เป็น **THB**
+2. **จัดปฏิทิน** (คริปโตเทรด 7 วัน, SET/US หยุดต่างกัน):
+   - Default: ใช้ **weekly returns (W-FRI)** สำหรับ covariance → annualize ×52
+   - Option: daily returns บนวันที่ตลาดเปิดร่วมกัน (intersection) → ×252
+3. ตัด asset ที่มีข้อมูลน้อยกว่า 3 ปี (แจ้งเตือนผู้ใช้)
+4. Cash ถือเป็น asset ผลตอบแทน = risk-free rate, volatility = 0
+
+### 6.2 Optimizer (`/v1/optimize`, `/v1/frontier`)
+- Expected returns: `mean_historical_return` (default), `ema_historical_return`, `capm_return`
+- Covariance: `CovarianceShrinkage(...).ledoit_wolf()` (default), `sample_cov`
+- Objectives: `max_sharpe`, `min_volatility`, `efficient_risk(target_vol)`, `efficient_return(target_ret)`, `HRP`
+- Constraints: weight bounds ต่อ asset, `add_sector_constraints` ต่อ asset class, L2 regularization (กัน weight กระจุก)
+- Output: weights (clean), expected return, volatility, Sharpe, frontier points (50 จุด), current portfolio point
+- คำเตือนใน UI: expected returns จากอดีตมีความคลาดเคลื่อนสูง
+
+### 6.3 Rebalancing Backtest (`/v1/backtest`)
+- เขียนเองแบบ vectorized ด้วย pandas (ไม่ใช้ backtrader) → เข้าใจและทดสอบได้ง่ายกว่า
+- Inputs: target weights, start/end, initial capital, policies[], transaction_cost_bps
+- Policies: `none` (buy & hold), `calendar` (monthly/quarterly/yearly), `threshold` (band เช่น 5%)
+- Output ต่อ policy: equity curve, CAGR, volatility, Sharpe, Sortino, max drawdown, จำนวนครั้งที่ rebalance, turnover, ต้นทุนรวม
+
+### 6.4 Monte Carlo Risk (`/v1/montecarlo`)
+- Methods:
+  - `gbm_correlated`: log-returns ~ N(μ, Σ), สร้าง shock ด้วย Cholesky ของ Σ
+  - `bootstrap`: สุ่มสัปดาห์จากข้อมูลจริง (คงความสัมพันธ์ข้ามสินทรัพย์ + fat tails)
+- Params: n_paths (default 10,000), horizon (default 1 ปี), seed (reproducible), monthly contribution (optional)
+- Output: percentiles P5/P25/P50/P75/P95 ต่อเวลา (fan chart), histogram ของมูลค่าสุดท้าย, VaR95, CVaR95, P(ขาดทุน)
+- Performance target: 10,000 paths × 52 steps × 10 assets < 2 วินาที (NumPy vectorized)
+
+### 6.5 Gold Unit Conversion
+- ราคาประมาณต่อ 1 บาททองคำแท่ง (96.5%):
+  `THB/บาท ≈ XAUUSD × USDTHB × (15.244 × 0.965 / 31.1035)` ≈ `XAUUSD × USDTHB × 0.4729`
+- แสดงเป็น "ราคาประมาณการ" เสมอ (ราคาสมาคมค้าทองคำมี premium/spread)
+
+### 6.6 Risk Metrics (`/v1/risk`)
+- Annualized return/volatility, Sharpe, Sortino, Max Drawdown, Historical VaR/CVaR 95%
+- Correlation matrix, Risk contribution ต่อ asset (marginal contribution to risk)
+
+### 6.7 API Contract (ตัวอย่าง)
+```http
+POST /v1/optimize
+X-Internal-Key: <secret>
+{
+  "assets": [{"asset_id": "...", "asset_class": "th_equity"}],
+  "current_weights": {"<asset_id>": 0.25},
+  "objective": "max_sharpe",
+  "returns_model": "mean_historical",
+  "risk_model": "ledoit_wolf",
+  "frequency": "weekly",
+  "lookback_years": 5,
+  "risk_free_rate": 0.02,
+  "bounds": {"<asset_id>": [0, 0.4]},
+  "class_bounds": {"crypto": [0, 0.10]}
+}
+→ 200
+{
+  "data_as_of": "2026-12-10",
+  "weights": {"<asset_id>": 0.31},
+  "performance": {"exp_return": 0.0812, "volatility": 0.1123, "sharpe": 0.5450},
+  "frontier": [{"vol": 0.08, "ret": 0.05}],
+  "current": {"vol": 0.14, "ret": 0.07},
+  "warnings": ["BTC-USD: data < 5 years"]
+}
+```
+- Error format: `{"error": {"code": "INSUFFICIENT_DATA", "message": "..."}}`
+- Schemas ด้วย Pydantic v2; generate OpenAPI → generate TS types ฝั่ง web (`openapi-typescript`)
+
+---
+
+## 7. AI Assistant Specification
+
+### 7.1 Flow
+1. User ส่งข้อความ → `/api/assistant` (ตรวจ session + rate limit 30 msg/วัน/คน)
+2. ส่งให้ Claude พร้อม system prompt + tools
+3. Claude เรียก tool → Next.js รัน tool (ตรวจสิทธิ์พอร์ตทุกครั้ง) → ส่งผลกลับ
+4. Stream คำตอบกลับ UI, บันทึกลง `ai_messages` พร้อม token usage
+
+### 7.2 Tools
+| Tool | หน้าที่ |
+|---|---|
+| `get_portfolio_summary` | มูลค่า, holdings, allocation, drift |
+| `get_risk_metrics` | vol, Sharpe, max DD, VaR ของพอร์ตปัจจุบัน |
+| `simulate_allocation_change` | What-if: เปลี่ยน weights → เทียบ risk metrics ก่อน/หลัง |
+| `run_optimizer` | เรียก `/v1/optimize` |
+| `run_monte_carlo` | เรียก `/v1/montecarlo` |
+| `run_backtest` | เรียก `/v1/backtest` |
+| `explain_term` | คำอธิบายศัพท์จาก glossary ในระบบ |
+
+### 7.3 System Prompt Rules (สรุป)
+- ตอบภาษาไทย น้ำเสียงมืออาชีพ เป็นกลาง กระชับ
+- **ทุกตัวเลขต้องมาจาก tool result** ถ้าไม่มีข้อมูลให้บอกตรง ๆ
+- **ห้ามแนะนำซื้อ/ขาย/ถือ** หลักทรัพย์ใด ๆ — อธิบายผลเชิงสถิติได้เท่านั้น
+- รูปแบบตัวเลข: คอมมาคั่นหลักพัน, % และอัตราส่วนทศนิยม 2 ตำแหน่ง
+- Ticker หุ้นไทยใช้ตัวพิมพ์ใหญ่ (PTT, CPALL)
+- ปิดท้ายด้วย Disclaimer เมื่อมีการวิเคราะห์
+- Eval set: เตรียม 20 คำถาม (รวมคำถามล่อให้แนะนำซื้อ) ทดสอบทุกครั้งที่แก้ prompt
+
+---
+
+## 8. Design System
+
+### 8.1 Principles
+- **Data first** — ตัวเลขอ่านง่าย เทียบกันได้, ลดของตกแต่ง
+- **Calm & trustworthy** — โทนสุขุม เหมาะกับการเงิน
+- **Accessible** — ไม่สื่อความหมายด้วยสีอย่างเดียว (ใช้ ▲▼ และเครื่องหมาย +/−), contrast ≥ WCAG AA
+- **Light + Dark mode** ตั้งแต่วันแรก (CSS variables)
+
+### 8.2 Tokens
+Source of truth: `apps/web/app/tokens.css` (map เข้า Tailwind ใน `globals.css` และ alias ให้ตัวแปรของ shadcn)
+```css
+:root {
+  /* Neutral */
+  --bg: #FFFFFF;  --surface: #F7F8FA;  --surface-hover: #F2F4F7;  --border: #E4E7EC;
+  --text: #101828; --text-muted: #667085;
+  /* Brand */
+  --primary: #1F4FD1; --primary-fg: #FFFFFF;
+  /* Semantic (สีขึ้น-ลง) */
+  --gain: #0F7A57; --loss: #C4320A; --warning: #B54708; --info: #1F4FD1;
+  /* Asset class (categorical) */
+  --ac-th-equity: #1F4FD1; --ac-us-equity: #7A5AF8; --ac-gold: #B07503;
+  --ac-crypto: #0E9384;    --ac-cash: #7D8799;
+  /* Radius / Spacing (4px scale) */
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
+}
+.dark {
+  --bg: #0B0F17; --surface: #121826; --surface-hover: #1A2233; --border: #232B3B;
+  --text: #F2F4F7; --text-muted: #98A2B3;
+  --primary: #528BFF; --primary-fg: #0B0F17;
+  --gain: #32D583; --loss: #F97066; --warning: #F79009; --info: #528BFF;
+  --ac-th-equity: #528BFF; --ac-gold: #CA8504; --ac-cash: #98A2B3;
+}
+```
+- ตรวจ contrast ทุกคู่สีด้วย `pnpm --filter web check:contrast` (รันใน CI): ข้อความ ≥ 4.5:1, สีกราฟ/UI ≥ 3:1 บน bg, surface, surface-hover
+- ค่าที่ปรับจากร่างแรกเพราะไม่ผ่าน WCAG AA (Phase 0):
+  | Token | ร่างแรก | ปรับเป็น | เหตุผล |
+  |---|---|---|---|
+  | `--gain` (light) | #12805C | #0F7A57 | 4.47:1 บน surface-hover |
+  | `--ac-gold` (light) | #CA8504 | #B07503 | 2.88:1 บน surface |
+  | `--ac-cash` (light) | #98A2B3 | #7D8799 | 2.42:1 บน surface |
+  | `--primary`, `--info`, `--ac-th-equity` (dark) | #1F4FD1 | #528BFF | 2.62:1 บน surface |
+  | `--primary-fg` (dark) | #FFFFFF | #0B0F17 | ให้อ่านได้บน primary สีอ่อนลง |
+  | `--warning` (dark) | #B54708 | #F79009 | 3.27:1 บน surface |
+  | `--surface-hover` | — | ใหม่ | สีพื้นหลังเมื่อ hover/active |
+
+### 8.3 Typography
+- Font: **Inter** (Latin) + **IBM Plex Sans Thai** (ไทย)
+- ตัวเลขทุกจุดใช้ `font-variant-numeric: tabular-nums` (ตัวเลขเรียงตรงหลัก)
+- Scale: 12 / 14 (body) / 16 / 20 / 24 / 32 (KPI)
+- Number formatting (util กลาง `formatNumber`, `formatPercent`, `formatTHB`):
+  - เงิน: `1,234,567.89 บาท`
+  - % และอัตราส่วน: ทศนิยม 2 ตำแหน่ง `5.50%`, `Sharpe 0.85`
+  - P/L: แสดง `+` / `−` และ ▲ / ▼ เสมอ
+
+### 8.4 Components
+| Component | ใช้ที่ |
+|---|---|
+| `AppShell` (Sidebar + Topbar + `PortfolioSwitcher`) | ทุกหน้า |
+| `StatCard` (KPI + delta) | Overview |
+| `AllocationDonut` / `AllocationBar` (actual vs target) | Overview, Allocation |
+| `DriftTable` (แถบ drift + badge เกิน band) | Allocation |
+| `HoldingsTable` (sort, filter ตาม asset class) | Holdings |
+| `TransactionForm` (Sheet) / `TransactionTable` | Transactions |
+| `RebalancePlanTable` | Allocation |
+| `FrontierChart` (scatter + จุดพอร์ตปัจจุบัน/optimal) | Optimize |
+| `EquityCurveChart` (หลายเส้นเทียบ policy) | Backtest |
+| `FanChart` + `DistributionHistogram` | Risk |
+| `CorrelationHeatmap` | Risk |
+| `ChatPanel` + `ToolResultCard` | Assistant |
+| `Disclaimer` (banner + footer) | ทุกหน้าที่มีการวิเคราะห์ |
+| `EmptyState`, `Skeleton`, `ErrorState` | ทุกหน้า |
+
+### 8.5 Chart Rules
+- Asset class ใช้สีจาก `--ac-*` เท่านั้น และเรียงลำดับเดิมทุกกราฟ
+- Tooltip แสดงค่าเต็มตาม number format, แกนแสดงแบบย่อ (1.2M)
+- กราฟทุกอันมี title + หน่วย + `data_as_of`
+
+### 8.6 Pages & Navigation
+```
+/login
+/onboarding                 สร้างพอร์ตแรก + ตั้ง target
+/dashboard                  ภาพรวมทุกพอร์ต
+/p/[id]                     Overview
+/p/[id]/holdings
+/p/[id]/transactions
+/p/[id]/allocation          Target, Drift, Rebalance
+/p/[id]/optimize
+/p/[id]/backtest
+/p/[id]/risk                Risk metrics + Monte Carlo
+/p/[id]/assistant
+/settings                   โปรไฟล์, risk-free rate, theme, ลบบัญชี
+```
+
+---
+
+## 9. Repository Structure
+
+```
+crux/
+├── CLAUDE.md                  # กติกาสำหรับ Claude Code (ดู §13)
+├── PLAN.md                    # ไฟล์นี้
+├── apps/web/                  # Next.js
+│   ├── app/                   # routes
+│   ├── components/ui/         # shadcn + design system
+│   ├── components/charts/
+│   ├── lib/{supabase,format,quant-client,assistant}/
+│   └── tests/{unit,e2e}/
+├── services/quant/            # FastAPI
+│   ├── app/{api,core,optim,backtest,montecarlo,risk,data}/
+│   ├── ingest/                # price ingestion job
+│   └── tests/
+├── supabase/
+│   ├── migrations/
+│   └── seed.sql               # assets catalog + demo portfolio
+└── .github/workflows/{ci.yml,ingest.yml}
+```
+
+---
+
+## 10. Security
+- Service role key และ Anthropic API key อยู่ใน server env เท่านั้น (ไม่มี `NEXT_PUBLIC_`)
+- Quant service: ตรวจ `X-Internal-Key`, เปิด CORS เฉพาะ domain ของ web, ใช้ DB role read-only
+- RLS ทุกตารางที่มีข้อมูลผู้ใช้ + test RLS อัตโนมัติ (user A อ่านพอร์ต user B ไม่ได้)
+- Validate input ทุกจุด (Zod / Pydantic), จำกัดขนาด request (n_paths ≤ 50,000, assets ≤ 30)
+- Rate limit: Assistant 30 ข้อความ/วัน/คน, Quant 60 req/ชม./คน
+- PDPA: เก็บข้อมูลส่วนตัวน้อยที่สุด, ลบบัญชีแล้ว cascade ลบทุกอย่าง
+
+---
+
+## 11. Testing Strategy
+| ระดับ | เครื่องมือ | สิ่งที่ทดสอบ |
+|---|---|---|
+| Unit (TS) | Vitest | format utils, holdings/avg cost, rebalance calculator |
+| Unit (Py) | pytest | returns alignment, FX conversion, metrics |
+| Property-based | Hypothesis | weights รวม = 1, อยู่ใน bounds; MC vol=0 → deterministic |
+| Golden tests | pytest | ผลตรงกับตัวอย่างใน PDF ข้อ 01/03 (tolerance) |
+| DB | pgTAP หรือ script | RLS policies |
+| E2E | Playwright | login → สร้างพอร์ต → เพิ่มรายการ → ดู allocation → run optimizer |
+| LLM eval | script | 20 คำถาม: ไม่แนะนำซื้อขาย, ตัวเลขตรงกับ tool |
+| Load | k6 | Quant `/v1/montecarlo` p95 latency |
+
+CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่านก่อน merge
+
+---
+
+## 12. Roadmap (ประมาณ 9–10 สัปดาห์ ทำพาร์ทไทม์)
+
+### Phase 0 — Setup (สัปดาห์ 1)
+- [ ] Monorepo, Next.js + Tailwind + shadcn, FastAPI skeleton + `/health`, Supabase project, CI  _(ทำในเครื่องเสร็จแล้ว — เหลือสร้าง Supabase cloud project + push ให้ CI รัน)_
+- [x] Design tokens + `AppShell` + dark mode
+- [ ] **Acceptance:** Deploy ได้ทั้ง 3 ส่วน, CI เขียว
+
+### Phase 1 — Auth & Portfolios (สัปดาห์ 2)
+- [ ] Supabase Auth (magic link + Google), `profiles` auto-create trigger
+- [ ] CRUD portfolios, `PortfolioSwitcher`, RLS + RLS tests
+- [ ] **Acceptance:** User A มองไม่เห็นพอร์ตของ User B (มี test)
+
+### Phase 2 — Transactions, Prices & Holdings (สัปดาห์ 3–4)
+- [ ] Assets catalog + ค้นหา asset, ingest job + backfill, FX
+- [ ] TransactionForm/Table, `v_holdings_valued`, Overview + Holdings page
+- [ ] Daily snapshots + กราฟมูลค่าพอร์ต
+- [ ] **Acceptance:** มูลค่าพอร์ต THB ถูกต้องเทียบคำนวณมือ (test case 3 แบบ: หุ้นไทย, หุ้น US, ทอง)
+
+### Phase 3 — Allocation Manager (สัปดาห์ 5)
+- [ ] Target allocation, Drift, Rebalance (full + contribution-only)
+- [ ] **Acceptance:** ผลรวม rebalance plan ทำให้ weights เท่ากับ target ภายใน 0.01%
+
+### Phase 4 — Optimizer (สัปดาห์ 6)
+- [ ] `/v1/optimize`, `/v1/frontier`, FrontierChart, save scenario
+- [ ] **Acceptance:** constraints ถูกเคารพเสมอ (property tests), < 1 วินาทีสำหรับ 10 assets
+
+### Phase 5 — Risk & Monte Carlo (สัปดาห์ 7)
+- [ ] `/v1/risk`, `/v1/montecarlo`, FanChart, Histogram, CorrelationHeatmap
+- [ ] **Acceptance:** seed เดิมได้ผลเดิม, 10,000 paths < 2 วินาที
+
+### Phase 6 — Rebalancing Backtest (สัปดาห์ 8)
+- [ ] `/v1/backtest`, EquityCurveChart, ตารางเทียบ policy
+- [ ] **Acceptance:** buy & hold ตรงกับการคำนวณมือ, รวม transaction cost แล้ว
+
+### Phase 7 — AI Assistant (สัปดาห์ 9)
+- [ ] Tools, streaming chat, rate limit, eval set
+- [ ] **Acceptance:** ผ่าน eval 20/20 (ไม่แนะนำซื้อขาย, ตัวเลขมาจาก tool)
+
+### Phase 8 — Polish & Portfolio-ready (สัปดาห์ 10)
+- [ ] CSV import, demo account + seed data, onboarding
+- [ ] README: architecture diagram, design decisions, screenshots, ตัวเลข performance/load test
+- [ ] (Optional) GARCH volatility forecast
+
+---
+
+## 13. Working with Claude Code
+
+### 13.1 ใส่ใน `CLAUDE.md`
+```md
+# Project rules
+- อ่าน PLAN.md ก่อนเริ่มงาน และทำทีละ Phase เท่านั้น
+- ทุก feature ต้องมี test และผ่าน CI ก่อนถือว่าเสร็จ
+- ห้ามใช้ float กับจำนวนเงินฝั่งบัญชี (ใช้ numeric/Decimal)
+- ตัวเลขแสดงผลผ่าน lib/format เท่านั้น (คอมมาหลักพัน, ทศนิยม 2 ตำแหน่ง)
+- สีและ spacing ใช้ design tokens เท่านั้น ห้าม hard-code hex
+- Secrets อยู่ใน .env (ไม่ commit) — มี .env.example
+- ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี <Disclaimer />
+- ห้ามเขียนข้อความในระบบที่แนะนำให้ซื้อ/ขาย/ถือหลักทรัพย์
+- Migration ใหม่ทุกครั้งที่แก้ schema (ห้ามแก้ migration เก่า)
+```
+
+### 13.2 วิธีสั่งงานที่แนะนำ
+1. "อ่าน PLAN.md แล้วเริ่ม Phase 0 — วางแผนก่อน แล้วรอ approve" (ใช้ Plan mode)
+2. ให้เขียน test ก่อน implement สำหรับส่วน Quant และการคำนวณเงิน
+3. จบแต่ละ Phase: ให้สรุปสิ่งที่ทำ + อัปเดต checklist ใน PLAN.md + commit
+4. ส่วนที่ต้องตัดสินใจเอง (เช่น เปลี่ยน library) ให้ Claude Code เสนอทางเลือกพร้อม trade-off ก่อน
+
+---
+
+## 14. Cost Estimate (ต่อเดือน)
+| รายการ | ค่าใช้จ่าย |
+|---|---|
+| Vercel Hobby | ฟรี (ใช้ส่วนตัว/ไม่เชิงพาณิชย์) |
+| Supabase Free | ฟรี |
+| Railway (quant, sleep เมื่อไม่ใช้) | ฟรี – $5 |
+| GitHub Actions | ฟรี (public repo) |
+| Claude API | ขึ้นกับการใช้งาน — ตั้ง rate limit และ budget alert |
+
+---
+
+## 15. Risks & Mitigations
+| ความเสี่ยง | แนวทาง |
+|---|---|
+| yfinance ถูกบล็อก/เปลี่ยน format | Provider interface + cache ราคาใน DB + retry/backoff |
+| ข้อมูลหุ้นไทยบางตัวขาดหาย | แจ้ง warning, ให้ผู้ใช้กรอกราคาเองได้ |
+| Expected returns คลาดเคลื่อนสูง | ใช้ shrinkage, แสดง HRP/Min-Vol เป็นทางเลือก, ขึ้นคำเตือน |
+| LLM ตอบเกินขอบเขต (แนะนำซื้อขาย) | System prompt + eval set + output check |
+| Scope บาน | ยึด Roadmap, ฟีเจอร์ใหม่ลง backlog เท่านั้น |
+
+---
+
+> การวิเคราะห์นี้เป็นเพียงการรวบรวมข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำชี้ชวนในการลงทุน ผู้ลงทุนควรศึกษาข้อมูลเพิ่มเติมก่อนตัดสินใจ

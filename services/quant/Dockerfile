@@ -5,8 +5,8 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project
+# No BuildKit cache mount: Railway rejects cache mounts without its service-specific id.
+RUN uv sync --locked --no-dev --no-install-project
 COPY app ./app
 
 FROM python:3.12-slim-bookworm

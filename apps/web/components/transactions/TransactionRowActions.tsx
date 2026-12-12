@@ -29,9 +29,12 @@ export function TransactionRowActions({
   portfolioId,
   transaction,
   summary,
+  canEdit = true,
 }: {
   portfolioId: string;
   transaction: EditableTransaction;
+  /** False for entry types that can no longer be recorded (old hand-entered dividends and fees). */
+  canEdit?: boolean;
   /** e.g. "ซื้อ PTT 12 ธ.ค. 2569", used in labels and the delete prompt. */
   summary: string;
 }) {
@@ -59,9 +62,11 @@ export function TransactionRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem onSelect={() => setDialog("edit")}>
-            <Pencil aria-hidden /> แก้ไข
-          </DropdownMenuItem>
+          {canEdit && (
+            <DropdownMenuItem onSelect={() => setDialog("edit")}>
+              <Pencil aria-hidden /> แก้ไข
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => {

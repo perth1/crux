@@ -4,15 +4,22 @@ import { revalidatePath } from "next/cache";
 
 import { ensureAsset } from "@/lib/assets/search";
 import { getCurrentUser } from "@/lib/auth";
-import { formatDate, formatQuantity } from "@/lib/format";
 import { goldPriceToPerOz, goldQuantityToOz } from "@/lib/portfolio/gold";
-import { computeHoldings, type EngineTxn } from "@/lib/portfolio/holdings";
 import { PortfolioId } from "@/lib/portfolios/schema";
 import { createClient } from "@/lib/supabase/server";
 
 import { listCashAssets, listTransactions, toAssetRef, type AssetRef, type TransactionRow } from "./data";
 import {
+  cashShortfallMessage,
+  newCashShortfall,
+  newOversell,
+  oversellMessage,
+  projectAutoDividends,
+  type LedgerTxn,
+} from "./rules";
+import {
   isCashType,
+  TXN_TYPES,
   tradedAtOf,
   TransactionId,
   TransactionInput,
@@ -22,6 +29,7 @@ import {
 } from "./schema";
 
 const GENERIC_ERROR = "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const isFormType = (t: string) => (TXN_TYPES as readonly string[]).includes(t);
 const ASSET_COLUMNS = "id, provider_symbol, display_symbol, name, asset_class, currency";
 
 function submitted(formData: FormData): TransactionFormValues {
@@ -89,9 +97,6 @@ function amountsOf(input: TransactionInput, asset: AssetRef) {
   if (isCashType(input.type)) {
     return { quantity: input.amount!, price: "1", fee: zero, amount: zero };
   }
-  if (input.type === "dividend") {
-    return { quantity: zero, price: zero, fee: zero, amount: input.amount! };
-  }
   if (asset.assetClass === "gold") {
     return {
       quantity: goldQuantityToOz(input.quantity!, input.unit).toString(),
@@ -103,16 +108,18 @@ function amountsOf(input: TransactionInput, asset: AssetRef) {
   return { quantity: input.quantity!, price: input.price!, fee: input.fee ?? zero, amount: zero };
 }
 
-/** A sell that would exceed the position held at its trade date, caused by this change. */
-function newOversell(before: readonly EngineTxn[], after: readonly EngineTxn[], symbols: Map<string, string>) {
-  const known = new Set(computeHoldings(before).oversells.map((o) => o.transactionId));
-  const found = computeHoldings(after).oversells.find((o) => !known.has(o.transactionId));
-  if (!found) return null;
-  const symbol = symbols.get(found.assetId) ?? "";
-  return (
-    `ขาย ${symbol} เกินจำนวนที่ถืออยู่ ณ วันที่ ${formatDate(found.tradedAt)} ` +
-    `(ถืออยู่ ${formatQuantity(found.held.toString())})`
-  );
+/** The first rule this change would break (see rules.ts), as a message; null when it is fine. */
+function ruleBroken(
+  before: readonly TransactionRow[],
+  afterRows: readonly LedgerTxn[],
+  symbols: Map<string, string>,
+): { field: "quantity" | "cash"; message: string } | null {
+  const after = projectAutoDividends(afterRows);
+  const oversell = newOversell(before, after);
+  if (oversell) return { field: "quantity", message: oversellMessage(oversell, symbols.get(oversell.assetId) ?? "") };
+  const shortfall = newCashShortfall(before, after);
+  if (shortfall) return { field: "cash", message: cashShortfallMessage(shortfall) };
+  return null;
 }
 
 const symbolsOf = (rows: readonly TransactionRow[], extra?: AssetRef) =>
@@ -209,8 +216,13 @@ export async function saveTransaction(
     note: input.note,
   };
 
-  const candidate: EngineTxn = {
+  if (editing && (editing.isAuto || !isFormType(editing.type))) {
+    return fail({ status: "error", message: "รายการนี้แก้ไขไม่ได้" });
+  }
+
+  const candidate: LedgerTxn = {
     id: editing?.id ?? "new",
+    isAuto: false,
     type: record.type,
     asset,
     quantity: record.quantity,
@@ -222,8 +234,13 @@ export async function saveTransaction(
     createdAt: editing?.createdAt ?? new Date().toISOString(),
   };
   const others = existing.filter((t) => t.id !== editing?.id);
-  const oversell = newOversell(existing, [...others, candidate], symbolsOf(existing, asset));
-  if (oversell) return fail({ status: "error", fieldErrors: { quantity: oversell } });
+  const broken = ruleBroken(existing, [...others, candidate], symbolsOf(existing, asset));
+  if (broken?.field === "quantity") return fail({ status: "error", fieldErrors: { quantity: broken.message } });
+  if (broken) {
+    return isCashType(input.type)
+      ? fail({ status: "error", fieldErrors: { amount: broken.message } })
+      : fail({ status: "error", message: broken.message });
+  }
 
   const row = toDbRow(record);
   const { error } = editing
@@ -245,13 +262,14 @@ export async function deleteTransaction(portfolioId: string, id: string): Promis
   const existing = await listTransactions(pid.data);
   const target = existing.find((t) => t.id === tid.data);
   if (!target) return { status: "error", message: "ไม่พบรายการ" };
+  if (target.isAuto) return { status: "error", message: "เงินปันผลอัตโนมัติลบไม่ได้" };
 
-  const oversell = newOversell(
+  const broken = ruleBroken(
     existing,
     existing.filter((t) => t.id !== target.id),
     symbolsOf(existing),
   );
-  if (oversell) return { status: "error", message: `ลบรายการนี้ไม่ได้: ${oversell}` };
+  if (broken) return { status: "error", message: `ลบรายการนี้ไม่ได้: ${broken.message}` };
 
   const supabase = await createClient();
   const { error } = await supabase.from("transactions").delete().eq("id", target.id).eq("portfolio_id", pid.data);

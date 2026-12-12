@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import {
   CURRENT_PHASE,
   currentPortfolioId,
-  FOOTER_NAV,
   GLOBAL_NAV,
   PORTFOLIO_NAV,
   type NavItem,
@@ -159,12 +158,6 @@ function SidebarNavList({ pathname }: { pathname: string }) {
             เลือกพอร์ตจากเมนูด้านบน เพื่อดูสินทรัพย์ รายการ และผลวิเคราะห์ของพอร์ตนั้น
           </p>
         )}
-      </div>
-
-      <div className="mt-auto flex flex-col gap-0.5">
-        {FOOTER_NAV.map((item) => (
-          <NavLink key={item.href} item={item} href={item.href} pathname={pathname} />
-        ))}
       </div>
     </nav>
   );

@@ -4,7 +4,20 @@ import type { TxnType } from "@/lib/portfolio/holdings";
 
 /** Shared client/server validation for the transaction form — mirrors the DB constraints. */
 
-export const TXN_TYPES = ["buy", "sell", "dividend", "deposit", "withdraw", "fee"] as const satisfies readonly TxnType[];
+/**
+ * Types a user can record. Dividends are booked automatically from the provider's ex-dates
+ * (rows with is_auto); "fee" and hand-entered dividends exist only in older data.
+ */
+export const TXN_TYPES = ["buy", "sell", "deposit", "withdraw"] as const satisfies readonly TxnType[];
+export type FormTxnType = (typeof TXN_TYPES)[number];
+
+/** One-line explanation under each choice in the type dropdown. */
+export const TXN_TYPE_HINT: Record<FormTxnType, string> = {
+  buy: "ซื้อสินทรัพย์ด้วยเงินสดในพอร์ต",
+  sell: "ขายสินทรัพย์ เงินที่ได้เข้าเงินสดในพอร์ต",
+  deposit: "เพิ่มเงินสดเข้าพอร์ต",
+  withdraw: "นำเงินสดออกจากพอร์ต",
+};
 
 export const TXN_TYPE_LABEL: Record<TxnType, string> = {
   buy: "ซื้อ",
@@ -15,7 +28,7 @@ export const TXN_TYPE_LABEL: Record<TxnType, string> = {
   fee: "ค่าธรรมเนียม",
 };
 
-/** Types recorded against a cash asset (CASH-THB / CASH-USD) rather than a security. */
+/** Types recorded against a cash asset (CASH-THB / CASH-USD) rather than a security ("fee": old data). */
 export const CASH_TYPES: readonly TxnType[] = ["deposit", "withdraw", "fee"];
 export const isCashType = (t: TxnType) => CASH_TYPES.includes(t);
 
@@ -57,7 +70,7 @@ const decimalField = z.unknown().transform((raw, ctx) => {
 export const TransactionInput = z
   .object({
     type: z.enum(TXN_TYPES, { error: "เลือกประเภทรายการ" }),
-    /** Catalog asset id, for buy / sell / dividend. */
+    /** Catalog asset id, for buy / sell. */
     assetId: z.uuid().optional().or(z.literal("").transform(() => undefined)),
     /** Provider symbol of a search hit that is not in the catalog yet. */
     symbol: z
@@ -67,7 +80,7 @@ export const TransactionInput = z
       .regex(/^[A-Z0-9.\-=&^]{1,32}$/)
       .optional()
       .or(z.literal("").transform(() => undefined)),
-    /** Currency of a deposit / withdraw / fee. */
+    /** Currency of a deposit / withdraw. */
     currency: z.enum(["THB", "USD"]).optional().or(z.literal("").transform(() => undefined)),
     date: z
       .string({ error: "เลือกวันที่" })
@@ -98,12 +111,8 @@ export const TransactionInput = z
       if (!isPositive(v.amount)) issue("amount", "กรอกจำนวนเงินมากกว่า 0");
     } else {
       if (!v.assetId && !v.symbol) issue("asset", "เลือกสินทรัพย์");
-      if (v.type === "dividend") {
-        if (!isPositive(v.amount)) issue("amount", "กรอกเงินปันผลที่ได้รับมากกว่า 0");
-      } else {
-        if (!isPositive(v.quantity)) issue("quantity", "กรอกจำนวนมากกว่า 0");
-        if (!isPositive(v.price)) issue("price", "กรอกราคามากกว่า 0");
-      }
+      if (!isPositive(v.quantity)) issue("quantity", "กรอกจำนวนมากกว่า 0");
+      if (!isPositive(v.price)) issue("price", "กรอกราคามากกว่า 0");
     }
     if (v.fx !== null && !isPositive(v.fx)) issue("fx", "อัตราแลกเปลี่ยนต้องมากกว่า 0");
   });

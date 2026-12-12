@@ -17,6 +17,8 @@ class PriceBar:
     date: date
     close: Decimal
     adj_close: Decimal
+    dividend: Decimal | None = None
+    """Cash dividend per share going ex on this date (asset currency, before tax), if any."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,3 +55,5 @@ class Asset:
     currency: Currency
     exchange: str | None
     backfilled_from: date | None
+    dividends_from: date | None = None
+    """First date the dividend history was fetched from; None = never."""

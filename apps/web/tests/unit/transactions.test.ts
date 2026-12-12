@@ -67,9 +67,11 @@ describe("TransactionInput", () => {
     expect(Object.keys(transactionFieldErrors(r.error!)).sort()).toEqual(["amount", "currency"]);
   });
 
-  it("a dividend needs an amount", () => {
-    const r = TransactionInput.safeParse(form({ type: "dividend", amount: "" }));
-    expect(transactionFieldErrors(r.error!).amount).toBeDefined();
+  it("dividends and fees cannot be entered by hand (dividends are booked automatically)", () => {
+    for (const type of ["dividend", "fee"]) {
+      const r = TransactionInput.safeParse(form({ type, amount: "120" }));
+      expect(transactionFieldErrors(r.error!).type).toBe("เลือกประเภทรายการ");
+    }
   });
 
   it("rejects a future date and an invalid number", () => {
@@ -116,6 +118,7 @@ const row = (over: Partial<TransactionRow>): TransactionRow => ({
   tradedAt: "2026-12-01T05:00:00+00:00",
   createdAt: "2026-12-01T05:00:00+00:00",
   note: null,
+  isAuto: false,
   ...over,
 });
 

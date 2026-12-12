@@ -1,7 +1,10 @@
+import Decimal from "decimal.js";
+
+import { Badge } from "@/components/ui/badge";
 import { ASSET_CLASS_BG, CURRENCY_LABEL, priceDecimals, quantityDecimals } from "@/lib/assets/meta";
-import { formatDate, formatQuantity, formatSignedChange } from "@/lib/format";
+import { formatDate, formatNumber, formatQuantity, formatSignedChange } from "@/lib/format";
 import type { TransactionRow } from "@/lib/transactions/data";
-import { isCashType, TXN_TYPE_LABEL } from "@/lib/transactions/schema";
+import { isCashType, TXN_TYPE_LABEL, TXN_TYPES } from "@/lib/transactions/schema";
 import { cashEffect, displayAmounts, toEditable } from "@/lib/transactions/view";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +12,10 @@ import { TransactionRowActions } from "./TransactionRowActions";
 
 const TH = "h-row px-2 font-medium first:pl-0 last:pr-0";
 const TD = "h-row px-2 first:pl-0 last:pr-0";
+
+/** Withholding tax of an automatic dividend: gross (shares × per share) minus the cash received. */
+const taxOf = (t: TransactionRow) =>
+  new Decimal(t.quantity).mul(t.price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).sub(t.amount);
 
 /** Ledger of every transaction, newest first. Gold quantities and prices are shown in baht-weight. */
 export function TransactionTable({ portfolioId, rows }: { portfolioId: string; rows: TransactionRow[] }) {
@@ -48,6 +55,10 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
           {rows.map((t) => {
             const cash = isCashType(t.type);
             const dividend = t.type === "dividend";
+            // Automatic dividends show shares held and the gross dividend per share.
+            const perShare = dividend && t.isAuto;
+            const blank = cash || (dividend && !perShare);
+            const editable = !t.isAuto && (TXN_TYPES as readonly string[]).includes(t.type);
             const shown = displayAmounts(t);
             const effect = formatSignedChange(cashEffect(t).toString());
             const currency = CURRENCY_LABEL[t.asset.currency];
@@ -56,19 +67,34 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
             return (
               <tr key={t.id} className="border-b border-divider align-middle hover:bg-surface-hover">
                 <td className={cn(TD, "num whitespace-nowrap")}>{formatDate(t.tradedAt)}</td>
-                <td className={cn(TD, "whitespace-nowrap")}>{TXN_TYPE_LABEL[t.type]}</td>
+                <td className={cn(TD, "whitespace-nowrap")}>
+                  <span className="flex items-center gap-1.5">
+                    {TXN_TYPE_LABEL[t.type]}
+                    {t.isAuto && (
+                      <Badge variant="info" title="บันทึกโดยระบบจากวันขึ้นเครื่องหมาย XD">
+                        อัตโนมัติ
+                      </Badge>
+                    )}
+                  </span>
+                </td>
                 <td className={cn(TD, "max-w-64")}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[t.asset.assetClass])} aria-hidden />
                     <span className="shrink-0 font-medium">{cash ? `เงินสด ${t.asset.currency}` : t.asset.displaySymbol}</span>
-                    {t.note && <span className="truncate text-muted-foreground">{t.note}</span>}
+                    {perShare ? (
+                      <span className="truncate text-muted-foreground">
+                        หักภาษี ณ ที่จ่าย <span className="num">{formatNumber(taxOf(t).toString())}</span> {currency}
+                      </span>
+                    ) : (
+                      t.note && <span className="truncate text-muted-foreground">{t.note}</span>
+                    )}
                   </span>
                 </td>
                 <td className={cn(TD, "num text-right whitespace-nowrap")}>
-                  {cash || dividend ? "" : `${formatQuantity(shown.quantity, quantityDecimals(t.asset.assetClass))}${unit}`}
+                  {blank ? "" : `${formatQuantity(shown.quantity, quantityDecimals(t.asset.assetClass))}${unit}`}
                 </td>
                 <td className={cn(TD, "num text-right whitespace-nowrap")}>
-                  {cash || dividend ? "" : formatQuantity(shown.price, priceDecimals(t.asset.assetClass))}
+                  {blank ? "" : formatQuantity(shown.price, perShare ? 4 : priceDecimals(t.asset.assetClass))}
                 </td>
                 <td className={cn(TD, "num text-right whitespace-nowrap text-muted-foreground")}>
                   {Number(t.fee) === 0 ? "" : formatQuantity(t.fee, 2)}
@@ -77,7 +103,14 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
                   {effect.text} <span className="text-muted-foreground">{currency}</span>
                 </td>
                 <td className={cn(TD, "text-right")}>
-                  <TransactionRowActions portfolioId={portfolioId} transaction={toEditable(t)} summary={summary} />
+                  {!t.isAuto && (
+                    <TransactionRowActions
+                      portfolioId={portfolioId}
+                      transaction={toEditable(t)}
+                      summary={summary}
+                      canEdit={editable}
+                    />
+                  )}
                 </td>
               </tr>
             );

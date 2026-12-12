@@ -118,3 +118,19 @@ def test_search_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [q.symbol for q in first] == ["PLTR"]
     assert second == first
     assert calls == ["Palantir"]
+
+
+def test_history_reads_dividends(monkeypatch: pytest.MonkeyPatch) -> None:
+    index = pd.DatetimeIndex(["2026-10-06", "2026-10-07"], name="Date")
+    columns = pd.MultiIndex.from_product([["PTT.BK"], ["Close", "Adj Close", "Dividends"]])
+    frame = pd.DataFrame([[36.0, 36.0, 0.0], [34.75, 34.75, 1.4]], index=index, columns=columns)
+    calls: list[Any] = []
+
+    def fake_download(tickers: list[str], **kwargs: Any) -> pd.DataFrame:
+        calls.append(kwargs)
+        return frame
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.download", fake_download)
+    out = yfp.YFinanceProvider(sleep=lambda _: None).history(["PTT.BK"], date(2026, 10, 1))
+    assert [b.dividend for b in out["PTT.BK"]] == [None, Decimal("1.4")]
+    assert calls[0]["actions"] is True

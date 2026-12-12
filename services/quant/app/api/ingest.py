@@ -26,6 +26,7 @@ Service = Annotated[IngestService, Depends(get_ingest_service)]
 class ReportOut(BaseModel):
     assets: int
     prices: int
+    dividends: int
     fx: int
     snapshots: int
     failed: list[str]
@@ -41,6 +42,7 @@ class AssetOut(BaseModel):
     currency: str
     exchange: str | None
     backfilled_from: str | None
+    dividends_from: str | None
 
 
 class BackfillIn(BaseModel):
@@ -59,6 +61,7 @@ def _report(r: IngestReport) -> ReportOut:
 def asset_out(a: Asset) -> AssetOut:
     data = asdict(a)
     data["backfilled_from"] = a.backfilled_from.isoformat() if a.backfilled_from else None
+    data["dividends_from"] = a.dividends_from.isoformat() if a.dividends_from else None
     return AssetOut(**data)
 
 
@@ -80,6 +83,17 @@ def backfill_all(service: Service, limit: Annotated[int, Query(ge=1, le=50)] = 1
     """Backfill 10 years for up to `limit` assets without history; repeat while remaining > 0."""
     try:
         return _report(service.backfill_pending(limit))
+    except ProviderError as exc:
+        raise _provider_failed(exc) from exc
+
+
+@router.post("/backfill-dividends", response_model=ReportOut)
+def backfill_dividends(
+    service: Service, limit: Annotated[int, Query(ge=1, le=50)] = 25
+) -> ReportOut:
+    """10 years of dividends for up to `limit` unchecked equities; repeat while remaining > 0."""
+    try:
+        return _report(service.backfill_dividends_pending(limit))
     except ProviderError as exc:
         raise _provider_failed(exc) from exc
 

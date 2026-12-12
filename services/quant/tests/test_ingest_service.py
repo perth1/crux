@@ -25,7 +25,7 @@ CATALOG = [
 
 HISTORY = {
     FX_SYMBOL: bars(("2026-12-08", "34.00"), ("2026-12-11", "33.90")),
-    "PTT.BK": bars(("2026-12-10", "37.00"), ("2026-12-11", "37.80")),
+    "PTT.BK": bars(("2026-12-10", "37.00", "1.40"), ("2026-12-11", "37.80")),
     "AAPL": bars(("2026-12-11", "338.65")),
     # 12-09 and 12-10 carry the 12-08 rate forward; 12-11 uses its own.
     "GC=F": bars(("2026-12-09", "3700.00"), ("2026-12-10", "3720.50"), ("2026-12-11", "3753.40")),
@@ -149,3 +149,41 @@ def test_fx_history_is_fetched_once_then_only_the_tail() -> None:
     svc.backfill(repo.assets["PTT.BK"])
     # stored FX starts in 2026, far after the 2016 backfill start: fetch the whole decade
     assert provider.history_calls[-2] == ((FX_SYMBOL,), date(2016, 12, 12))
+
+
+def test_daily_stores_dividends_of_equities_only() -> None:
+    repo = MemoryRepository(CATALOG)
+    report = service(repo).daily()
+    ptt = repo.assets["PTT.BK"].id
+    assert repo.dividends == {(ptt, date(2026, 12, 10)): Decimal("1.40")}
+    assert report.dividends == 1
+
+
+def test_backfill_marks_dividends_checked_for_equities() -> None:
+    repo = MemoryRepository(CATALOG)
+    service(repo).backfill_pending(limit=10)
+    assert repo.assets["PTT.BK"].dividends_from == date(2026, 12, 10)
+    assert repo.assets["GC=F"].dividends_from is None  # gold pays no dividends
+
+
+def test_backfill_dividends_pending() -> None:
+    repo = MemoryRepository(
+        [
+            asset("PTT.BK", "th_equity", "THB", backfilled="2016-12-01"),
+            asset("AAPL", "us_equity", "USD", backfilled="2016-12-01"),
+            asset("GC=F", "gold", "THB", backfilled="2016-12-01"),
+            asset("DEAD.BK", "th_equity", "THB", backfilled="2016-12-01"),
+        ]
+    )
+    provider = FakeProvider(HISTORY)
+    first = service(repo, provider).backfill_dividends_pending(limit=2)
+
+    assert provider.history_calls == [(("AAPL", "DEAD.BK"), date(2016, 12, 12))]
+    assert first.assets == 1 and first.failed == ["DEAD.BK"] and first.remaining == 2
+    assert repo.prices == {}  # prices are not rewritten
+    assert repo.refreshed_assets == []  # AAPL had no dividends: nothing to rebuild
+
+    second = service(repo, provider).backfill_dividends_pending(limit=2)
+    assert second.dividends == 1
+    assert repo.refreshed_assets == [repo.assets["PTT.BK"].id]
+    assert repo.assets["PTT.BK"].dividends_from == date(2026, 12, 10)

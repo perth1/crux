@@ -16,6 +16,8 @@ DAILY_LOOKBACK_DAYS = 10
 """Re-read the last 10 days on every run: Yahoo revises recent closes."""
 
 BACKFILL_YEARS = 10
+DIVIDEND_CLASSES = ("th_equity", "us_equity")
+"""Only listed equities and ETFs pay cash dividends; gold and crypto never do."""
 FX_COVERAGE_SLACK_DAYS = 7
 """Stored FX counts as covering a start date if it begins within a week of it (holidays)."""
 GOLD_THB_PLACES = Decimal("0.0001")
@@ -38,6 +40,7 @@ class AssetNotFoundError(Exception):
 class IngestReport:
     assets: int = 0
     prices: int = 0
+    dividends: int = 0
     fx: int = 0
     snapshots: int = 0
     failed: list[str] = field(default_factory=list)
@@ -46,6 +49,7 @@ class IngestReport:
     def merge(self, other: "IngestReport") -> None:
         self.assets += other.assets
         self.prices += other.prices
+        self.dividends += other.dividends
         self.fx += other.fx
         self.snapshots += other.snapshots
         self.failed.extend(other.failed)
@@ -115,11 +119,20 @@ class IngestService:
                 continue
             source = self._gold_source if asset.asset_class == "gold" else self._provider.source
             report.prices += self._repo.upsert_prices(asset.id, bars, source)
+            report.dividends += self._store_dividends(asset, bars)
             report.assets += 1
             if backfill:
                 self._repo.mark_backfilled(asset.id, bars[0].date)
+                if asset.asset_class in DIVIDEND_CLASSES:
+                    self._repo.mark_dividends_from(asset.id, bars[0].date)
                 report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
         return report
+
+    def _store_dividends(self, asset: Asset, bars: Sequence[PriceBar]) -> int:
+        if asset.asset_class not in DIVIDEND_CLASSES:
+            return 0
+        rows = [(b.date, b.dividend) for b in bars if b.dividend is not None]
+        return self._repo.upsert_dividends(asset.id, rows, self._provider.source)
 
     def daily(self) -> IngestReport:
         start = self._today() - timedelta(days=DAILY_LOOKBACK_DAYS)
@@ -146,6 +159,36 @@ class IngestService:
         report = (
             self._ingest(batch, self._backfill_start(), backfill=True) if batch else IngestReport()
         )
+        report.remaining = len(pending) - report.assets
+        return report
+
+    def backfill_dividends_pending(self, limit: int) -> IngestReport:
+        """Fetch 10 years of dividends for up to `limit` equities never checked for them.
+
+        For assets backfilled before dividends were tracked. Prices are not rewritten; portfolios
+        holding an asset with new dividends get their dividend rows and snapshots rebuilt.
+        """
+        pending = [
+            a
+            for a in self._repo.list_assets(only_without_dividends=True)
+            if a.asset_class in DIVIDEND_CLASSES
+        ]
+        batch = pending[:limit]
+        report = IngestReport()
+        if batch:
+            start = self._backfill_start()
+            history = self._provider.history([a.provider_symbol for a in batch], start)
+            for asset in batch:
+                bars = history.get(asset.provider_symbol, [])
+                if not bars:
+                    report.failed.append(asset.provider_symbol)
+                    continue
+                stored = self._store_dividends(asset, bars)
+                self._repo.mark_dividends_from(asset.id, bars[0].date)
+                report.dividends += stored
+                report.assets += 1
+                if stored:
+                    report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
         report.remaining = len(pending) - report.assets
         return report
 

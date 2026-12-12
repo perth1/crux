@@ -53,6 +53,15 @@ export interface Oversell {
   sold: Decimal;
 }
 
+/** A currency's cash balance below zero at the end of a trade day. */
+export interface CashShortfall {
+  currency: Currency;
+  /** Bangkok calendar day, YYYY-MM-DD. */
+  date: string;
+  /** The (negative) end-of-day balance. */
+  balance: Decimal;
+}
+
 export interface EngineResult {
   positions: Map<string, Position>;
   /** Net THB put in: deposits minus withdrawals, each at its own FX. */
@@ -60,6 +69,8 @@ export interface EngineResult {
   realizedThb: Decimal;
   dividendsThb: Decimal;
   oversells: Oversell[];
+  /** Every end of day on which a cash balance was negative, oldest first. */
+  cashShortfalls: CashShortfall[];
 }
 
 const ZERO = new Decimal(0);
@@ -74,6 +85,10 @@ export function byTradeOrder(a: EngineTxn, b: EngineTxn): number {
 function cashKey(currency: Currency): string {
   return `cash:${currency}`;
 }
+
+const bangkokDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" });
+/** Bangkok calendar day of an ISO timestamp, YYYY-MM-DD. */
+export const tradeDay = (iso: string) => bangkokDay.format(new Date(iso));
 
 /**
  * @param cashAssets the catalog's CASH-THB / CASH-USD rows, so the implicit cash leg of a buy lands
@@ -115,7 +130,24 @@ export function computeHoldings(
     cash.set(key, (cash.get(key) ?? ZERO).add(delta));
   };
 
-  for (const t of [...transactions].sort(byTradeOrder)) {
+  // Cash is checked at the end of each trade day, so a deposit and a buy entered on the same day
+  // never trip it whatever order they were typed in.
+  const cashShortfalls: CashShortfall[] = [];
+  const closeDay = (day: string) => {
+    for (const [key, balance] of cash) {
+      if (balance.isNegative()) {
+        cashShortfalls.push({ currency: key.slice("cash:".length) as Currency, date: day, balance });
+      }
+    }
+  };
+
+  const ordered = [...transactions].sort(byTradeOrder);
+  let day: string | null = null;
+  for (const t of ordered) {
+    const today = tradeDay(t.tradedAt);
+    if (day !== null && today !== day) closeDay(day);
+    day = today;
+
     const qty = new Decimal(t.quantity);
     const price = new Decimal(t.price);
     const fee = new Decimal(t.fee);
@@ -180,6 +212,8 @@ export function computeHoldings(
     }
   }
 
+  if (day !== null) closeDay(day);
+
   for (const [key, balance] of cash) {
     const asset = cashAsset.get(key);
     const currency = key.slice("cash:".length) as Currency;
@@ -196,7 +230,7 @@ export function computeHoldings(
     });
   }
 
-  return { positions, netInvestedThb, realizedThb, dividendsThb, oversells };
+  return { positions, netInvestedThb, realizedThb, dividendsThb, oversells, cashShortfalls };
 }
 
 /** Average cost per unit in the asset's currency, or null for an empty position. */

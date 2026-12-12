@@ -10,8 +10,17 @@ from app.data.models import Asset, AssetSpec, PriceBar, Quote
 from app.data.provider import ProviderError
 
 
-def bars(*rows: tuple[str, str]) -> list[PriceBar]:
-    return [PriceBar(date.fromisoformat(d), Decimal(c), Decimal(c)) for d, c in rows]
+def bars(*rows: tuple[str, str] | tuple[str, str, str]) -> list[PriceBar]:
+    """(date, close) or (date, close, dividend per share)."""
+    return [
+        PriceBar(
+            date.fromisoformat(r[0]),
+            Decimal(r[1]),
+            Decimal(r[1]),
+            Decimal(r[2]) if len(r) == 3 else None,
+        )
+        for r in rows
+    ]
 
 
 class FakeProvider:
@@ -53,12 +62,20 @@ class MemoryRepository:
         self.assets: dict[str, Asset] = {a.provider_symbol: a for a in assets}
         self.prices: dict[tuple[str, date], tuple[Decimal, str]] = {}
         self.fx: dict[tuple[str, date], Decimal] = {}
+        self.dividends: dict[tuple[str, date], Decimal] = {}
         self.refreshed_since: list[date] = []
         self.refreshed_assets: list[str] = []
 
-    def list_assets(self, *, only_unbackfilled: bool = False) -> list[Asset]:
+    def list_assets(
+        self, *, only_unbackfilled: bool = False, only_without_dividends: bool = False
+    ) -> list[Asset]:
         rows = sorted(self.assets.values(), key=lambda a: a.provider_symbol)
-        return [a for a in rows if not only_unbackfilled or a.backfilled_from is None]
+        return [
+            a
+            for a in rows
+            if (not only_unbackfilled or a.backfilled_from is None)
+            and (not only_without_dividends or a.dividends_from is None)
+        ]
 
     def get_asset(self, provider_symbol: str) -> Asset | None:
         return self.assets.get(provider_symbol)
@@ -86,6 +103,20 @@ class MemoryRepository:
         for d, r in rates:
             self.fx[(pair, d)] = r
         return len(rates)
+
+    def upsert_dividends(
+        self, asset_id: str, rows: Sequence[tuple[date, Decimal]], source: str
+    ) -> int:
+        for d, a in rows:
+            self.dividends[(asset_id, d)] = a
+        return len(rows)
+
+    def mark_dividends_from(self, asset_id: str, first_date: date) -> None:
+        for sym, a in self.assets.items():
+            if a.id == asset_id:
+                current = a.dividends_from
+                new = min(current, first_date) if current else first_date
+                self.assets[sym] = replace(a, dividends_from=new)
 
     def fx_rates(self, pair: str, start: date) -> list[tuple[date, Decimal]]:
         rows = sorted((d, r) for (p, d), r in self.fx.items() if p == pair)

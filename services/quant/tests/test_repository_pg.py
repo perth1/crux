@@ -59,6 +59,17 @@ def test_ingest_role_round_trip(conn: psycopg.Connection[dict[str, Any]]) -> Non
     fetched = repo.get_asset("ZZTEST.BK")
     assert fetched and fetched.backfilled_from == date(2026, 12, 10)
 
+    assert repo.upsert_dividends(created.id, [(date(2026, 12, 10), Decimal("0.5"))], "test") == 1
+    repo.upsert_dividends(created.id, [(date(2026, 12, 10), Decimal("0.55"))], "test")
+    div = conn.execute(
+        "select amount from public.dividends where asset_id = %s", (created.id,)
+    ).fetchone()
+    assert div and div["amount"] == Decimal("0.55")
+    repo.mark_dividends_from(created.id, date(2026, 12, 10))
+    fetched = repo.get_asset("ZZTEST.BK")
+    assert fetched and fetched.dividends_from == date(2026, 12, 10)
+    assert created.id not in {a.id for a in repo.list_assets(only_without_dividends=True)}
+
     # A pair no real ingest writes, so existing local data cannot interfere.
     repo.upsert_fx(
         "ZZZTHB", [(date(2026, 12, 1), Decimal("34")), (date(2026, 12, 8), Decimal("33.5"))]

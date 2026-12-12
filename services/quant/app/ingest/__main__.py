@@ -2,6 +2,7 @@
 
     uv run python -m app.ingest daily
     uv run python -m app.ingest backfill-all
+    uv run python -m app.ingest backfill-dividends
     uv run python -m app.ingest add PTT.BK
 
 Reads DATABASE_URL (the crux_ingest role) from the environment or .env, like the service.
@@ -23,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("daily", help="last 10 days of every active asset + USDTHB")
     sub.add_parser("backfill-all", help="10 years for every asset without history")
+    sub.add_parser("backfill-dividends", help="10 years of dividends for equities never checked")
     add = sub.add_parser("add", help="add one symbol to the catalog and backfill it")
     add.add_argument("symbol")
     args = parser.parse_args(argv)
@@ -36,10 +38,15 @@ def main(argv: list[str] | None = None) -> int:
         service = IngestService(YFinanceProvider(), PostgresRepository(conn))
         if args.command == "daily":
             out: dict[str, object] = asdict(service.daily())
-        elif args.command == "backfill-all":
+        elif args.command in ("backfill-all", "backfill-dividends"):
+            step = (
+                service.backfill_pending
+                if args.command == "backfill-all"
+                else service.backfill_dividends_pending
+            )
             total = IngestReport()
             while True:
-                round_ = service.backfill_pending(limit=15)
+                round_ = step(15)
                 total.merge(round_)
                 total.remaining = round_.remaining
                 if round_.remaining == 0 or round_.assets == 0:

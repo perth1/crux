@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronUp, CircleMinus, CirclePlus, LoaderCircle } from "lucide-react";
 import { startTransition, useActionState, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,13 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { CURRENCY_LABEL, type Currency } from "@/lib/assets/meta";
 import { cn } from "@/lib/utils";
 import { formatDate, formatNumber, formatQuantity } from "@/lib/format";
 import { GOLD_UNIT_LABEL, type GoldUnit } from "@/lib/portfolio/gold";
-import type { TxnType } from "@/lib/portfolio/holdings";
 import { saveTransaction } from "@/lib/transactions/actions";
 import { initialTrade, withPrice, withQuantity, withValue } from "@/lib/transactions/linked";
 import {
@@ -23,8 +23,10 @@ import {
   isCashType,
   NOTE_MAX,
   parseDecimal,
+  TXN_TYPE_HINT,
   TXN_TYPE_LABEL,
   TXN_TYPES,
+  type FormTxnType,
   type TransactionField,
   type TransactionFormState,
   type TransactionFormValues,
@@ -59,7 +61,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 /** buy / sell cash in the asset's currency: value plus fee (buy) or minus fee (sell). */
-function tradeTotal(type: TxnType, value: string, fee: string): string | null {
+function tradeTotal(type: FormTxnType, value: string, fee: string): string | null {
   const v = parseDecimal(value);
   const f = parseDecimal(fee) ?? "0";
   if (!v || f === undefined) return null;
@@ -67,6 +69,34 @@ function tradeTotal(type: TxnType, value: string, fee: string): string | null {
 }
 
 const FX_STEP = new Decimal("0.01");
+
+const TYPE_ICON: Record<FormTxnType, typeof CirclePlus> = {
+  buy: CirclePlus,
+  sell: CircleMinus,
+  deposit: ArrowDownToLine,
+  withdraw: ArrowUpFromLine,
+};
+
+const isFormType = (t: string | undefined): t is FormTxnType => (TXN_TYPES as readonly string[]).includes(t ?? "");
+
+type CashOn = Record<Currency, string>;
+
+function CashLine({ available, short, currency }: { available: string | null; short: Decimal; currency: Currency }) {
+  if (available === null) return null;
+  const unit = CURRENCY_LABEL[currency];
+  return (
+    <p className="flex flex-wrap justify-between gap-x-3 type-caption" aria-live="polite">
+      <span className="text-muted-foreground">
+        เงินสด{unit}คงเหลือ ณ วันที่ทำรายการ <span className="num">{formatNumber(available)}</span> {unit}
+      </span>
+      {short.gt(0) && (
+        <span className="text-danger">
+          ไม่พอ ขาดอีก <span className="num">{formatNumber(short.toString())}</span> {unit} บันทึกฝากเงินก่อน
+        </span>
+      )}
+    </p>
+  );
+}
 
 export function TransactionForm({
   portfolioId,
@@ -90,12 +120,13 @@ export function TransactionForm({
   const err = (name: TransactionField) =>
     errors[name] ? { "aria-invalid": true as const, "aria-describedby": eid(name) } : {};
 
-  const [type, setType] = useState<TxnType>((values?.type as TxnType) || "buy");
+  const [type, setType] = useState<FormTxnType>(isFormType(values?.type) ? values.type : "buy");
   const [asset, setAsset] = useState<PickedAsset | null>(transaction?.asset ?? parseLabel(values?.assetLabel));
   const [currency, setCurrency] = useState<Currency>((values?.currency as Currency) || "THB");
   const [unit, setUnit] = useState<GoldUnit>((values?.unit as GoldUnit) || "baht");
   const [trade, setTrade] = useState(() => initialTrade(values?.quantity ?? "", values?.price ?? ""));
   const [fee, setFee] = useState(values?.fee ?? "");
+  const [amount, setAmount] = useState(values?.amount ?? "");
   const [date, setDate] = useState(values?.date || bangkokToday());
   /** FX follows the trade date until the user types or steps it. */
   const [fx, setFx] = useState(values?.fx ?? "");
@@ -156,6 +187,26 @@ export function TransactionForm({
     total && needsFx && parseDecimal(fx) ? new Decimal(total).mul(parseDecimal(fx)!).toString() : null;
   const addingNewAsset = !cashType && asset !== null && asset.assetId === null;
 
+  // Cash available at the end of the trade date, for buys and withdrawals (the server enforces it).
+  const spends = type === "buy" || type === "withdraw";
+  const [cash, setCash] = useState<CashOn | null>(null);
+  const editingId = transaction?.id;
+  useEffect(() => {
+    if (!spends) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ portfolioId, date, ...(editingId ? { exclude: editingId } : {}) });
+    fetch(`/api/cash?${query}`, { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<CashOn>) : null))
+      .then((body) => setCash(body))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [spends, portfolioId, date, editingId]);
+
+  const needed = type === "buy" ? total : type === "withdraw" ? (parseDecimal(amount) ?? null) : null;
+  const available = spends && cash && priceCurrency ? cash[priceCurrency] : null;
+  const short =
+    available !== null && needed ? Decimal.max(0, new Decimal(needed).sub(available)) : new Decimal(0);
+
   return (
     <form
       // Submitted through a transition rather than `action=`: React resets a form after its action
@@ -171,7 +222,7 @@ export function TransactionForm({
       <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
         <DialogTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</DialogTitle>
         <DialogDescription className="type-caption">
-          ซื้อขาย เงินปันผล และเงินสด รายการซื้อขายจะปรับยอดเงินสดในสกุลเงินของสินทรัพย์ให้อัตโนมัติ
+          ซื้อขายใช้เงินสดในพอร์ตตามสกุลเงินของสินทรัพย์ เงินปันผลระบบบันทึกให้อัตโนมัติตามวันขึ้นเครื่องหมาย XD
         </DialogDescription>
       </DialogHeader>
 
@@ -181,18 +232,22 @@ export function TransactionForm({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={fid("type")}>ประเภทรายการ</Label>
-          <NativeSelect
-            id={fid("type")}
-            name="type"
-            value={type}
-            onChange={(e) => setType(e.target.value as TxnType)}
-          >
-            {TXN_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TXN_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select name="type" value={type} onValueChange={(v) => setType(v as FormTxnType)}>
+            <SelectTrigger id={fid("type")} {...err("type")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TXN_TYPES.map((t) => {
+                const Icon = TYPE_ICON[t];
+                return (
+                  <SelectItem key={t} value={t} hint={TXN_TYPE_HINT[t]} icon={<Icon aria-hidden />}>
+                    {TXN_TYPE_LABEL[t]}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+          <FieldError id={eid("type")} message={errors.type} />
         </div>
 
         {cashType ? (
@@ -350,13 +405,16 @@ export function TransactionForm({
                 </span>
               </div>
             )}
+            {type === "buy" && priceCurrency && (
+              <CashLine available={available} short={short} currency={priceCurrency} />
+            )}
           </>
         )}
 
-        {(type === "dividend" || cashType) && (
+        {cashType && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fid("amount")}>
-              {type === "dividend" ? "เงินปันผลที่ได้รับหลังหักภาษี" : "จำนวนเงิน"}
+              จำนวนเงิน
               {priceCurrency && (
                 <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]})</span>
               )}
@@ -367,10 +425,12 @@ export function TransactionForm({
               inputMode="decimal"
               autoComplete="off"
               className="num text-right"
-              defaultValue={values?.amount}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
               {...err("amount")}
             />
             <FieldError id={eid("amount")} message={errors.amount} />
+            {type === "withdraw" && <CashLine available={available} short={short} currency={currency} />}
           </div>
         )}
 

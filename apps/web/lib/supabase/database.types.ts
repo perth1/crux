@@ -25,17 +25,37 @@ export type Database = {
           Tables: {
             "assets": {
                   Row: {
-                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from": string | null,"created_at": string,"currency": string,"display_symbol": string,"exchange": string | null,"id": string,"is_active": boolean,"name": string,"provider_symbol": string
+                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from": string | null,"created_at": string,"currency": string,"display_symbol": string,"dividends_from": string | null,"exchange": string | null,"id": string,"is_active": boolean,"name": string,"provider_symbol": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency": string,"display_symbol": string,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"provider_symbol": string
+                    "asset_class": Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency": string,"display_symbol": string,"dividends_from"?: string | null,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"provider_symbol": string
                   }
                   Update: {
-                    "asset_class"?: Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency"?: string,"display_symbol"?: string,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"provider_symbol"?: string
+                    "asset_class"?: Database["public"]['Enums']["asset_class"],"backfilled_from"?: string | null,"created_at"?: string,"currency"?: string,"display_symbol"?: string,"dividends_from"?: string | null,"exchange"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"provider_symbol"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"dividends": {
+                  Row: {
+                    "amount": number,"asset_id": string,"ex_date": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"asset_id": string,"ex_date": string,"source"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"asset_id"?: string,"ex_date"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dividends_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"fx_daily": {
                   Row: {
@@ -127,14 +147,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "amount": number,"asset_id": string,"created_at": string,"fee": number,"fx_rate_to_thb": number,"id": string,"note": string | null,"portfolio_id": string,"price": number,"quantity": number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
+                    "amount": number,"asset_id": string,"created_at": string,"fee": number,"fx_rate_to_thb": number,"id": string,"is_auto": boolean,"note": string | null,"portfolio_id": string,"price": number,"quantity": number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount"?: number,"asset_id": string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"note"?: string | null,"portfolio_id": string,"price"?: number,"quantity"?: number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
+                    "amount"?: number,"asset_id": string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"is_auto"?: boolean,"note"?: string | null,"portfolio_id": string,"price"?: number,"quantity"?: number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
                   }
                   Update: {
-                    "amount"?: number,"asset_id"?: string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"note"?: string | null,"portfolio_id"?: string,"price"?: number,"quantity"?: number,"traded_at"?: string,"type"?: Database["public"]['Enums']["txn_type"]
+                    "amount"?: number,"asset_id"?: string,"created_at"?: string,"fee"?: number,"fx_rate_to_thb"?: number,"id"?: string,"is_auto"?: boolean,"note"?: string | null,"portfolio_id"?: string,"price"?: number,"quantity"?: number,"traded_at"?: string,"type"?: Database["public"]['Enums']["txn_type"]
                   }
                   Relationships: [
                     {

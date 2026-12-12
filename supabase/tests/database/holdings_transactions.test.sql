@@ -23,6 +23,10 @@ create function pg_temp.asset(sym text) returns uuid language sql stable as $$
 $$;
 
 -- Fixture prices. Gold is stored in THB per troy ounce: 3,753.40 USD/oz × 33.90 = 127,240.26.
+-- Start from fixture market data only (a local stack may hold ingested history; all rolled back).
+delete from public.prices_daily where asset_id in (pg_temp.asset('PTT.BK'), pg_temp.asset('AAPL'), pg_temp.asset('GC=F'));
+delete from public.fx_daily where pair = 'USDTHB';
+delete from public.dividends;
 insert into public.prices_daily (asset_id, date, close, adj_close) values
   (pg_temp.asset('PTT.BK'), '2026-12-10', 37.00, 37.00),
   (pg_temp.asset('PTT.BK'), '2026-12-11', 37.80, 37.80),
@@ -163,7 +167,7 @@ update public.transactions set quantity = 1;
 delete from public.transactions;
 
 reset role;
-select is((select count(*)::int from public.transactions), 11, 'B''s update and delete touched nothing');
+select is((select count(*)::int from public.transactions where portfolio_id in (:p_th, :p_us, :p_gold, :p_cash)), 11, 'B''s update and delete touched nothing');
 
 select * from finish();
 rollback;

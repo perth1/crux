@@ -32,16 +32,22 @@ def to_decimal(value: object) -> Decimal | None:
 
 def _bars(frame: Any, symbol: str) -> list[PriceBar]:
     try:
-        sub = frame[symbol][["Close", "Adj Close"]]
+        sub = frame[symbol]
     except KeyError:
         return []
+    if not {"Close", "Adj Close"} <= set(sub.columns):
+        return []
+    has_dividends = "Dividends" in sub.columns
     bars: list[PriceBar] = []
     for index, row in sub.iterrows():
         close = to_decimal(row["Close"])
         adj = to_decimal(row["Adj Close"])
         if close is None:
             continue
-        bars.append(PriceBar(date=index.date(), close=close, adj_close=adj or close))
+        dividend = to_decimal(row["Dividends"]) if has_dividends else None
+        bars.append(
+            PriceBar(date=index.date(), close=close, adj_close=adj or close, dividend=dividend)
+        )
     bars.sort(key=lambda b: b.date)
     return bars
 
@@ -94,7 +100,7 @@ class YFinanceProvider:
                     batch,
                     start=start.isoformat(),
                     auto_adjust=False,
-                    actions=False,
+                    actions=True,  # the Dividends column, read into PriceBar.dividend
                     rounding=True,
                     group_by="ticker",
                     multi_level_index=True,

@@ -5,8 +5,10 @@ import { cache } from "react";
 import type { AssetClass, Currency } from "@/lib/assets/meta";
 import { getCurrentUser } from "@/lib/auth";
 import { formatQuantity } from "@/lib/format";
-import { computeHoldings, type EngineAsset, type EngineTxn, type TxnType } from "@/lib/portfolio/holdings";
+import { computeHoldings, type EngineAsset, type TxnType } from "@/lib/portfolio/holdings";
 import { createClient } from "@/lib/supabase/server";
+
+import type { LedgerTxn } from "./rules";
 
 export interface AssetRef extends EngineAsset {
   providerSymbol: string;
@@ -14,7 +16,7 @@ export interface AssetRef extends EngineAsset {
   name: string;
 }
 
-export interface TransactionRow extends EngineTxn {
+export interface TransactionRow extends LedgerTxn {
   portfolioId: string;
   asset: AssetRef;
   note: string | null;
@@ -26,7 +28,7 @@ export interface TransactionRow extends EngineTxn {
  */
 const SELECT =
   "id, portfolio_id, type, quantity::text, price::text, fee::text, amount::text, " +
-  "fx_rate_to_thb::text, traded_at, created_at, note, " +
+  "fx_rate_to_thb::text, traded_at, created_at, note, is_auto, " +
   "asset:assets!inner(id, provider_symbol, display_symbol, name, asset_class, currency)";
 
 type AssetDb = {
@@ -59,6 +61,7 @@ type Row = {
   traded_at: string;
   created_at: string;
   note: string | null;
+  is_auto: boolean;
   asset: AssetDb;
 };
 
@@ -74,6 +77,7 @@ const toRow = (r: Row): TransactionRow => ({
   tradedAt: r.traded_at,
   createdAt: r.created_at,
   note: r.note,
+  isAuto: r.is_auto,
   asset: toAssetRef(r.asset),
 });
 
@@ -103,7 +107,7 @@ export const listCashAssets = cache(async (): Promise<AssetRef[]> => {
   return data.map(toAssetRef);
 });
 
-/** Cash that went negative (buys larger than deposits): shown as a warning, never blocked. */
+/** Cash that is negative now. New entries cannot cause this; only data from before the cash check can. */
 export async function getCashWarning(portfolioId: string): Promise<string | null> {
   const [rows, cash] = await Promise.all([listTransactions(portfolioId), listCashAssets()]);
   const negative = [...computeHoldings(rows, cash).positions.values()].filter(

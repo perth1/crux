@@ -1,6 +1,7 @@
 """Database access for the ingest job, as the least-privileged role `crux_ingest`.
 
-That role may write assets, prices_daily and fx_daily and call the two snapshot refresh functions;
+That role may write assets, prices_daily, fx_daily and dividends and call the snapshot refresh
+functions (which also rebuild automatic dividend transactions);
 it cannot read any user table (enforced in the migration and tested with pgTAP).
 """
 
@@ -16,11 +17,17 @@ from app.data.models import Asset, AssetSpec, PriceBar
 
 
 class IngestRepository(Protocol):
-    def list_assets(self, *, only_unbackfilled: bool = False) -> list[Asset]: ...
+    def list_assets(
+        self, *, only_unbackfilled: bool = False, only_without_dividends: bool = False
+    ) -> list[Asset]: ...
     def get_asset(self, provider_symbol: str) -> Asset | None: ...
     def insert_asset(self, spec: AssetSpec) -> Asset: ...
     def upsert_prices(self, asset_id: str, bars: Sequence[PriceBar], source: str) -> int: ...
     def upsert_fx(self, pair: str, rates: Sequence[tuple[date, Decimal]]) -> int: ...
+    def upsert_dividends(
+        self, asset_id: str, rows: Sequence[tuple[date, Decimal]], source: str
+    ) -> int: ...
+    def mark_dividends_from(self, asset_id: str, first_date: date) -> None: ...
     def fx_rates(self, pair: str, start: date) -> list[tuple[date, Decimal]]:
         """Rates from the last one on or before `start` onward, oldest first."""
         ...
@@ -32,7 +39,7 @@ class IngestRepository(Protocol):
 
 _ASSET_COLUMNS = (
     "id::text, provider_symbol, display_symbol, name, asset_class::text, currency, exchange, "
-    "backfilled_from"
+    "backfilled_from, dividends_from"
 )
 
 
@@ -46,6 +53,7 @@ def _asset(row: dict[str, Any]) -> Asset:
         currency=row["currency"],
         exchange=row["exchange"],
         backfilled_from=row["backfilled_from"],
+        dividends_from=row["dividends_from"],
     )
 
 
@@ -64,8 +72,14 @@ class PostgresRepository:
     def __init__(self, conn: psycopg.Connection[dict[str, Any]]) -> None:
         self._conn = conn
 
-    def list_assets(self, *, only_unbackfilled: bool = False) -> list[Asset]:
-        where = "is_active" + (" and backfilled_from is null" if only_unbackfilled else "")
+    def list_assets(
+        self, *, only_unbackfilled: bool = False, only_without_dividends: bool = False
+    ) -> list[Asset]:
+        where = "is_active"
+        if only_unbackfilled:
+            where += " and backfilled_from is null"
+        if only_without_dividends:
+            where += " and dividends_from is null"
         rows = self._conn.execute(
             f"select {_ASSET_COLUMNS} from public.assets where {where} order by provider_symbol"  # noqa: S608
         ).fetchall()
@@ -124,6 +138,29 @@ class PostgresRepository:
                 [(pair, d, r) for d, r in rates],
             )
         return len(rates)
+
+    def upsert_dividends(
+        self, asset_id: str, rows: Sequence[tuple[date, Decimal]], source: str
+    ) -> int:
+        if not rows:
+            return 0
+        with self._conn.cursor() as cur:
+            cur.executemany(
+                "insert into public.dividends (asset_id, ex_date, amount, source) "
+                "values (%s, %s, %s, %s) "
+                "on conflict (asset_id, ex_date) do update set "
+                "amount = excluded.amount, source = excluded.source "
+                "where dividends.amount is distinct from excluded.amount",
+                [(asset_id, d, a, source) for d, a in rows],
+            )
+        return len(rows)
+
+    def mark_dividends_from(self, asset_id: str, first_date: date) -> None:
+        self._conn.execute(
+            "update public.assets set dividends_from = least(coalesce(dividends_from, %s), %s) "
+            "where id = %s",
+            (first_date, first_date, asset_id),
+        )
 
     def fx_rates(self, pair: str, start: date) -> list[tuple[date, Decimal]]:
         rows = self._conn.execute(

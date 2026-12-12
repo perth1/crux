@@ -5,7 +5,6 @@ import {
   History,
   LayoutDashboard,
   PieChart,
-  Settings,
   ShieldAlert,
   Target,
   Wallet,
@@ -34,10 +33,6 @@ export const PORTFOLIO_NAV: NavItem[] = [
   { label: "ความเสี่ยง", href: "/risk", icon: ShieldAlert, phase: 5 },
   { label: "Backtest", href: "/backtest", icon: History, phase: 6 },
   { label: "ผู้ช่วย AI", href: "/assistant", icon: Bot, phase: 7 },
-];
-
-export const FOOTER_NAV: NavItem[] = [
-  { label: "ตั้งค่า", href: "/settings", icon: Settings, phase: 1 },
 ];
 
 /** Highest phase whose pages are live (PLAN.md §12). Bump as each phase ships. */

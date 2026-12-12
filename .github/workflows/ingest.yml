@@ -9,9 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: daily = last 10 days of every asset; backfill-all = 10 years for assets without history
+        description: >-
+          daily = last 10 days of every asset; backfill-all = 10 years for assets without history;
+          backfill-dividends = 10 years of dividends for equities never checked
         type: choice
-        options: [daily, backfill-all]
+        options: [daily, backfill-all, backfill-dividends]
         default: daily
 
 permissions:
@@ -67,21 +69,21 @@ jobs:
           failed=$(echo "$res" | jq -r '.failed | join(", ")')
           if [ -n "$failed" ]; then echo "::warning::no data for: $failed"; fi
 
-      - name: Backfill all
-        if: env.SKIP != '1' && env.JOB == 'backfill-all'
+      - name: Backfill (${{ env.JOB }})
+        if: env.SKIP != '1' && (env.JOB == 'backfill-all' || env.JOB == 'backfill-dividends')
         run: |
           # Batches of 15 keep each request well under the platform's HTTP timeout.
           for round in $(seq 1 20); do
-            res=$(curl -fsS --max-time 900 -X POST "${QUANT_URL%/}/ingest/backfill-all?limit=15" \
+            res=$(curl -fsS --max-time 900 -X POST "${QUANT_URL%/}/ingest/${JOB}?limit=15" \
               -H "X-Internal-Key: $QUANT_INTERNAL_KEY")
             echo "round $round: $res"
             echo "$res" | jq -e 'has("remaining") and has("assets")' > /dev/null \
-              || { echo "::error::unexpected response from /ingest/backfill-all"; exit 1; }
+              || { echo "::error::unexpected response from /ingest/${JOB}"; exit 1; }
             remaining=$(echo "$res" | jq '.remaining')
             assets=$(echo "$res" | jq '.assets')
             if [ "$remaining" -eq 0 ]; then exit 0; fi
             if [ "$assets" -eq 0 ]; then
-              echo "::warning::$remaining assets still without history (provider returned no data)"
+              echo "::warning::$remaining assets left (provider returned no data)"
               exit 0
             fi
           done

@@ -17,8 +17,6 @@ export interface AssetHit {
 }
 
 const CATALOG_LIMIT = 8;
-/** Ask the provider only when the catalog has fewer hits than this. */
-const PROVIDER_THRESHOLD = 3;
 
 /** Characters that are safe inside a PostgREST `or=(…ilike…)` filter. */
 export function sanitizeQuery(q: string): string {
@@ -41,8 +39,8 @@ const QuantHits = z.object({
   ),
 });
 
-/** Catalog first (prefix on symbol, substring on name); then the provider for anything missing. */
-export async function searchAssets(rawQuery: string): Promise<AssetHit[]> {
+/** Catalog search: prefix on symbol, substring on name. Fast (one indexed query). */
+export async function searchCatalog(rawQuery: string): Promise<AssetHit[]> {
   const q = sanitizeQuery(rawQuery);
   if (!q) return [];
   const supabase = await createClient();
@@ -55,11 +53,11 @@ export async function searchAssets(rawQuery: string): Promise<AssetHit[]> {
     // Quoted values: the query may contain spaces or dots.
     .or(`display_symbol.ilike."${q}*",name.ilike."*${q}*"`)
     .limit(CATALOG_LIMIT * 2);
-  if (error) throw new Error(`searchAssets: ${error.message}`);
+  if (error) throw new Error(`searchCatalog: ${error.message}`);
 
   const upper = q.toUpperCase();
   const rank = (s: string) => (s === upper ? 0 : s.startsWith(upper) ? 1 : 2);
-  const catalog: AssetHit[] = data
+  return data
     .map((a) => ({
       assetId: a.id,
       providerSymbol: a.provider_symbol,
@@ -70,8 +68,15 @@ export async function searchAssets(rawQuery: string): Promise<AssetHit[]> {
     }))
     .sort((a, b) => rank(a.displaySymbol) - rank(b.displaySymbol) || a.displaySymbol.localeCompare(b.displaySymbol))
     .slice(0, CATALOG_LIMIT);
+}
 
-  if (catalog.length >= PROVIDER_THRESHOLD || q.length < 2) return catalog;
+/**
+ * Provider search (Yahoo via quant; 0.4-3 s, cached in quant). Hits already in the catalog carry
+ * their asset id, so picking one never re-adds it.
+ */
+export async function searchProvider(rawQuery: string): Promise<AssetHit[]> {
+  const q = sanitizeQuery(rawQuery);
+  if (q.length < 2) return [];
 
   let external: AssetHit[] = [];
   try {
@@ -96,9 +101,9 @@ export async function searchAssets(rawQuery: string): Promise<AssetHit[]> {
   } catch {
     // Provider search is a convenience: the catalog results still stand.
   }
-  if (external.length === 0) return catalog;
+  if (external.length === 0) return [];
 
-  // A provider hit may already be in the catalog under a query the filter above missed.
+  const supabase = await createClient();
   const { data: known } = await supabase
     .from("assets")
     .select("id, provider_symbol")
@@ -106,15 +111,8 @@ export async function searchAssets(rawQuery: string): Promise<AssetHit[]> {
       "provider_symbol",
       external.map((e) => e.providerSymbol),
     );
-  const knownIds = new Map((known ?? []).map((k) => [k.provider_symbol, k.id]));
-  const seen = new Set(catalog.map((c) => c.providerSymbol));
-  const merged = [...catalog];
-  for (const hit of external) {
-    if (seen.has(hit.providerSymbol)) continue;
-    seen.add(hit.providerSymbol);
-    merged.push({ ...hit, assetId: knownIds.get(hit.providerSymbol) ?? null });
-  }
-  return merged.slice(0, CATALOG_LIMIT + 4);
+  const ids = new Map((known ?? []).map((k) => [k.provider_symbol, k.id]));
+  return external.map((hit) => ({ ...hit, assetId: ids.get(hit.providerSymbol) ?? null }));
 }
 
 const Backfilled = z.object({ asset: z.object({ id: z.uuid() }) });

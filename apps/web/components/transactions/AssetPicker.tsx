@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, Search } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { ASSET_CLASS_BG, ASSET_CLASS_LABEL, type AssetClass, type Currency } from "@/lib/assets/meta";
@@ -18,7 +18,30 @@ export interface PickedAsset {
 
 type Status = "idle" | "loading" | "done" | "error";
 
-const DEBOUNCE_MS = 250;
+const CATALOG_DEBOUNCE_MS = 120;
+/** Yahoo is slow (0.4-3 s): wait for a typing pause before asking it. */
+const PROVIDER_DEBOUNCE_MS = 350;
+
+/** Per-tab cache: backspacing or re-typing a query is instant. */
+const cache = new Map<string, PickedAsset[]>();
+
+async function fetchHits(q: string, source: "catalog" | "provider", signal: AbortSignal): Promise<PickedAsset[]> {
+  const key = `${source}:${q.toLowerCase()}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const url = `/api/assets/search?q=${encodeURIComponent(q)}${source === "provider" ? "&source=provider" : ""}`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(String(res.status));
+  const body = (await res.json()) as { results: PickedAsset[] };
+  cache.set(key, body.results);
+  return body.results;
+}
+
+/** Catalog hits first; provider hits not already listed after them. */
+function merge(catalog: PickedAsset[], provider: PickedAsset[]): PickedAsset[] {
+  const seen = new Set(catalog.map((c) => c.providerSymbol));
+  return [...catalog, ...provider.filter((p) => !seen.has(p.providerSymbol))];
+}
 
 /**
  * Combobox over /api/assets/search (catalog first, then the provider). Writes three hidden
@@ -42,33 +65,52 @@ export function AssetPicker({
   const [query, setQuery] = useState(value?.displaySymbol ?? "");
   const [results, setResults] = useState<PickedAsset[]>([]);
   const [status, setStatus] = useState<Status>("idle");
+  /** Yahoo search still running for the current query. */
+  const [searchingMore, setSearchingMore] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const lastQuery = useRef("");
 
   useEffect(() => {
     const q = query.trim();
     if (!open || q === "" || q === value?.displaySymbol) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      lastQuery.current = q;
+    const { signal } = controller;
+    let providerTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const catalogTimer = setTimeout(async () => {
       setStatus("loading");
+      let catalog: PickedAsset[] = [];
       try {
-        const res = await fetch(`/api/assets/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { results: PickedAsset[] };
-        if (lastQuery.current === q) {
-          setResults(body.results);
-          setActive(0);
-          setStatus("done");
-        }
+        catalog = await fetchHits(q, "catalog", signal);
+        setResults(catalog);
+        setActive(0);
+        setStatus("done");
       } catch (e) {
-        if ((e as Error).name !== "AbortError") setStatus("error");
+        if ((e as Error).name === "AbortError") return;
+        setStatus("error");
       }
-    }, DEBOUNCE_MS);
+      // An exact symbol in the catalog answers the query; otherwise look further on Yahoo.
+      const exact = catalog.some((c) => c.displaySymbol === q.toUpperCase() || c.providerSymbol === q.toUpperCase());
+      if (q.length < 2 || exact) return;
+      setSearchingMore(true);
+      providerTimer = setTimeout(async () => {
+        try {
+          const more = await fetchHits(q, "provider", signal);
+          setResults(merge(catalog, more));
+          setStatus("done");
+        } catch (e) {
+          if ((e as Error).name === "AbortError") return;
+        } finally {
+          if (!signal.aborted) setSearchingMore(false);
+        }
+      }, PROVIDER_DEBOUNCE_MS);
+    }, CATALOG_DEBOUNCE_MS);
+
     return () => {
-      clearTimeout(timer);
+      clearTimeout(catalogTimer);
+      clearTimeout(providerTimer);
       controller.abort();
+      setSearchingMore(false);
     };
   }, [query, open, value?.displaySymbol]);
 
@@ -154,7 +196,7 @@ export function AssetPicker({
           className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border bg-surface-raised py-1 shadow-overlay"
         >
           {status === "error" && <li className="px-2.5 py-2 type-caption text-danger">ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง</li>}
-          {status === "done" && results.length === 0 && (
+          {status === "done" && results.length === 0 && !searchingMore && (
             <li className="px-2.5 py-2 type-caption text-muted-foreground">
               ไม่พบสินทรัพย์ที่รองรับ (หุ้นไทย หุ้นสหรัฐ คริปโตที่ซื้อขายเป็นดอลลาร์ และทองคำ)
             </li>
@@ -179,6 +221,12 @@ export function AssetPicker({
               {r.assetId === null && <span className="shrink-0 type-caption text-brand">เพิ่มใหม่</span>}
             </li>
           ))}
+          {searchingMore && (
+            <li className="flex items-center gap-2 px-2.5 py-1.5 type-caption text-muted-foreground" aria-live="polite">
+              <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              กำลังค้นหาเพิ่มเติมจาก Yahoo Finance…
+            </li>
+          )}
         </ul>
       )}
     </div>

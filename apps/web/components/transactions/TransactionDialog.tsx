@@ -21,11 +21,29 @@ export function TransactionDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  /** While a save runs, Escape, outside clicks and the close button do nothing. */
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
       {/* Header and footer stay put; only the fields scroll on short screens. */}
       <DialogContent className="flex max-h-[min(90dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        {open && <TransactionForm portfolioId={portfolioId} transaction={transaction} onDone={close} />}
+        {open && (
+          <TransactionForm
+            portfolioId={portfolioId}
+            transaction={transaction}
+            onDone={() => {
+              setBusy(false);
+              close();
+            }}
+            onPendingChange={setBusy}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

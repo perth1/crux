@@ -1,6 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
+import { ChevronDown, ChevronUp, LoaderCircle } from "lucide-react";
 import { startTransition, useActionState, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -11,10 +12,12 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { CURRENCY_LABEL, type Currency } from "@/lib/assets/meta";
-import { formatQuantity } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { formatDate, formatNumber, formatQuantity } from "@/lib/format";
 import { GOLD_UNIT_LABEL, type GoldUnit } from "@/lib/portfolio/gold";
 import type { TxnType } from "@/lib/portfolio/holdings";
 import { saveTransaction } from "@/lib/transactions/actions";
+import { initialTrade, withPrice, withQuantity, withValue } from "@/lib/transactions/linked";
 import {
   bangkokToday,
   isCashType,
@@ -55,31 +58,34 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-/** buy / sell total in the asset's currency, for the line under the price. */
-function tradeTotal(type: TxnType, quantity: string, price: string, fee: string): string | null {
-  const q = parseDecimal(quantity);
-  const p = parseDecimal(price);
+/** buy / sell cash in the asset's currency: value plus fee (buy) or minus fee (sell). */
+function tradeTotal(type: TxnType, value: string, fee: string): string | null {
+  const v = parseDecimal(value);
   const f = parseDecimal(fee) ?? "0";
-  if (!q || !p || f === undefined) return null;
-  const gross = new Decimal(q).mul(p);
-  return (type === "sell" ? gross.sub(f) : gross.add(f)).toString();
+  if (!v || f === undefined) return null;
+  return (type === "sell" ? new Decimal(v).sub(f) : new Decimal(v).add(f)).toString();
 }
+
+const FX_STEP = new Decimal("0.01");
 
 export function TransactionForm({
   portfolioId,
   transaction,
   onDone,
+  onPendingChange,
 }: {
   portfolioId: string;
   transaction?: EditableTransaction;
   onDone: () => void;
+  /** Lets the dialog refuse to close while a save is running. */
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [state, action, pending] = useActionState(saveTransaction, IDLE);
   const base = transaction?.values;
   const values = state.values ?? base;
   const errors = state.fieldErrors ?? {};
   const uid = useId();
-  const fid = (name: TransactionField | "unit") => `${uid}-${name}`;
+  const fid = (name: TransactionField | "unit" | "value") => `${uid}-${name}`;
   const eid = (name: TransactionField) => `${uid}-${name}-error`;
   const err = (name: TransactionField) =>
     errors[name] ? { "aria-invalid": true as const, "aria-describedby": eid(name) } : {};
@@ -88,11 +94,16 @@ export function TransactionForm({
   const [asset, setAsset] = useState<PickedAsset | null>(transaction?.asset ?? parseLabel(values?.assetLabel));
   const [currency, setCurrency] = useState<Currency>((values?.currency as Currency) || "THB");
   const [unit, setUnit] = useState<GoldUnit>((values?.unit as GoldUnit) || "baht");
-  const [trade, setTrade] = useState({
-    quantity: values?.quantity ?? "",
-    price: values?.price ?? "",
-    fee: values?.fee ?? "",
-  });
+  const [trade, setTrade] = useState(() => initialTrade(values?.quantity ?? "", values?.price ?? ""));
+  const [fee, setFee] = useState(values?.fee ?? "");
+  const [date, setDate] = useState(values?.date || bangkokToday());
+  /** FX follows the trade date until the user types or steps it. */
+  const [fx, setFx] = useState(values?.fx ?? "");
+  const [fxAuto, setFxAuto] = useState(!values?.fx);
+  const [fxAsOf, setFxAsOf] = useState<string | null>(null);
+  const [fxLoading, setFxLoading] = useState(false);
+
+  useEffect(() => onPendingChange?.(pending), [pending, onPendingChange]);
 
   useEffect(() => {
     if (state.status === "success") {
@@ -105,7 +116,45 @@ export function TransactionForm({
   const priceCurrency: Currency | null = cashType ? currency : (asset?.currency ?? null);
   const isGold = !cashType && asset?.assetClass === "gold";
   const unitLabel = isGold ? GOLD_UNIT_LABEL[unit] : cashType ? null : "หน่วย";
-  const total = type === "buy" || type === "sell" ? tradeTotal(type, trade.quantity, trade.price, trade.fee) : null;
+  const total = type === "buy" || type === "sell" ? tradeTotal(type, trade.value, fee) : null;
+  const needsFx = priceCurrency === "USD";
+
+  useEffect(() => {
+    if (!needsFx || !fxAuto) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setFxLoading(true);
+      try {
+        const res = await fetch(`/api/fx?date=${date}`, { signal: controller.signal });
+        const body = (await res.json()) as { rate: string | null; date: string | null };
+        if (body.rate) {
+          setFx(new Decimal(body.rate).toDecimalPlaces(4).toFixed());
+          setFxAsOf(body.date);
+        } else {
+          setFx("");
+          setFxAsOf(null);
+        }
+      } catch {
+        // leave the field for the user; the server falls back to the stored rate anyway
+      } finally {
+        if (!controller.signal.aborted) setFxLoading(false);
+      }
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [needsFx, fxAuto, date]);
+
+  const stepFx = (direction: 1 | -1) => {
+    const current = new Decimal(parseDecimal(fx) || "0");
+    const next = Decimal.max(FX_STEP, current.add(FX_STEP.mul(direction)));
+    setFx(next.toFixed(Math.max(2, current.decimalPlaces())));
+    setFxAuto(false);
+  };
+  const totalThb =
+    total && needsFx && parseDecimal(fx) ? new Decimal(total).mul(parseDecimal(fx)!).toString() : null;
+  const addingNewAsset = !cashType && asset !== null && asset.assetId === null;
 
   return (
     <form
@@ -116,7 +165,8 @@ export function TransactionForm({
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="flex min-h-0 flex-1 flex-col"
+      aria-busy={pending}
+      className="relative flex min-h-0 flex-1 flex-col"
     >
       <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
         <DialogTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</DialogTitle>
@@ -188,7 +238,11 @@ export function TransactionForm({
             required
             min="1990-01-01"
             max={bangkokToday()}
-            defaultValue={values?.date || bangkokToday()}
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              if (fxAuto && needsFx) setFxLoading(true);
+            }}
             className="num"
             {...err("date")}
           />
@@ -206,20 +260,21 @@ export function TransactionForm({
                 </NativeSelect>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={fid("quantity")}>
-                  จำนวน{unitLabel && <span className="font-normal text-muted-foreground"> ({unitLabel})</span>}
+                <Label htmlFor={fid("value")}>
+                  มูลค่าที่{type === "buy" ? "ซื้อ" : "ขาย"}
+                  {priceCurrency && (
+                    <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]})</span>
+                  )}
                 </Label>
                 <Input
-                  id={fid("quantity")}
-                  name="quantity"
+                  id={fid("value")}
                   inputMode="decimal"
                   autoComplete="off"
                   className="num text-right"
-                  value={trade.quantity}
-                  onChange={(e) => setTrade((t) => ({ ...t, quantity: e.target.value }))}
-                  {...err("quantity")}
+                  value={trade.value}
+                  onChange={(e) => setTrade((t) => withValue(t, e.target.value))}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -236,13 +291,31 @@ export function TransactionForm({
                   autoComplete="off"
                   className="num text-right"
                   value={trade.price}
-                  onChange={(e) => setTrade((t) => ({ ...t, price: e.target.value }))}
+                  onChange={(e) => setTrade((t) => withPrice(t, e.target.value))}
                   {...err("price")}
                 />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={fid("quantity")}>
+                  จำนวน{unitLabel && <span className="font-normal text-muted-foreground"> ({unitLabel})</span>}
+                </Label>
+                <Input
+                  id={fid("quantity")}
+                  name="quantity"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  className="num text-right"
+                  value={trade.quantity}
+                  onChange={(e) => setTrade((t) => withQuantity(t, e.target.value))}
+                  {...err("quantity")}
+                />
+              </div>
             </div>
-            <FieldError id={eid("quantity")} message={errors.quantity} />
+            <p className="-mt-2 type-caption text-muted-foreground">
+              กรอกมูลค่าหรือจำนวนอย่างใดอย่างหนึ่ง แล้วใส่ราคาต่อหน่วย ระบบจะคำนวณอีกช่องให้
+            </p>
             <FieldError id={eid("price")} message={errors.price} />
+            <FieldError id={eid("quantity")} message={errors.quantity} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={fid("fee")}>
                 ค่าธรรมเนียมรวมภาษี
@@ -256,19 +329,26 @@ export function TransactionForm({
                 inputMode="decimal"
                 autoComplete="off"
                 className="num text-right"
-                value={trade.fee}
-                onChange={(e) => setTrade((t) => ({ ...t, fee: e.target.value }))}
+                value={fee}
+                onChange={(e) => setFee(e.target.value)}
                 {...err("fee")}
               />
               <FieldError id={eid("fee")} message={errors.fee} />
             </div>
             {total && priceCurrency && (
-              <p className="flex justify-between border-t pt-3 text-sm">
+              <div className="flex items-baseline justify-between border-t pt-3 text-sm">
                 <span className="text-muted-foreground">{type === "buy" ? "จ่ายรวม" : "ได้รับสุทธิ"}</span>
-                <span className="num font-medium">
-                  {formatQuantity(total, 2)} {CURRENCY_LABEL[priceCurrency]}
+                <span className="text-right">
+                  <span className="num font-medium">
+                    {formatQuantity(total, 2)} {CURRENCY_LABEL[priceCurrency]}
+                  </span>
+                  {totalThb && (
+                    <span className="block type-caption text-muted-foreground num">
+                      ประมาณ {formatNumber(totalThb)} บาท
+                    </span>
+                  )}
                 </span>
-              </p>
+              </div>
             )}
           </>
         )}
@@ -294,21 +374,80 @@ export function TransactionForm({
           </div>
         )}
 
-        {priceCurrency === "USD" && (
+        {needsFx && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fid("fx")}>
-              อัตราแลกเปลี่ยน <span className="font-normal text-muted-foreground">(บาทต่อ 1 ดอลลาร์, ไม่บังคับ)</span>
+              อัตราแลกเปลี่ยน <span className="font-normal text-muted-foreground">(บาทต่อ 1 ดอลลาร์)</span>
             </Label>
-            <Input
-              id={fid("fx")}
-              name="fx"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="เว้นว่างเพื่อใช้อัตราของวันที่ทำรายการ"
-              className="num"
-              defaultValue={values?.fx}
-              {...err("fx")}
-            />
+            <div className="flex h-control">
+              <Input
+                id={fid("fx")}
+                name="fx"
+                inputMode="decimal"
+                autoComplete="off"
+                className="num h-full rounded-r-none text-right"
+                value={fx}
+                onChange={(e) => {
+                  setFx(e.target.value);
+                  setFxAuto(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    stepFx(e.key === "ArrowUp" ? 1 : -1);
+                  }
+                }}
+                {...err("fx")}
+              />
+              <div className="flex h-full w-8 flex-col">
+                {([1, -1] as const).map((direction) => (
+                  <button
+                    key={direction}
+                    type="button"
+                    aria-label={`${direction === 1 ? "เพิ่ม" : "ลด"}อัตราแลกเปลี่ยน 0.01`}
+                    onClick={() => stepFx(direction)}
+                    className={cn(
+                      "flex h-1/2 items-center justify-center border border-l-0 border-border bg-background text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:bg-surface-hover hover:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring active:bg-surface-selected",
+                      direction === 1 ? "rounded-tr-md" : "rounded-br-md border-t-0",
+                    )}
+                  >
+                    {direction === 1 ? (
+                      <ChevronUp className="size-3.5" aria-hidden />
+                    ) : (
+                      <ChevronDown className="size-3.5" aria-hidden />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="flex flex-wrap items-center gap-x-2 type-caption text-muted-foreground" aria-live="polite">
+              {fxLoading ? (
+                "กำลังดึงอัตรา ณ วันที่ทำรายการ…"
+              ) : fxAuto ? (
+                fxAsOf ? (
+                  <>
+                    อัตราปิด ณ <span className="num">{formatDate(fxAsOf)}</span> จาก Yahoo Finance
+                  </>
+                ) : (
+                  "ไม่พบอัตราของวันนั้น กรุณากรอกเอง"
+                )
+              ) : (
+                <>
+                  {transaction && fx === transaction.values.fx ? "อัตราที่บันทึกไว้กับรายการนี้" : "ปรับเอง"}
+                  <button
+                    type="button"
+                    className="rounded-sm text-brand hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={() => {
+                      setFxAuto(true);
+                      setFxAsOf(null);
+                      setFxLoading(true);
+                    }}
+                  >
+                    ใช้อัตรา ณ วันที่ทำรายการ
+                  </button>
+                </>
+              )}
+            </p>
             <FieldError id={eid("fx")} message={errors.fx} />
           </div>
         )}
@@ -327,6 +466,19 @@ export function TransactionForm({
           </p>
         )}
       </div>
+
+      {pending && (
+        <div
+          role="status"
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-lg bg-surface-raised/85 px-8 text-center"
+        >
+          <LoaderCircle className="size-6 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
+          <p className="font-medium">
+            {addingNewAsset ? `กำลังเพิ่ม ${asset.displaySymbol} และดึงราคาย้อนหลัง 10 ปี…` : "กำลังบันทึกรายการ…"}
+          </p>
+          {addingNewAsset && <p className="type-caption text-muted-foreground">ใช้เวลาประมาณ 5–20 วินาที</p>}
+        </div>
+      )}
 
       <DialogFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
         <DialogClose asChild>

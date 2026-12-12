@@ -7,6 +7,7 @@ import pytest
 
 from app.data import yfinance_provider as yfp
 from app.data.provider import ProviderError
+from app.data.ttl_cache import TTLCache
 
 
 def test_to_decimal() -> None:
@@ -97,3 +98,23 @@ def test_quote_matches_exact_symbol(monkeypatch: pytest.MonkeyPatch) -> None:
     quote = yfp.YFinanceProvider(sleep=lambda _: None).quote("kbank.bk")
     assert quote is not None
     assert quote.symbol == "KBANK.BK" and quote.name == "Kasikornbank"
+
+
+def test_search_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    class FakeSearch:
+        def __init__(self, query: str, **_: object) -> None:
+            calls.append(query)
+            self.quotes = [
+                {"symbol": "PLTR", "longname": "Palantir", "exchange": "NMS", "quoteType": "EQUITY"}
+            ]
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
+    monkeypatch.setattr(yfp, "_SEARCH_CACHE", TTLCache(ttl_seconds=60, max_entries=8))
+    provider = yfp.YFinanceProvider()
+    first = provider.search("Palantir", 8)
+    second = provider.search(" palantir ", 8)
+    assert [q.symbol for q in first] == ["PLTR"]
+    assert second == first
+    assert calls == ["Palantir"]

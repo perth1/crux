@@ -16,6 +16,7 @@ import yfinance as yf  # type: ignore[import-untyped]
 
 from app.data.models import PriceBar, Quote
 from app.data.provider import ProviderError
+from app.data.ttl_cache import TTLCache
 
 BATCH_SIZE = 25
 
@@ -47,6 +48,11 @@ def _bars(frame: Any, symbol: str) -> list[PriceBar]:
 
 def _frame_empty(frame: Any) -> bool:
     return frame is None or bool(frame.empty)
+
+
+_SEARCH_CACHE: TTLCache[tuple[str, int], list[Quote]] = TTLCache(
+    ttl_seconds=6 * 3600, max_entries=1024
+)
 
 
 class YFinanceProvider:
@@ -104,8 +110,18 @@ class YFinanceProvider:
         return result
 
     def search(self, query: str, limit: int) -> list[Quote]:
+        # Yahoo search takes 0.4-3 s; the same prefixes repeat across users while typing.
+        key = (query.strip().lower(), limit)
+        cached = _SEARCH_CACHE.get(key)
+        if cached is not None:
+            return cached
+        quotes = self._search(query, limit)
+        _SEARCH_CACHE.put(key, quotes)
+        return quotes
+
+    def _search(self, query: str, limit: int) -> list[Quote]:
         found = self._call(
-            lambda: yf.Search(query, max_results=limit, news_count=0).quotes,
+            lambda: yf.Search(query, max_results=limit, news_count=0, lists_count=0).quotes,
             is_empty=lambda _: False,
         )
         quotes: list[Quote] = []

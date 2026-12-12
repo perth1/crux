@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { SheetClose, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { CURRENCY_LABEL, type Currency } from "@/lib/assets/meta";
 import { formatQuantity } from "@/lib/format";
@@ -118,12 +118,12 @@ export function TransactionForm({
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <SheetHeader className="border-b px-5 py-4">
-        <SheetTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</SheetTitle>
-        <SheetDescription className="type-caption">
+      <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
+        <DialogTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</DialogTitle>
+        <DialogDescription className="type-caption">
           ซื้อขาย เงินปันผล และเงินสด รายการซื้อขายจะปรับยอดเงินสดในสกุลเงินของสินทรัพย์ให้อัตโนมัติ
-        </SheetDescription>
-      </SheetHeader>
+        </DialogDescription>
+      </DialogHeader>
 
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
         <input type="hidden" name="portfolioId" value={portfolioId} />
@@ -328,16 +328,16 @@ export function TransactionForm({
         )}
       </div>
 
-      <SheetFooter className="flex-row justify-end border-t px-5 py-3">
-        <SheetClose asChild>
+      <DialogFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
+        <DialogClose asChild>
           <Button type="button" variant="outline">
             ยกเลิก
           </Button>
-        </SheetClose>
+        </DialogClose>
         <Button type="submit" disabled={pending}>
           {pending ? "กำลังบันทึก…" : transaction ? "บันทึกการแก้ไข" : "บันทึกรายการ"}
         </Button>
-      </SheetFooter>
+      </DialogFooter>
     </form>
   );
 }

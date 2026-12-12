@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
-import { AddTransactionButton } from "@/components/transactions/TransactionSheet";
+import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { TransactionTable } from "@/components/transactions/TransactionTable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPortfolio } from "@/lib/portfolios/data";

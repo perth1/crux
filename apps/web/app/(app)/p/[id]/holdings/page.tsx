@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Disclaimer } from "@/components/common/Disclaimer";
 import { EmptyState } from "@/components/common/EmptyState";
 import { HoldingsTable } from "@/components/holdings/HoldingsTable";
-import { AddTransactionButton } from "@/components/transactions/TransactionSheet";
+import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatTHB } from "@/lib/format";
 import { getPortfolioSummary } from "@/lib/portfolio/data";

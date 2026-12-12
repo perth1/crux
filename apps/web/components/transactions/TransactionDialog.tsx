@@ -4,12 +4,12 @@ import { Plus } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 import { TransactionForm, type EditableTransaction } from "./TransactionForm";
 
-/** Controlled sheet: the caller owns `open`. The form remounts on each open, so old errors clear. */
-export function TransactionSheet({
+/** Controlled modal: the caller owns `open`. The form remounts on each open, so old errors clear. */
+export function TransactionDialog({
   portfolioId,
   transaction,
   open,
@@ -22,11 +22,12 @@ export function TransactionSheet({
 }) {
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Header and footer stay put; only the fields scroll on short screens. */}
+      <DialogContent className="flex max-h-[min(90dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         {open && <TransactionForm portfolioId={portfolioId} transaction={transaction} onDone={close} />}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -40,7 +41,7 @@ export function AddTransactionButton({
       <Button onClick={() => setOpen(true)} {...props}>
         <Plus aria-hidden /> เพิ่มรายการ
       </Button>
-      <TransactionSheet portfolioId={portfolioId} open={open} onOpenChange={setOpen} />
+      <TransactionDialog portfolioId={portfolioId} open={open} onOpenChange={setOpen} />
     </>
   );
 }

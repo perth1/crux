@@ -23,7 +23,7 @@ import {
 import { deleteTransaction } from "@/lib/transactions/actions";
 
 import type { EditableTransaction } from "./TransactionForm";
-import { TransactionSheet } from "./TransactionSheet";
+import { TransactionDialog } from "./TransactionDialog";
 
 export function TransactionRowActions({
   portfolioId,
@@ -74,7 +74,7 @@ export function TransactionRowActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <TransactionSheet
+      <TransactionDialog
         portfolioId={portfolioId}
         transaction={transaction}
         open={dialog === "edit"}

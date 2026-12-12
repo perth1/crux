@@ -10,7 +10,7 @@ import { SignedChange } from "@/components/common/SignedChange";
 import { AllocationBar } from "@/components/portfolio/AllocationBar";
 import { KpiRow } from "@/components/portfolio/KpiRow";
 import { PortfolioActions } from "@/components/portfolio/PortfolioActions";
-import { AddTransactionButton } from "@/components/transactions/TransactionSheet";
+import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CLASS_BG } from "@/lib/assets/meta";

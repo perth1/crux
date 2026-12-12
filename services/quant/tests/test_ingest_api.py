@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.api.deps import get_ingest_service, get_provider
 from app.core.config import Settings
@@ -65,6 +66,17 @@ def test_ingest_without_database_is_503(client: TestClient) -> None:
     res = client.post("/ingest/daily", headers=AUTH)
     assert res.status_code == 503
     assert res.json()["error"]["code"] == "INGEST_NOT_CONFIGURED"
+
+
+def test_unreachable_database_is_503(settings: Settings) -> None:
+    broken = settings.model_copy(
+        update={"database_url": SecretStr("postgresql://nobody:wrong@127.0.0.1:1/postgres")}
+    )
+    res = TestClient(create_app(broken)).post("/ingest/daily", headers=AUTH)
+    assert res.status_code == 503
+    body = res.json()
+    assert body["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert "wrong" not in res.text
 
 
 def test_search_keeps_only_supported_assets(api: TestClient) -> None:

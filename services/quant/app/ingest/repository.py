@@ -52,7 +52,11 @@ def _asset(row: dict[str, Any]) -> Asset:
 def connect(database_url: str) -> psycopg.Connection[dict[str, Any]]:
     # prepare_threshold=None: Supabase's pooler (transaction mode) can't keep prepared statements.
     return psycopg.connect(
-        database_url, autocommit=True, prepare_threshold=None, row_factory=dict_row
+        database_url,
+        autocommit=True,
+        prepare_threshold=None,
+        row_factory=dict_row,
+        connect_timeout=10,
     )
 
 

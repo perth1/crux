@@ -42,10 +42,18 @@ jobs:
             echo "::error::Set repository secrets QUANT_URL and QUANT_INTERNAL_KEY"
             exit 1
           fi
+          # http:// gets a 301 to https, which curl -f counts as success with an empty body.
+          case "$QUANT_URL" in
+            https://*) ;;
+            *) echo "::error::QUANT_URL must start with https://"; exit 1 ;;
+          esac
 
       - name: Wake the quant service
         if: env.SKIP != '1'
-        run: curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "${QUANT_URL%/}/health"
+        run: |
+          curl -fsS --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "${QUANT_URL%/}/health" \
+            | jq -e '.status == "ok"' > /dev/null \
+            || { echo "::error::quant /health did not answer {\"status\": \"ok\"}"; exit 1; }
 
       - name: Daily prices
         if: env.SKIP != '1' && env.JOB == 'daily'
@@ -67,6 +75,8 @@ jobs:
             res=$(curl -fsS --max-time 900 -X POST "${QUANT_URL%/}/ingest/backfill-all?limit=15" \
               -H "X-Internal-Key: $QUANT_INTERNAL_KEY")
             echo "round $round: $res"
+            echo "$res" | jq -e 'has("remaining") and has("assets")' > /dev/null \
+              || { echo "::error::unexpected response from /ingest/backfill-all"; exit 1; }
             remaining=$(echo "$res" | jq '.remaining')
             assets=$(echo "$res" | jq '.assets')
             if [ "$remaining" -eq 0 ]; then exit 0; fi

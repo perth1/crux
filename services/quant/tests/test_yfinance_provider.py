@@ -93,6 +93,7 @@ def test_quote_matches_exact_symbol(monkeypatch: pytest.MonkeyPatch) -> None:
                 },
                 {"shortname": "no symbol"},
             ]
+            self.response = {"quotes": self.quotes}
 
     monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
     quote = yfp.YFinanceProvider(sleep=lambda _: None).quote("kbank.bk")
@@ -109,6 +110,7 @@ def test_search_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
             self.quotes = [
                 {"symbol": "PLTR", "longname": "Palantir", "exchange": "NMS", "quoteType": "EQUITY"}
             ]
+            self.response = {"quotes": self.quotes}
 
     monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
     monkeypatch.setattr(yfp, "_SEARCH_CACHE", TTLCache(ttl_seconds=60, max_entries=8))
@@ -118,6 +120,59 @@ def test_search_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [q.symbol for q in first] == ["PLTR"]
     assert second == first
     assert calls == ["Palantir"]
+
+
+def test_rate_limited_search_retries_and_is_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    """yfinance hides a 429 as an empty result; that must not become "no such asset" for hours."""
+    replies: list[dict[str, Any]] = [
+        {},  # non-JSON reply (429): yfinance leaves the response empty
+        {
+            "quotes": [
+                {"symbol": "DFTX", "longname": "Definium", "exchange": "NMS", "quoteType": "EQUITY"}
+            ]
+        },
+    ]
+    cleared: list[bool] = []
+
+    class FakeSearch:
+        def __init__(self, query: str, **_: object) -> None:
+            self.response = replies.pop(0)
+            self.quotes = self.response.get("quotes", [])
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
+    monkeypatch.setattr(
+        "app.data.yfinance_provider.yf.data.YfData.cache_get",
+        type("C", (), {"cache_clear": staticmethod(lambda: cleared.append(True))}),
+    )
+    monkeypatch.setattr(yfp, "_SEARCH_CACHE", TTLCache(ttl_seconds=60, max_entries=8))
+    found = yfp.YFinanceProvider(sleep=lambda _: None).search("DFTX", 8)
+    assert [q.symbol for q in found] == ["DFTX"]
+    assert cleared == [True]  # the bad raw reply is dropped from yfinance's own cache
+
+
+def test_search_keeps_failing_raises_and_caches_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeSearch:
+        def __init__(self, query: str, **_: object) -> None:
+            self.response: dict[str, Any] = {}
+            self.quotes: list[Any] = []
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
+    cache: TTLCache[tuple[str, int], list[Any]] = TTLCache(ttl_seconds=60, max_entries=8)
+    monkeypatch.setattr(yfp, "_SEARCH_CACHE", cache)
+    with pytest.raises(ProviderError):
+        yfp.YFinanceProvider(sleep=lambda _: None).search("DFTX", 8)
+    assert cache.get(("dftx", 8)) is None
+
+
+def test_search_with_no_match_is_an_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeSearch:
+        def __init__(self, query: str, **_: object) -> None:
+            self.response: dict[str, Any] = {"quotes": []}
+            self.quotes: list[Any] = []
+
+    monkeypatch.setattr("app.data.yfinance_provider.yf.Search", FakeSearch)
+    monkeypatch.setattr(yfp, "_SEARCH_CACHE", TTLCache(ttl_seconds=60, max_entries=8))
+    assert yfp.YFinanceProvider(sleep=lambda _: None).search("ZZZZQ", 8) == []
 
 
 def test_history_reads_dividends(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -72,35 +72,29 @@ export async function searchCatalog(rawQuery: string): Promise<AssetHit[]> {
 
 /**
  * Provider search (Yahoo via quant; 0.4-3 s, cached in quant). Hits already in the catalog carry
- * their asset id, so picking one never re-adds it.
+ * their asset id, so picking one never re-adds it. Throws when quant or Yahoo fails, so the picker
+ * can say "try again" instead of "not found" (and not cache the miss).
  */
 export async function searchProvider(rawQuery: string): Promise<AssetHit[]> {
   const q = sanitizeQuery(rawQuery);
   if (q.length < 2) return [];
 
-  let external: AssetHit[] = [];
-  try {
-    const res = await quantFetch("/v1/assets/search", {
-      method: "POST",
-      body: JSON.stringify({ q, limit: 8 }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.ok) {
-      const parsed = QuantHits.safeParse(await res.json());
-      if (parsed.success) {
-        external = parsed.data.results.map((r) => ({
-          assetId: null,
-          providerSymbol: r.provider_symbol,
-          displaySymbol: r.display_symbol,
-          name: r.name,
-          assetClass: r.asset_class,
-          currency: r.currency,
-        }));
-      }
-    }
-  } catch {
-    // Provider search is a convenience: the catalog results still stand.
-  }
+  const res = await quantFetch("/v1/assets/search", {
+    method: "POST",
+    body: JSON.stringify({ q, limit: 8 }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) throw new Error(`searchProvider: quant ${res.status}`);
+  const parsed = QuantHits.safeParse(await res.json());
+  if (!parsed.success) throw new Error("searchProvider: unexpected quant reply");
+  const external: AssetHit[] = parsed.data.results.map((r) => ({
+    assetId: null,
+    providerSymbol: r.provider_symbol,
+    displaySymbol: r.display_symbol,
+    name: r.name,
+    assetClass: r.asset_class,
+    currency: r.currency,
+  }));
   if (external.length === 0) return [];
 
   const supabase = await createClient();

@@ -61,6 +61,21 @@ _SEARCH_CACHE: TTLCache[tuple[str, int], list[Quote]] = TTLCache(
 )
 
 
+def _yahoo_search(query: str, limit: int) -> list[dict[str, Any]]:
+    """Yahoo search quotes; raises when Yahoo did not really answer, so nothing caches a miss.
+
+    yfinance turns a non-JSON reply (HTTP 429 "Too Many Requests", common from cloud IPs) into an
+    empty result, and keeps that raw reply in a process-wide lru_cache, so a retry would read it
+    again. A real reply always has a "quotes" key, even when nothing matches.
+    """
+    found = yf.Search(query, max_results=limit, news_count=0, lists_count=0)
+    if "quotes" not in found.response:
+        yf.data.YfData.cache_get.cache_clear()
+        raise ProviderError("Yahoo search returned no data (rate limited?)")
+    quotes: list[dict[str, Any]] = found.quotes
+    return quotes
+
+
 class YFinanceProvider:
     source = "yfinance"
 
@@ -126,10 +141,7 @@ class YFinanceProvider:
         return quotes
 
     def _search(self, query: str, limit: int) -> list[Quote]:
-        found = self._call(
-            lambda: yf.Search(query, max_results=limit, news_count=0, lists_count=0).quotes,
-            is_empty=lambda _: False,
-        )
+        found = self._call(lambda: _yahoo_search(query, limit), is_empty=lambda _: False)
         quotes: list[Quote] = []
         for item in found or []:
             symbol = item.get("symbol")

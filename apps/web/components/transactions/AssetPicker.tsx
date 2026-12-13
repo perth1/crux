@@ -67,6 +67,8 @@ export function AssetPicker({
   const [status, setStatus] = useState<Status>("idle");
   /** Yahoo search still running for the current query. */
   const [searchingMore, setSearchingMore] = useState(false);
+  /** Yahoo search failed for the current query (rate limit, timeout): not the same as "not found". */
+  const [moreFailed, setMoreFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -79,6 +81,7 @@ export function AssetPicker({
 
     const catalogTimer = setTimeout(async () => {
       setStatus("loading");
+      setMoreFailed(false);
       let catalog: PickedAsset[] = [];
       try {
         catalog = await fetchHits(q, "catalog", signal);
@@ -100,6 +103,7 @@ export function AssetPicker({
           setStatus("done");
         } catch (e) {
           if ((e as Error).name === "AbortError") return;
+          setMoreFailed(true);
         } finally {
           if (!signal.aborted) setSearchingMore(false);
         }
@@ -196,7 +200,7 @@ export function AssetPicker({
           className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border bg-surface-raised py-1 shadow-overlay"
         >
           {status === "error" && <li className="px-2.5 py-2 type-caption text-danger">ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง</li>}
-          {status === "done" && results.length === 0 && !searchingMore && (
+          {status === "done" && results.length === 0 && !searchingMore && !moreFailed && (
             <li className="px-2.5 py-2 type-caption text-muted-foreground">
               ไม่พบสินทรัพย์ที่รองรับ (หุ้นไทย หุ้นสหรัฐ คริปโตที่ซื้อขายเป็นดอลลาร์ และทองคำ)
             </li>
@@ -221,6 +225,11 @@ export function AssetPicker({
               {r.assetId === null && <span className="shrink-0 type-caption text-brand">เพิ่มใหม่</span>}
             </li>
           ))}
+          {moreFailed && !searchingMore && (
+            <li className="px-2.5 py-2 type-caption text-muted-foreground">
+              ค้นหาเพิ่มเติมจาก Yahoo Finance ไม่สำเร็จ ลองพิมพ์ใหม่อีกครั้งในอีกสักครู่
+            </li>
+          )}
           {searchingMore && (
             <li className="flex items-center gap-2 px-2.5 py-1.5 type-caption text-muted-foreground" aria-live="polite">
               <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />

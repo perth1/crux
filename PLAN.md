@@ -199,9 +199,14 @@ create table assets (
   display_symbol text not null,            -- 'PTT','AAPL','GOLD','BTC'
   name text not null,
   asset_class asset_class not null,
-  currency char(3) not null,               -- 'THB' | 'USD'
-  is_active boolean not null default true
+  currency char(3) not null,               -- 'THB' | 'USD'; th_equity + gold = THB, us_equity + crypto = USD
+  exchange text,                           -- จาก Yahoo เช่น 'SET', 'NMS'
+  is_active boolean not null default true,
+  backfilled_from date,                    -- null = ยังไม่ได้ backfill ราคา 10 ปี
+  dividends_from date,                     -- null = ยังไม่ได้ดึงประวัติปันผล (หุ้นไทย/US เท่านั้น)
+  created_at timestamptz not null default now()
 );
+-- ทองคำ (GOLD, provider GC=F) เก็บราคาเป็น THB ต่อทรอยออนซ์: ingest คูณ USD/oz × USDTHB ของวันนั้น
 
 create table transactions (
   id uuid primary key default gen_random_uuid(),
@@ -209,14 +214,27 @@ create table transactions (
   asset_id uuid not null references assets(id), -- deposit/withdraw อ้างถึง CASH-THB / CASH-USD
   type txn_type not null,
   quantity numeric(28,10) not null default 0,
-  price numeric(28,10) not null default 0, -- ในสกุลเงินของ asset
+  price numeric(28,10) not null default 0, -- ในสกุลเงินของ asset (ทอง: บาทต่อออนซ์)
   fee numeric(28,10) not null default 0,
+  amount numeric(28,10) not null default 0, -- dividend: เงินปันผลสุทธิหลังหักภาษี
   fx_rate_to_thb numeric(18,8) not null default 1,
-  traded_at timestamptz not null,
+  traded_at timestamptz not null,          -- เก็บเป็นเที่ยงวันเวลาไทยของวันที่ทำรายการ
   note text,
-  created_at timestamptz not null default now()
+  is_auto boolean not null default false,  -- ปันผลที่ระบบสร้างเอง (ผู้ใช้แก้/ลบไม่ได้ ผ่าน RLS)
+  created_at timestamptz not null default now(),
+  check (type not in ('buy','sell') or quantity > 0),
+  check (type not in ('deposit','withdraw','fee') or quantity > 0),
+  check (type <> 'dividend' or amount > 0),
+  check (not is_auto or type = 'dividend')
 );
 create index on transactions (portfolio_id, traded_at);
+create unique index on transactions (portfolio_id, asset_id, traded_at) where is_auto;
+-- trigger: deposit/withdraw/fee ต้องอ้าง CASH-*, buy/sell/dividend ต้องไม่ใช่เงินสด
+-- ฝั่งเงินสดไม่เก็บเป็นแถวแยก: buy หัก qty×price+fee, sell บวก qty×price−fee, dividend บวก amount−fee
+--   ในสกุลเงินของ asset; ฟอร์มรับแค่ buy/sell/deposit/withdraw และกันเงินสดติดลบ ณ สิ้นวัน
+-- ปันผลอัตโนมัติ (private.sync_auto_dividends): สิทธิ = หุ้นที่ถือจากรายการก่อนวัน XD,
+--   net = round(gross,2) − round(gross × อัตราภาษี,2) (หุ้นไทย 10%, US 15%), บันทึก ณ วัน XD
+--   quantity = จำนวนหุ้น, price = ปันผลต่อหุ้นก่อนภาษี, amount = net; สร้างใหม่ทุกครั้งที่ refresh snapshots
 
 create table target_allocations (
   id uuid primary key default gen_random_uuid(),
@@ -236,6 +254,14 @@ create table prices_daily (
   adj_close numeric(28,10) not null,
   source text not null default 'yfinance',
   primary key (asset_id, date)
+);
+
+create table dividends (                 -- ปันผลต่อหุ้นจาก Yahoo (ก่อนภาษี)
+  asset_id uuid references assets(id),
+  ex_date date not null,
+  amount numeric(28,10) not null check (amount > 0),
+  source text not null default 'yfinance',
+  primary key (asset_id, ex_date)
 );
 
 create table fx_daily (
@@ -291,6 +317,10 @@ create table usage_counters (
 );
 -- เพิ่มค่าแบบ atomic ผ่าน function: insert ... on conflict do update set count = count + 1 returning count
 ```
+
+**Role `crux_ingest`** (quant service ใช้ผ่าน `DATABASE_URL`): insert/update ได้เฉพาะ `assets`, `prices_daily`,
+`fx_daily`, `dividends` และ execute `refresh_snapshots_since` / `refresh_snapshots_for_asset` — ไม่มีสิทธิ์อ่านข้อมูลผู้ใช้ตรง ๆ
+รหัสผ่านตั้งใน SQL editor (ไม่อยู่ใน repo) ส่วนผู้ใช้เรียก `refresh_portfolio_snapshots(portfolio_id, from)` ได้เฉพาะพอร์ตตัวเอง
 
 ### 5.3 Views & Holdings Calculation
 - `v_holdings` — **quantity สุทธิ** ต่อ (portfolio, asset) จาก transactions เท่านั้น (aggregate ธรรมดา)
@@ -601,10 +631,20 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - หลังปิด Phase: redesign UI — brand scale `primary-25…900`, body 15px, หน้าภาพรวมเป็นตาราง ledger (§8.2–8.3)
 
 ### Phase 2 — Transactions, Prices & Holdings (สัปดาห์ 3–4)
-- [ ] Assets catalog + ค้นหา asset, ingest job + backfill, FX
-- [ ] TransactionForm/Table, `v_holdings_valued`, Overview + Holdings page
-- [ ] Daily snapshots + กราฟมูลค่าพอร์ต
-- [ ] **Acceptance:** มูลค่าพอร์ต THB ถูกต้องเทียบคำนวณมือ (test case 3 แบบ: หุ้นไทย, หุ้น US, ทอง)
+- [x] Assets catalog + ค้นหา asset, ingest job + backfill, FX
+- [x] TransactionForm/Table, `v_holdings_valued`, Overview + Holdings page
+- [x] Daily snapshots + กราฟมูลค่าพอร์ต
+- [x] **Acceptance:** มูลค่าพอร์ต THB ถูกต้องเทียบคำนวณมือ (test case 3 แบบ: หุ้นไทย, หุ้น US, ทอง)
+  - DB: migrations `assets_transactions_holdings`, `asset_catalog` (SET50 + หุ้น/ETF US + ทอง + คริปโต), `auto_dividends`;
+    pgTAP 3 ไฟล์ (RLS, มูลค่า 3 กรณีเทียบคำนวณมือ, ปันผลอัตโนมัติ) รันใน CI job `db`
+  - Quant: yfinance provider (ราคา, ปันผล, USDTHB, ค้นหา) + `/ingest/daily`, `/ingest/backfill`, `/ingest/backfill-all`,
+    `/ingest/backfill-dividends`; GitHub Actions `ingest.yml` cron 06:30 น. + workflow_dispatch; role `crux_ingest`
+  - Web: ค้นหา asset 2 ชั้น (catalog → Yahoo, มี cache), ฟอร์มรายการ (มูลค่า/ราคา/จำนวน คำนวณกัน กรอกตามสลิปได้ตรง,
+    FX ตามวันที่, กันขายเกิน/เงินสดติดลบ, Enter ไปช่องถัดไป), ปันผลอัตโนมัติตามวัน XD, หน้า Overview/Holdings/Transactions,
+    กราฟมูลค่า (ECharts), engine WAC + P/L ด้วย decimal.js
+  - Deploy: migration ขึ้น production, backfill ราคา + ปันผล 89 สินทรัพย์, ทดสอบ production ด้วยมือ
+  - หลังปิด Phase: redesign เป็น card (canvas + card tokens, donut สัดส่วน, การ์ดพอร์ตในหน้าทุกพอร์ต),
+    เมนูพอร์ตใน sidebar คงที่ (จำพอร์ตล่าสุด) + breadcrumb, ตัด Disclaimer ออกจากหน้าในแอป
 
 ### Phase 3 — Allocation Manager (สัปดาห์ 5)
 - [ ] Target allocation, Drift, Rebalance (full + contribution-only)

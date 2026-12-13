@@ -492,7 +492,7 @@ Source of truth: `apps/web/app/tokens.css` (light `:root` + `.dark`) → map เ
 - `pnpm --filter web check:contrast` (รันใน CI) ตรวจ 2 อย่าง:
   1. WCAG AA — ข้อความ ≥ 4.5:1 บนทุก surface และบน subtle bg ของตัวเอง; border ของ form control, focus ring, สีกราฟ ≥ 3:1
   2. Color-vision — สี asset class ทั้ง 5 ต้องห่างกัน OKLab ΔE ≥ 0.10 ทั้งตาปกติและเมื่อจำลอง protanopia / deuteranopia (Machado 2009)
-- ประวัติ: Phase 0 ใช้ primary น้ำเงิน `#1F4FD1` + Inter/IBM Plex Sans Thai → เปลี่ยนเป็น indigo-600 + Roboto/Noto Sans Thai + compact density ก่อนเริ่ม Phase 1 → หลัง Phase 1 เปลี่ยน brand เป็น scale `primary-25…900` (`#085fc5` เป็น fill), neutrals อมฟ้า, body 15px และ redesign ตาม Hallmark (หน้าภาพรวมเป็นตาราง ledger แทนการ์ด, ไม่มี card ซ้อน, ไม่มี eyebrow)
+- ประวัติ: Phase 0 ใช้ primary น้ำเงิน `#1F4FD1` + Inter/IBM Plex Sans Thai → เปลี่ยนเป็น indigo-600 + Roboto/Noto Sans Thai + compact density ก่อนเริ่ม Phase 1 → หลัง Phase 1 เปลี่ยน brand เป็น scale `primary-25…900` (`#085fc5` เป็น fill), neutrals อมฟ้า, body 15px และ redesign ตาม Hallmark (หน้าภาพรวมเป็นตาราง ledger แทนการ์ด, ไม่มี card ซ้อน, ไม่มี eyebrow) → หลัง Phase 2 เปลี่ยนเป็น card บนพื้น canvas (tokens `--canvas`, `--surface-card`, `--elevation-card`; `components/ui/card.tsx`) ตามแบบอ้างอิงของผู้ใช้ ยังไม่มี card ซ้อนและไม่มี eyebrow
 
 ### 8.3 Typography & Density
 - Font: **Roboto** (Latin + ตัวเลข) + **Noto Sans Thai** (ไทย) — variable fonts ผ่าน `next/font`

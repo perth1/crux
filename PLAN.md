@@ -66,7 +66,7 @@
 
 ### 2.5 AI Assistant
 - Chat ภาษาไทย ถามแบบ What-if เช่น "ถ้าลดคริปโตเหลือ 5% ความผันผวนพอร์ตเปลี่ยนยังไง"
-- ใช้ Claude API แบบ Tool calling → เรียก Quant service จริง ตัวเลขทุกตัวมาจาก tool result
+- ใช้ Gemini API (Google AI Studio) แบบ Function calling → เรียก Quant service จริง ตัวเลขทุกตัวมาจาก tool result
 - อธิบายศัพท์/ผลลัพธ์ เช่น Sharpe, VaR, Drift
 - Guardrails: ห้ามแนะนำซื้อ/ขาย/ถือ, ห้ามสร้างตัวเลขเอง, ปิดท้ายด้วย Disclaimer
 
@@ -90,7 +90,7 @@
 | Auth + DB | Supabase (Postgres + Auth + RLS) | ฟรี, RLS แยกข้อมูลผู้ใช้ |
 | Quant service | Python 3.12 + FastAPI + uv | PyPortfolioOpt, NumPy, SciPy, pandas |
 | Price data | yfinance (ผ่าน Provider interface) | ครอบคลุมครบ 4 สินทรัพย์ + FX |
-| LLM | Claude API (`claude-sonnet-5-5`, ทดลอง `claude-haiku-5-5` เพื่อลดต้นทุน) | Tool calling |
+| LLM | Gemini API ผ่าน Google AI Studio (SDK `@google/genai`, รุ่น Flash ที่มีใน free tier — กำหนดใน env `GEMINI_MODEL`) | Function calling, free tier |
 | Jobs | GitHub Actions (cron) | ingest ราคารายวัน ฟรี |
 | Hosting | Vercel (web), Railway (quant), Supabase (DB) | ค่าใช้จ่ายเกือบ 0 |
 | Testing | Vitest, Playwright, pytest, Hypothesis | unit / e2e / property-based |
@@ -107,7 +107,7 @@ flowchart LR
     W -- Supabase JS + user JWT (RLS) --> DB[(Supabase Postgres)]
     W -- Auth --> AUTH[Supabase Auth]
     W -- /api/quant/* internal key --> Q[FastAPI Quant Service on Railway]
-    W -- /api/assistant --> LLM[Claude API]
+    W -- /api/assistant --> LLM[Gemini API]
     LLM -. tool calls handled by W .-> Q
     Q -- read-only role --> DB
     CRON[GitHub Actions cron] --> ING[Ingest job Python]
@@ -440,8 +440,8 @@ X-Internal-Key: <secret>
 
 ### 7.1 Flow
 1. User ส่งข้อความ → `/api/assistant` (ตรวจ session + rate limit 30 msg/วัน/คน)
-2. ส่งให้ Claude พร้อม system prompt + tools
-3. Claude เรียก tool → Next.js รัน tool (ตรวจสิทธิ์พอร์ตทุกครั้ง) → ส่งผลกลับ
+2. ส่งให้ Gemini พร้อม system instruction + function declarations
+3. Gemini เรียก tool → Next.js รัน tool (ตรวจสิทธิ์พอร์ตทุกครั้ง) → ส่งผลกลับ
 4. Stream คำตอบกลับ UI, บันทึกลง `ai_messages` พร้อม token usage
 
 ### 7.2 Tools
@@ -463,6 +463,12 @@ X-Internal-Key: <secret>
 - Ticker หุ้นไทยใช้ตัวพิมพ์ใหญ่ (PTT, CPALL)
 - ปิดท้ายด้วย Disclaimer เมื่อมีการวิเคราะห์
 - Eval set: เตรียม 20 คำถาม (รวมคำถามล่อให้แนะนำซื้อ) ทดสอบทุกครั้งที่แก้ prompt
+
+### 7.4 Provider (ตัดสินใจ 2026-12-13)
+- ใช้ **Gemini API ผ่าน Google AI Studio** (free tier) แทน Claude API — key จาก aistudio.google.com เก็บใน `GEMINI_API_KEY`
+- ข้อควรระวังของ free tier: มีลิมิต request ต่อนาที/ต่อวัน และตามเงื่อนไข unpaid tier ของ Google ข้อความที่ส่งอาจถูกใช้ปรับปรุงบริการ
+  → ส่งเฉพาะข้อมูลที่ tool ต้องใช้ (ไม่ส่งอีเมลหรือชื่อผู้ใช้), แจ้งผู้ใช้ในหน้า Assistant, และตรวจเงื่อนไข/ราคาอีกครั้งก่อนเริ่ม Phase 7
+- เขียนชั้น LLM ให้แยกจาก tool (`lib/assistant/llm.ts`) เพื่อเปลี่ยนรุ่นหรือ tier ได้โดยแก้ env เท่านั้น
 
 ---
 
@@ -584,7 +590,7 @@ crux/
 ---
 
 ## 10. Security
-- Service role key และ Anthropic API key อยู่ใน server env เท่านั้น (ไม่มี `NEXT_PUBLIC_`)
+- Service role key และ `GEMINI_API_KEY` อยู่ใน server env เท่านั้น (ไม่มี `NEXT_PUBLIC_`)
 - Quant service: ตรวจ `X-Internal-Key`, เปิด CORS เฉพาะ domain ของ web, ใช้ DB role read-only
 - RLS ทุกตารางที่มีข้อมูลผู้ใช้ + test RLS อัตโนมัติ (user A อ่านพอร์ต user B ไม่ได้)
 - Validate input ทุกจุด (Zod / Pydantic), จำกัดขนาด request (n_paths ≤ 50,000, assets ≤ 30)
@@ -703,7 +709,7 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
 | Supabase Free | ฟรี |
 | Railway (quant, sleep เมื่อไม่ใช้) | ฟรี – $5 |
 | GitHub Actions | ฟรี (public repo) |
-| Claude API | ขึ้นกับการใช้งาน — ตั้ง rate limit และ budget alert |
+| Gemini API (Google AI Studio) | ฟรีใน free tier (จำกัดจำนวน request ต่อนาที/ต่อวัน) — ตั้ง rate limit ของแอปให้ต่ำกว่าลิมิต |
 
 ---
 

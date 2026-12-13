@@ -13,7 +13,13 @@ export interface ChartTokens {
   surface: string;
   border: string;
   font: string;
+  /** Reference marks (benchmark, the current portfolio). */
+  benchmark: string;
+  /** Asset-class colours, keyed like the --ac-* tokens (th-equity, us-equity, …). */
+  classes: Record<string, string>;
 }
+
+const CLASS_TOKENS = ["th-equity", "us-equity", "bond", "gold", "crypto", "cash"];
 
 function read(): ChartTokens {
   const root = getComputedStyle(document.documentElement);
@@ -28,6 +34,8 @@ function read(): ChartTokens {
     surface: v("--surface-raised"),
     border: v("--border"),
     font: getComputedStyle(document.body).fontFamily,
+    benchmark: v("--chart-benchmark"),
+    classes: Object.fromEntries(CLASS_TOKENS.map((c) => [c, v(`--ac-${c}`)])),
   };
 }
 

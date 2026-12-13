@@ -8,6 +8,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyportfolioopt>=1.6.0",
+    "scikit-learn>=1.10.0",
     "uvicorn>=0.56.0",
     "yfinance>=1.8.0",
 ]
@@ -15,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "hypothesis>=6.173.2",
     "mypy>=2.4.1",
     "pandas-stubs>=3.1.2.261202",
     "pytest>=9.2.0",
@@ -39,6 +42,11 @@ ignore = []
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["cvxpy", "cvxpy.*", "pypfopt.*", "scipy.*", "sklearn.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

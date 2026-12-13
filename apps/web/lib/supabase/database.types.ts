@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "asset_class_overrides": {
+            "analysis_runs": {
+                  Row: {
+                    "created_at": string,"data_as_of": string,"id": string,"name": string,"params": NonNullable<Json>,"portfolio_id": string,"result": NonNullable<Json>,"type": Database["public"]['Enums']["analysis_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"data_as_of": string,"id"?: string,"name": string,"params": NonNullable<Json>,"portfolio_id": string,"result": NonNullable<Json>,"type": Database["public"]['Enums']["analysis_type"]
+                  }
+                  Update: {
+                    "created_at"?: string,"data_as_of"?: string,"id"?: string,"name"?: string,"params"?: NonNullable<Json>,"portfolio_id"?: string,"result"?: NonNullable<Json>,"type"?: Database["public"]['Enums']["analysis_type"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "analysis_runs_portfolio_id_fkey"
+      columns: ["portfolio_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"asset_class_overrides": {
                   Row: {
                     "asset_class": Database["public"]['Enums']["asset_class"],"asset_id": string,"created_at": string,"user_id": string
                   }
@@ -267,7 +287,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "asset_class": "th_equity"|"us_equity"|"bond"|"gold"|"crypto"|"cash","txn_type": "buy"|"sell"|"dividend"|"deposit"|"withdraw"|"fee"
+            "analysis_type": "optimize"|"backtest"|"montecarlo"|"risk","asset_class": "th_equity"|"us_equity"|"bond"|"gold"|"crypto"|"cash","txn_type": "buy"|"sell"|"dividend"|"deposit"|"withdraw"|"fee"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -387,7 +407,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "asset_class": ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"],"txn_type": ["buy", "sell", "dividend", "deposit", "withdraw", "fee"]
+            "analysis_type": ["optimize", "backtest", "montecarlo", "risk"],"asset_class": ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"],"txn_type": ["buy", "sell", "dividend", "deposit", "withdraw", "fee"]
           }
         }
 } as const

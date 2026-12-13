@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Iterator
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
 import psycopg
 from fastapi import Depends
@@ -14,6 +14,7 @@ from app.data.provider import PriceProvider
 from app.data.yfinance_provider import YFinanceProvider
 from app.ingest.repository import IngestRepository, PostgresRepository, connect
 from app.ingest.service import IngestService
+from app.quant.repository import MarketData, PostgresMarketData
 
 log = logging.getLogger(__name__)
 
@@ -23,20 +24,34 @@ def get_provider() -> PriceProvider:
     return YFinanceProvider()
 
 
-def get_repository(
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> Iterator[IngestRepository]:
+def _open(settings: Settings) -> psycopg.Connection[Any]:
     if settings.database_url is None:
         raise ApiError(503, "INGEST_NOT_CONFIGURED", "DATABASE_URL is not set on the quant service")
     try:
-        conn = connect(settings.database_url.get_secret_value())
+        return connect(settings.database_url.get_secret_value())
     except psycopg.OperationalError as exc:
         # psycopg's message names host and user, never the password; the URL itself is not logged.
-        log.error("ingest database connection failed: %s", str(exc).splitlines()[0])
+        log.error("database connection failed: %s", str(exc).splitlines()[0])
         raise ApiError(
-            503, "DATABASE_UNAVAILABLE", "cannot reach the ingest database; see service logs"
+            503, "DATABASE_UNAVAILABLE", "cannot reach the database; see service logs"
         ) from exc
+
+
+def get_market_data(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Iterator[MarketData]:
+    conn = _open(settings)
+    # BEGIN READ ONLY per transaction (not a session SET, which a transaction pooler would leak).
+    conn.autocommit = False
+    conn.read_only = True
     with conn:
+        yield PostgresMarketData(conn)
+
+
+def get_repository(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Iterator[IngestRepository]:
+    with _open(settings) as conn:
         yield PostgresRepository(conn)
 
 

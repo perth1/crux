@@ -304,12 +304,13 @@ create table analysis_runs (
   id uuid primary key default gen_random_uuid(),
   portfolio_id uuid not null references portfolios(id) on delete cascade,
   type analysis_type not null,
-  name text,
-  params jsonb not null,
-  result jsonb not null,
+  name text not null,                      -- 1–80 ตัวอักษร (ไม่นับช่องว่างหัวท้าย)
+  params jsonb not null,                   -- ค่าที่ตั้งในฟอร์ม
+  result jsonb not null,                   -- ≤ 64 KB: weights, frontier, รายชื่อ asset ณ ตอนคำนวณ
   data_as_of date not null,
   created_at timestamptz not null default now()
 );
+-- Phase 4: RLS ผ่านเจ้าของ portfolio, แก้ได้แค่ name, สูงสุด 50 รายการต่อพอร์ตต่อเครื่องมือ (trigger)
 
 create table ai_conversations (
   id uuid primary key default gen_random_uuid(),
@@ -402,6 +403,14 @@ create policy "read own usage" on usage_counters
 - Constraints: weight bounds ต่อ asset, `add_sector_constraints` ต่อ asset class, L2 regularization (กัน weight กระจุก)
 - Output: weights (clean), expected return, volatility, Sharpe, frontier points (50 จุด), current portfolio point
 - คำเตือนใน UI: expected returns จากอดีตมีความคลาดเคลื่อนสูง
+- **สิ่งที่ทำจริง (Phase 4):** ใช้ PyPortfolioOpt เฉพาะ expected returns + covariance; ตัว optimize เขียนเป็น
+  cvxpy เอง (solver CLARABEL) เพื่อให้มี cash ที่ variance = 0, class bounds และ L2 ในโจทย์เดียวกันทุก objective
+  - max Sharpe ใช้การแปลงตัวแปร (w = y/k) ให้เป็น convex; ตรวจก่อนว่ามีพอร์ตที่ผ่าน constraints และชนะ risk-free
+  - HRP เขียนเอง (single linkage + recursive bisection) เพราะ `HRPOpt` ของ PyPortfolioOpt พังกับ SciPy ปัจจุบัน;
+    HRP ไม่รับ weight bounds และให้เงินสด 0%
+  - frontier 50 จุดจาก min-vol ถึงผลตอบแทนสูงสุดที่ทำได้ภายใต้ constraints เดียวกัน
+  - Data prep เพิ่ม: ตัด asset ที่ราคาล่าสุดเก่ากว่าตัวที่ใหม่สุดเกิน 30 วัน, weekly ต้องมี ≥ 52 ช่วง / daily ≥ 250 วัน
+  - Web รวมเงินสดทุกสกุลเป็น asset "cash" ตัวเดียว, ใช้กลุ่มที่ผู้ใช้เลือก (override) เป็น asset class
 
 ### 6.3 Rebalancing Backtest (`/v1/backtest`)
 - เขียนเองแบบ vectorized ด้วย pandas (ไม่ใช้ backtrader) → เข้าใจและทดสอบได้ง่ายกว่า
@@ -690,8 +699,20 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
     (ยังไม่มีหน้าไหนใช้); สี `ac-bond` เลือกจากการค้นสีที่ผ่าน contrast + protan/deutan ทั้ง 2 โหมด
 
 ### Phase 4 — Optimizer (สัปดาห์ 6)
-- [ ] `/v1/optimize`, `/v1/frontier`, FrontierChart, save scenario
-- [ ] **Acceptance:** constraints ถูกเคารพเสมอ (property tests), < 1 วินาทีสำหรับ 10 assets
+- [x] `/v1/optimize`, `/v1/frontier`, FrontierChart, save scenario
+- [x] **Acceptance:** constraints ถูกเคารพเสมอ (property tests), < 1 วินาทีสำหรับ 10 assets
+  - Quant: `app/quant/{prep,optimizer,repository}.py` + `app/api/optimize.py`; อ่านราคาผ่าน connection แบบ
+    read-only (`BEGIN READ ONLY` ต่อ transaction, ไม่ใช้ session SET เพราะ pooler); warm-up ตอน start
+  - Property tests (Hypothesis, 150 โจทย์สุ่ม): ทุก objective ผลรวม = 1 และอยู่ใน bounds ต่อ asset/ต่อกลุ่ม
+    (tolerance 1e-5); ถ้าตอบว่า infeasible ต้องยืนยันด้วย LP แยกอีกตัว (HiGHS) ว่าไม่มีพอร์ตที่ผ่านจริง
+  - เวลา: 10 assets + frontier 50 จุด ~0.04 วินาทีต่อครั้ง (test กำหนด < 1 วินาที); ข้อมูลจริง 10 assets + cash
+    ผ่าน HTTP ~0.1–0.5 วินาที
+  - DB: migration `analysis_runs` + pgTAP 9 tests
+  - หน้า `/p/[id]/optimize`: ฟอร์มตั้งค่า (objective, target, returns/risk model, ความถี่, ย้อนหลัง 3/5/10 ปี,
+    น้ำหนักสูงสุดต่อ asset, ขอบเขตรายกลุ่ม, รวมเงินสด, กระจายน้ำหนัก), KPI ปัจจุบันเทียบแบบจำลอง,
+    FrontierChart (ECharts, สีจาก tokens ทั้ง 2 โหมด), ตารางน้ำหนัก, คำเตือนข้อมูล, บันทึก/เปิด/ลบ scenario
+  - คำที่ใช้คือ "แบบจำลอง" และ "ส่วนต่าง" ไม่ใช่คำแนะนำซื้อขาย; หมายเหตุว่าค่าคาดหวังจากอดีตคลาดเคลื่อนสูง
+  - ยังไม่ได้ทำ: rate limit ต่อผู้ใช้ (§10, `usage_counters`) — ทำใน Phase 7 พร้อม AI
 
 ### Phase 5 — Risk & Monte Carlo (สัปดาห์ 7)
 - [ ] `/v1/risk`, `/v1/montecarlo`, FanChart, Histogram, CorrelationHeatmap

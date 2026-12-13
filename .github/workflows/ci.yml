@@ -66,3 +66,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy app tests
       - run: uv run pytest -q
+      # The Docker image installs without dev dependencies: the app must import (and warm up) there too.
+      - name: App starts without dev dependencies
+        run: |
+          uv sync --locked --no-dev
+          uv run --no-sync python -c "from app.main import app; from app.quant.warmup import warm_up; warm_up()"

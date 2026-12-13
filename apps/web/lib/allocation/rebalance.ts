@@ -22,7 +22,12 @@ export interface HoldingValue {
   assetId: string;
   displaySymbol: string;
   name: string;
+  /** The class the holding counts toward (HoldingView.allocationClass). */
   assetClass: AssetClass;
+  /** The catalog class (units and decimals follow it). */
+  catalogClass: AssetClass;
+  /** A cash balance: no units to convert to. */
+  isCash: boolean;
   quantity: string;
   /** Market value in THB; null when unpriced (left out of every calculation). */
   valueThb: string | null;
@@ -45,6 +50,8 @@ export interface AssetTrade {
   displaySymbol: string;
   name: string;
   assetClass: AssetClass;
+  catalogClass: AssetClass;
+  isCash: boolean;
   valueThb: string;
   /** Signed THB: positive adds to the position, negative reduces it. */
   tradeThb: string;
@@ -220,9 +227,11 @@ function splitAcrossAssets(positions: readonly HoldingValue[], trade: Decimal): 
         displaySymbol: h.displaySymbol,
         name: h.name,
         assetClass: h.assetClass,
+        catalogClass: h.catalogClass,
+        isCash: h.isCash,
         valueThb: h.valueThb!,
         tradeThb: shares[i].toString(),
-        units: h.assetClass === "cash" || !unitValue ? null : shares[i].div(unitValue).toString(),
+        units: h.isCash || !unitValue ? null : shares[i].div(unitValue).toString(),
       };
     })
     .sort((a, b) => new Decimal(b.valueThb).cmp(a.valueThb));

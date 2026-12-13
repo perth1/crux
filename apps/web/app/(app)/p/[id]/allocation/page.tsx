@@ -38,7 +38,9 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
     assetId: h.assetId,
     displaySymbol: h.assetClass === "cash" ? `เงินสด ${h.currency}` : h.displaySymbol,
     name: h.name,
-    assetClass: h.assetClass,
+    assetClass: h.allocationClass,
+    catalogClass: h.assetClass,
+    isCash: h.assetClass === "cash",
     quantity: h.quantity,
     valueThb: h.valueThb,
   }));

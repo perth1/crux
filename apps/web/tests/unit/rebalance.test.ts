@@ -7,7 +7,16 @@ import { parseTargets, percentTotal, toPercentInput, type TargetFormValues } fro
 let n = 0;
 function h(assetClass: HoldingValue["assetClass"], valueThb: string | null, quantity = "1", symbol?: string): HoldingValue {
   n += 1;
-  return { assetId: `a${n}`, displaySymbol: symbol ?? `S${n}`, name: `Asset ${n}`, assetClass, quantity, valueThb };
+  return {
+    assetId: `a${n}`,
+    displaySymbol: symbol ?? `S${n}`,
+    name: `Asset ${n}`,
+    assetClass,
+    catalogClass: assetClass,
+    isCash: assetClass === "cash",
+    quantity,
+    valueThb,
+  };
 }
 
 const TARGETS: TargetWeights = { th_equity: "0.3", us_equity: "0.3", gold: "0.15", crypto: "0.05", cash: "0.2" };
@@ -157,6 +166,7 @@ describe("target form", () => {
   const values = (over: Partial<TargetFormValues>): TargetFormValues => ({
     th_equity: "30",
     us_equity: "30",
+    bond: "",
     gold: "15",
     crypto: "5",
     cash: "20",

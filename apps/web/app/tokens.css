@@ -70,10 +70,11 @@
   --loss-subtle: #fef2f2;
 
   /* ── Visualization ───────────────────────────────────────────── */
-  /* Asset classes, fixed order th_equity, us_equity, gold, crypto, cash.
+  /* Asset classes, fixed order th_equity, us_equity, bond, gold, crypto, cash.
      ≥ 3:1 on every surface and separable under protan/deutan simulation. */
   --ac-th-equity: #085fc5; /* primary-600 */
   --ac-us-equity: #5b3177; /* plum: kept off the brand blue so the two equities never merge */
+  --ac-bond: #8878f8; /* violet: the only family that clears protan/deutan in both modes without reading as gain/loss */
   --ac-gold: #b77610;
   --ac-crypto: #00695c;
   --ac-cash: #78818c; /* a neutral, h 255 */
@@ -153,6 +154,7 @@
   /* ── Visualization ───────────────────────────────────────────── */
   --ac-th-equity: #3399ff; /* primary-400 */
   --ac-us-equity: #c35aa4;
+  --ac-bond: #7848e0;
   --ac-gold: #ffd242;
   --ac-crypto: #00bb6b; /* greener than light mode: the only teal-side value that separates under deutan here */
   --ac-cash: #b5bfcb;

@@ -19,6 +19,7 @@ See [PLAN.md](PLAN.md) for the full spec and roadmap.
   daily portfolio value snapshots and chart
 - Target allocation per asset class with a drift band, drift table, and a rebalance calculator
   (full rebalance or contribution-only) that splits each class amount across the positions held
+- Choose which class an asset counts toward (e.g. a gold ETF as gold, a bond ETF as bonds) for allocation
 
 ## Structure
 
@@ -72,7 +73,7 @@ uv run python -m app.ingest daily           # what the 06:30 cron runs
 ## Database tests
 
 ```bash
-supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends, targets
+supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends, targets, class overrides
 ```
 
 ## Checks (same as CI)

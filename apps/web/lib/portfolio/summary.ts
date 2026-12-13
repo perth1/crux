@@ -25,7 +25,12 @@ export interface HoldingView {
   assetId: string;
   displaySymbol: string;
   name: string;
+  /** The catalog class: drives units, pricing and cash handling. */
   assetClass: AssetClass;
+  /** The class this holding counts toward in allocation (the user's override, else assetClass). */
+  allocationClass: AssetClass;
+  /** True when allocationClass comes from the user's override. */
+  regrouped: boolean;
   currency: Currency;
   quantity: string;
   /** Average cost per unit in the asset's currency; null for cash. */
@@ -77,7 +82,15 @@ const daysBetween = (from: string, to: string) =>
 
 const ratio = (num: Decimal, den: Decimal) => (den.isZero() ? null : num.div(den).toString());
 
-export function summarize(rows: readonly ValuedRow[], engine: EngineResult, today: string): PortfolioSummary {
+/** Asset id → the class the user counts it toward (asset_class_overrides). */
+export type ClassOverrides = ReadonlyMap<string, AssetClass>;
+
+export function summarize(
+  rows: readonly ValuedRow[],
+  engine: EngineResult,
+  today: string,
+  overrides: ClassOverrides = new Map(),
+): PortfolioSummary {
   const zero = new Decimal(0);
   let value = zero;
   for (const r of rows) value = value.add(r.marketValueThb ?? 0);
@@ -90,9 +103,11 @@ export function summarize(rows: readonly ValuedRow[], engine: EngineResult, toda
 
   const holdings = rows.map((r): HoldingView => {
     const cash = r.assetClass === "cash";
+    const override = cash ? undefined : overrides.get(r.assetId);
+    const allocationClass = override ?? r.assetClass;
     const position = engine.positions.get(r.assetId);
     const mv = r.marketValueThb === null ? null : new Decimal(r.marketValueThb);
-    if (mv) byClass.set(r.assetClass, (byClass.get(r.assetClass) ?? zero).add(mv));
+    if (mv) byClass.set(allocationClass, (byClass.get(allocationClass) ?? zero).add(mv));
     else unpriced.push(r.displaySymbol);
     if (!cash && r.priceDate && !r.priceIsTrade && (!dataAsOf || r.priceDate > dataAsOf)) dataAsOf = r.priceDate;
 
@@ -112,6 +127,8 @@ export function summarize(rows: readonly ValuedRow[], engine: EngineResult, toda
       displaySymbol: r.displaySymbol,
       name: r.name,
       assetClass: r.assetClass,
+      allocationClass,
+      regrouped: override !== undefined && override !== r.assetClass,
       currency: r.currency,
       quantity: r.quantity,
       averageCost: !cash && position && !qty.isZero() ? position.costNative.div(qty).toString() : null,

@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { SignedChange } from "@/components/common/SignedChange";
+import { ClassMenu } from "@/components/holdings/ClassMenu";
 import { Badge } from "@/components/ui/badge";
 import {
   ASSET_CLASS_BG,
@@ -81,9 +82,9 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
   const [sort, setSort] = useState<Sort>({ key: "value", dir: "desc" });
   const [filter, setFilter] = useState<AssetClass | "all">("all");
 
-  const classes = ASSET_CLASS_ORDER.filter((c) => holdings.some((h) => h.assetClass === c));
+  const classes = ASSET_CLASS_ORDER.filter((c) => holdings.some((h) => h.allocationClass === c));
   const rows = useMemo(() => {
-    const shown = filter === "all" ? holdings : holdings.filter((h) => h.assetClass === filter);
+    const shown = filter === "all" ? holdings : holdings.filter((h) => h.allocationClass === filter);
     return [...shown].sort((a, b) => (sort.dir === "asc" ? 1 : -1) * compare(a, b, sort.key));
   }, [holdings, filter, sort]);
 
@@ -116,11 +117,14 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
       {/* relative: the sr-only text inside is absolutely positioned; without a positioned
           ancestor here it escapes the scroller and widens the whole page on phones. */}
       <div className="relative overflow-x-auto rounded-xl border bg-surface-card shadow-card [&_tbody>tr:last-child]:border-b-0">
-        <table className="w-full min-w-[980px] border-collapse text-sm">
+        <table className="w-full min-w-[1100px] border-collapse text-sm">
           <caption className="sr-only">สินทรัพย์ที่ถือ มูลค่าเป็นเงินบาท ณ ราคาปิดล่าสุด</caption>
           <thead>
             <tr className="border-b bg-surface text-left type-label text-muted-foreground">
               <SortHeader label="สินทรัพย์" k="symbol" sort={sort} onSort={onSort} align="left" />
+              <th scope="col" className={TH}>
+                นับเป็นกลุ่ม
+              </th>
               <th scope="col" className={cn(TH, "text-right")}>
                 จำนวน
               </th>
@@ -162,11 +166,23 @@ function HoldingRow({ h }: { h: HoldingView }) {
     <tr className="border-b border-divider align-top hover:bg-surface-hover">
       <th scope="row" className={cn(TD, "text-left font-normal")}>
         <span className="flex items-center gap-2">
-          <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[h.assetClass])} aria-hidden />
+          <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[h.allocationClass])} aria-hidden />
           <span className="font-medium">{cash ? `เงินสด ${h.currency}` : h.displaySymbol}</span>
         </span>
         {!cash && <span className="block max-w-56 truncate pl-4 type-caption text-muted-foreground">{h.name}</span>}
       </th>
+      <td className={TD}>
+        {cash ? (
+          <span className="type-caption text-muted-foreground">{ASSET_CLASS_LABEL.cash}</span>
+        ) : (
+          <ClassMenu
+            assetId={h.assetId}
+            symbol={h.displaySymbol}
+            catalogClass={h.assetClass}
+            allocationClass={h.allocationClass}
+          />
+        )}
+      </td>
       <td className={cn(TD, "num text-right")}>
         {cash ? (
           <>

@@ -50,6 +50,9 @@
 ### 2.3 Allocation Manager
 - ตั้ง Target Allocation ระดับ Asset Class (เช่น หุ้นไทย 30%, หุ้นสหรัฐ 30%, ทอง 15%, คริปโต 5%, เงินสด 20%)
   และระดับรายตัว (optional)
+- ผู้ใช้เลือกได้ว่าสินทรัพย์แต่ละตัวนับเป็นกลุ่มไหนในสัดส่วนการลงทุน เช่น ETF ทองคำ (GLD) นับเป็นทองคำ,
+  ETF ตราสารหนี้ (BND) นับเป็น "ตราสารหนี้" — มีผลกับทุกพอร์ตของผู้ใช้ ราคา/สกุลเงิน/หน่วยยังตามตลาดจริง
+  (ไม่รองรับกองทุนรวมไทย — ตัดสินใจ 2026-12-13)
 - แสดง Drift = สัดส่วนจริง − เป้าหมาย พร้อมแถบเตือนเมื่อเกิน band ที่ตั้ง (เช่น ±5%)
 - Rebalance Calculator: คำนวณจำนวนเงินที่ต้องปรับแต่ละสินทรัพย์เพื่อกลับสู่ "เป้าหมายที่ผู้ใช้ตั้งเอง"
   - โหมด Full rebalance
@@ -169,7 +172,8 @@ erDiagram
 
 ```sql
 -- enums
-create type asset_class as enum ('th_equity','us_equity','gold','crypto','cash');
+create type asset_class as enum ('th_equity','us_equity','bond','gold','crypto','cash');
+-- bond มีเฉพาะผ่าน asset_class_overrides (ไม่มีสินทรัพย์ใน catalog ที่เป็น bond โดยตรง)
 create type txn_type as enum ('buy','sell','dividend','deposit','withdraw','fee');
 create type analysis_type as enum ('optimize','backtest','montecarlo','risk');
 
@@ -252,6 +256,17 @@ create table target_allocations (
 -- แอปเขียนผ่าน set_target_allocations(portfolio_id, targets jsonb, band) เท่านั้น (security invoker):
 --   แทนที่เป้าหมายระดับ asset class ทั้งชุด + อัปเดต portfolios.rebalance_band ใน transaction เดียว,
 --   weight ทศนิยมไม่เกิน 4 ตำแหน่ง (0.01%) และรวมกันต้องเท่ากับ 1 พอดี (array ว่าง = ล้างเป้าหมาย)
+
+-- กลุ่มที่ผู้ใช้เลือกให้สินทรัพย์นับในสัดส่วนการลงทุน (ราย user ใช้กับทุกพอร์ต)
+create table asset_class_overrides (
+  user_id uuid not null default auth.uid() references profiles(id) on delete cascade,
+  asset_id uuid not null references assets(id) on delete cascade,
+  asset_class asset_class not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, asset_id)
+);
+-- trigger: ห้าม regroup เงินสด (CASH-*); RLS: เห็น/แก้ได้เฉพาะของตัวเอง
+-- เว็บ: HoldingView.assetClass = class ตาม catalog (หน่วย ราคา เงินสด), allocationClass = กลุ่มที่ใช้คิดสัดส่วน
 
 create table prices_daily (
   asset_id uuid references assets(id),
@@ -497,7 +512,7 @@ Source of truth: `apps/web/app/tokens.css` (light `:root` + `.dark`) → map เ
 | Interaction (brand **primary-600**) | `primary` (fill), `primary-hover`, `primary-active`, `primary-fg`, `primary-text` (Tailwind: `text-brand`), `primary-subtle(-fg)`, `focus-ring`, `overlay` | `#085fc5` | fill คง `#085fc5`, ข้อความ/ลิงก์ `#66b2ff` (primary-300) |
 | Alert | `success` emerald · `warning` amber · `danger` red · `info` **sky** (ไม่ชนกับ brand) — แต่ละตัวมี `-subtle` (bg) และ `-border`; `danger-solid` สำหรับปุ่มลบ | shade 700 | shade 400 |
 | Market | `gain` / `loss` (+ `-subtle`) — ใช้คู่กับ ▲▼ และ +/− เสมอ | emerald-700 / red-700 | emerald-400 / red-400 |
-| Asset class (ลำดับคงที่) | `ac-th-equity` brand blue · `ac-us-equity` plum · `ac-gold` yellow · `ac-crypto` teal/green · `ac-cash` neutral | `#085fc5` `#5b3177` `#b77610` `#00695c` `#78818c` | `#3399ff` `#c35aa4` `#ffd242` `#00bb6b` `#b5bfcb` |
+| Asset class (ลำดับคงที่) | `ac-th-equity` brand blue · `ac-us-equity` plum · `ac-bond` violet · `ac-gold` yellow · `ac-crypto` teal/green · `ac-cash` neutral | `#085fc5` `#5b3177` `#8878f8` `#b77610` `#00695c` `#78818c` | `#3399ff` `#c35aa4` `#7848e0` `#ffd242` `#00bb6b` `#b5bfcb` |
 | Chart | `chart-grid`, `chart-axis`, `chart-crosshair`, `chart-benchmark` (เส้นประ), sequential `seq-1…5` (primary-50 → 800), diverging `div-neg-2 … div-mid … div-pos-2` (orange ↔ brand blue, สำหรับ correlation) | | |
 | Elevation | `elevation-raised` / `elevation-overlay` → Tailwind `shadow-raised` / `shadow-overlay` (ใช้เฉพาะ layer ที่ลอย) | | |
 
@@ -670,6 +685,9 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - หน้า `/p/[id]/allocation`: ตั้งเป้าหมาย (dialog, ยอดรวมสด, Enter ไปช่องถัดไป), DriftTable + ป้ายเกินกรอบ,
     RebalanceCalculator 2 โหมด; การ์ดสัดส่วนในหน้า Overview ลิงก์มาหน้านี้
   - ข้อความใช้คำว่า "ปรับเพิ่ม/ปรับลด" ให้กลับสู่เป้าหมายที่ผู้ใช้ตั้งเอง ไม่ใช่คำแนะนำซื้อ/ขาย
+  - หลังปิด Phase: เลือกกลุ่มให้ ETF/สินทรัพย์เอง (`asset_class_overrides` + กลุ่มใหม่ "ตราสารหนี้", เมนู "นับเป็นกลุ่ม"
+    ในหน้าสินทรัพย์ที่ถือ) — Overview, Drift, Rebalance ใช้กลุ่มที่เลือก; snapshot `by_class` ยังเป็นกลุ่มตาม catalog
+    (ยังไม่มีหน้าไหนใช้); สี `ac-bond` เลือกจากการค้นสีที่ผ่าน contrast + protan/deutan ทั้ง 2 โหมด
 
 ### Phase 4 — Optimizer (สัปดาห์ 6)
 - [ ] `/v1/optimize`, `/v1/frontier`, FrontierChart, save scenario

@@ -107,7 +107,7 @@ const TEXT_TOKENS = [
   "gain",
   "loss",
 ];
-const ASSET_CLASSES = ["ac-th-equity", "ac-us-equity", "ac-gold", "ac-crypto", "ac-cash"];
+const ASSET_CLASSES = ["ac-th-equity", "ac-us-equity", "ac-bond", "ac-gold", "ac-crypto", "ac-cash"];
 
 const on = (fgs: string[], bgs: string[], min: number): Array<[string, string, number]> =>
   fgs.flatMap((fg) => bgs.map((bg): [string, string, number] => [fg, bg, min]));

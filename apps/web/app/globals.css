@@ -146,6 +146,7 @@
   /* ── Crux: visualization ── */
   --color-ac-th-equity: var(--ac-th-equity);
   --color-ac-us-equity: var(--ac-us-equity);
+  --color-ac-bond: var(--ac-bond);
   --color-ac-gold: var(--ac-gold);
   --color-ac-crypto: var(--ac-crypto);
   --color-ac-cash: var(--ac-cash);

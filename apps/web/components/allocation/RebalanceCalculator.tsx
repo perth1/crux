@@ -149,7 +149,7 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
                   <tr key={a.assetId} className="border-b border-divider">
                     <th scope="row" className={cn(TD, "pl-9! text-left font-normal")}>
                       <span className="font-medium">{a.displaySymbol}</span>
-                      {a.assetClass !== "cash" && (
+                      {!a.isCash && (
                         <span className="block max-w-56 truncate type-caption text-muted-foreground">{a.name}</span>
                       )}
                     </th>
@@ -158,7 +158,7 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
                     <td className={cn(TD, "num text-right text-muted-foreground")}>
                       {a.units === null || new Decimal(a.tradeThb).isZero()
                         ? "—"
-                        : `≈ ${signedQuantity(a.units, quantityDecimals(a.assetClass))}`}
+                        : `≈ ${signedQuantity(a.units, quantityDecimals(a.catalogClass))}`}
                     </td>
                     <td className={TD} />
                   </tr>

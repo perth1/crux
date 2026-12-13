@@ -177,8 +177,8 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
                           className="grid h-8 w-14 shrink-0 place-items-center rounded-md bg-surface type-micro font-semibold text-muted-foreground"
                           aria-hidden
                         >
-                          <span className={cn("mb-0.5 h-0.5 w-4 rounded-full", ASSET_CLASS_BG[h.assetClass])} />
-                          {ASSET_CLASS_SHORT[h.assetClass]}
+                          <span className={cn("mb-0.5 h-0.5 w-4 rounded-full", ASSET_CLASS_BG[h.allocationClass])} />
+                          {ASSET_CLASS_SHORT[h.allocationClass]}
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="font-medium">{h.displaySymbol}</span>
@@ -262,6 +262,7 @@ function CardLink({ href, children }: { href: string; children: React.ReactNode 
 const ASSET_CLASS_SHORT: Record<AssetClass, string> = {
   th_equity: "TH",
   us_equity: "US",
+  bond: "BOND",
   gold: "GOLD",
   crypto: "CRYPTO",
   cash: "CASH",

@@ -104,3 +104,22 @@ describe("summarize", () => {
     expect(unpriced.valueThb).toBe("234828.69");
   });
 });
+
+describe("allocation groups chosen by the user", () => {
+  it("regroups a holding for allocation but keeps its catalog class", () => {
+    const s = summarize(rows, engine, "2026-12-12", new Map([["aapl", "bond"]]));
+    const aapl = s.holdings.find((h) => h.assetId === "aapl")!;
+    expect(aapl).toMatchObject({ assetClass: "us_equity", allocationClass: "bond", regrouped: true });
+    expect(s.allocation.map((a) => [a.assetClass, a.valueThb])).toEqual([
+      ["th_equity", "37800"],
+      ["bond", "114802.35"],
+      ["cash", "82226.34"],
+    ]);
+  });
+
+  it("never regroups cash balances", () => {
+    const s = summarize(rows, engine, "2026-12-12", new Map([["cash-usd", "us_equity"]]));
+    const usd = s.holdings.find((h) => h.assetId === "cash-usd")!;
+    expect(usd).toMatchObject({ allocationClass: "cash", regrouped: false });
+  });
+});

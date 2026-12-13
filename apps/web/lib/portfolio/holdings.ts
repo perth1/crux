@@ -8,7 +8,8 @@ import Decimal from "decimal.js";
  * order-dependent part SQL is bad at. Every amount is a Decimal — never a float.
  */
 
-export type AssetClass = "th_equity" | "us_equity" | "gold" | "crypto" | "cash";
+/** `bond` exists only as an allocation group chosen by the user (asset_class_overrides). */
+export type AssetClass = "th_equity" | "us_equity" | "bond" | "gold" | "crypto" | "cash";
 export type TxnType = "buy" | "sell" | "dividend" | "deposit" | "withdraw" | "fee";
 export type Currency = "THB" | "USD";
 

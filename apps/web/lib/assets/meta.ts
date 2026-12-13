@@ -3,11 +3,12 @@ import type { AssetClass, Currency } from "@/lib/portfolio/holdings";
 export type { AssetClass, Currency };
 
 /** Fixed order in every table, legend and chart (PLAN.md §8.5). */
-export const ASSET_CLASS_ORDER: readonly AssetClass[] = ["th_equity", "us_equity", "gold", "crypto", "cash"];
+export const ASSET_CLASS_ORDER: readonly AssetClass[] = ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"];
 
 export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
   th_equity: "หุ้นไทย",
   us_equity: "หุ้นสหรัฐ",
+  bond: "ตราสารหนี้",
   gold: "ทองคำ",
   crypto: "คริปโต",
   cash: "เงินสด",
@@ -17,6 +18,7 @@ export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
 export const ASSET_CLASS_BG: Record<AssetClass, string> = {
   th_equity: "bg-ac-th-equity",
   us_equity: "bg-ac-us-equity",
+  bond: "bg-ac-bond",
   gold: "bg-ac-gold",
   crypto: "bg-ac-crypto",
   cash: "bg-ac-cash",
@@ -26,10 +28,14 @@ export const ASSET_CLASS_BG: Record<AssetClass, string> = {
 export const ASSET_CLASS_COLOR: Record<AssetClass, string> = {
   th_equity: "var(--ac-th-equity)",
   us_equity: "var(--ac-us-equity)",
+  bond: "var(--ac-bond)",
   gold: "var(--ac-gold)",
   crypto: "var(--ac-crypto)",
   cash: "var(--ac-cash)",
 };
+
+/** Classes a holding can be counted toward (cash balances always stay cash). */
+export const GROUPABLE_CLASSES = ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"] as const satisfies readonly AssetClass[];
 
 export const CURRENCY_LABEL: Record<Currency, string> = { THB: "บาท", USD: "ดอลลาร์" };
 

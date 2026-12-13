@@ -4,6 +4,7 @@ import Decimal from "decimal.js";
 import { cache } from "react";
 
 import type { AssetClass, Currency } from "@/lib/assets/meta";
+import { getClassOverrides } from "@/lib/assets/overrides";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { listCashAssets, listTransactions } from "@/lib/transactions/data";
@@ -52,14 +53,15 @@ const toValued = (r: ValuedDb): ValuedRow => ({
 export const getPortfolioSummary = cache(async (portfolioId: string): Promise<PortfolioSummary> => {
   await getCurrentUser();
   const supabase = await createClient();
-  const [valued, transactions, cash] = await Promise.all([
+  const [valued, transactions, cash, overrides] = await Promise.all([
     supabase.from("v_holdings_valued").select(VALUED).eq("portfolio_id", portfolioId),
     listTransactions(portfolioId),
     listCashAssets(),
+    getClassOverrides(),
   ]);
   if (valued.error) throw new Error(`getPortfolioSummary: ${valued.error.message}`);
   const rows = (valued.data as unknown as ValuedDb[]).map(toValued);
-  return summarize(rows, computeHoldings(transactions, cash), bangkokToday());
+  return summarize(rows, computeHoldings(transactions, cash), bangkokToday(), overrides);
 });
 
 export interface SnapshotPoint {

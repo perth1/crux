@@ -21,6 +21,7 @@ $$;
 create function pg_temp.auto(sym text, ex date) returns public.transactions language sql stable as $$
   select t.* from public.transactions t
   where t.is_auto and t.asset_id = pg_temp.asset(sym)
+    and t.portfolio_id = '22222222-0000-4000-8000-0000000000d1' -- = :p; psql variables are not expanded inside function bodies
     and (t.traded_at at time zone 'Asia/Bangkok')::date = ex
 $$;
 

@@ -6,7 +6,7 @@ Crux is a web app for tracking a multi-asset portfolio (Thai stocks, US stocks, 
 It includes quant tools (optimizer, rebalancing backtest, Monte Carlo risk) and an AI assistant.
 See [PLAN.md](PLAN.md) for the full spec and roadmap.
 
-> Status: **Phase 2 done — transactions, prices & holdings**. Next: Phase 3 (allocation manager).
+> Status: **Phase 3 done — allocation manager**. Next: Phase 4 (optimizer).
 > The full README (architecture, design decisions, screenshots) comes in Phase 8.
 
 ## What works now
@@ -17,6 +17,8 @@ See [PLAN.md](PLAN.md) for the full spec and roadmap.
 - Prices, dividends and USDTHB from Yahoo Finance, ingested daily by GitHub Actions through the quant service
 - Holdings with weighted-average cost and realized / unrealized P/L in THB, allocation by asset class,
   daily portfolio value snapshots and chart
+- Target allocation per asset class with a drift band, drift table, and a rebalance calculator
+  (full rebalance or contribution-only) that splits each class amount across the positions held
 
 ## Structure
 
@@ -70,7 +72,7 @@ uv run python -m app.ingest daily           # what the 06:30 cron runs
 ## Database tests
 
 ```bash
-supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends
+supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends, targets
 ```
 
 ## Checks (same as CI)

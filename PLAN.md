@@ -244,8 +244,14 @@ create table target_allocations (
   target_weight numeric(6,5) not null check (target_weight between 0 and 1),
   min_weight numeric(6,5),
   max_weight numeric(6,5),
-  check ((asset_class is null) <> (asset_id is null))
+  created_at timestamptz not null default now(),
+  check ((asset_class is null) <> (asset_id is null)),
+  check (min_weight is null or max_weight is null or min_weight <= max_weight)
 );
+-- unique (portfolio_id, asset_class) / (portfolio_id, asset_id) แบบ partial index
+-- แอปเขียนผ่าน set_target_allocations(portfolio_id, targets jsonb, band) เท่านั้น (security invoker):
+--   แทนที่เป้าหมายระดับ asset class ทั้งชุด + อัปเดต portfolios.rebalance_band ใน transaction เดียว,
+--   weight ทศนิยมไม่เกิน 4 ตำแหน่ง (0.01%) และรวมกันต้องเท่ากับ 1 พอดี (array ว่าง = ล้างเป้าหมาย)
 
 create table prices_daily (
   asset_id uuid references assets(id),
@@ -653,8 +659,17 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
     เมนูพอร์ตใน sidebar คงที่ (จำพอร์ตล่าสุด) + breadcrumb, ตัด Disclaimer ออกจากหน้าในแอป
 
 ### Phase 3 — Allocation Manager (สัปดาห์ 5)
-- [ ] Target allocation, Drift, Rebalance (full + contribution-only)
-- [ ] **Acceptance:** ผลรวม rebalance plan ทำให้ weights เท่ากับ target ภายใน 0.01%
+- [x] Target allocation, Drift, Rebalance (full + contribution-only)
+- [x] **Acceptance:** ผลรวม rebalance plan ทำให้ weights เท่ากับ target ภายใน 0.01%
+  - DB: migration `target_allocations` (RLS แยก 4 policy + function `set_target_allocations`), pgTAP 16 tests
+  - Web: `lib/allocation/rebalance.ts` (decimal.js) — drift, full rebalance (ผลรวมเป็น 0), contribution-only
+    (ไม่ลดสินทรัพย์, แบ่งเงินใหม่ตามส่วนที่ขาด), ปัดเป็นสตางค์แล้วโยกเศษไปรายการที่ใหญ่สุดให้ผลรวมตรง,
+    แบ่งยอดของกลุ่มให้สินทรัพย์ตามมูลค่าที่ถือ + จำนวนหน่วยโดยประมาณ
+  - Acceptance test: พอร์ต 3 กรณี + สุ่ม 200 พอร์ต (มูลค่า ≥ 1,000 บาท) หลังปรับห่างจาก target < 0.01%
+    (พอร์ตเล็กกว่าหลักร้อยบาทการปัดสตางค์อย่างเดียวก็เกิน 0.01% ได้)
+  - หน้า `/p/[id]/allocation`: ตั้งเป้าหมาย (dialog, ยอดรวมสด, Enter ไปช่องถัดไป), DriftTable + ป้ายเกินกรอบ,
+    RebalanceCalculator 2 โหมด; การ์ดสัดส่วนในหน้า Overview ลิงก์มาหน้านี้
+  - ข้อความใช้คำว่า "ปรับเพิ่ม/ปรับลด" ให้กลับสู่เป้าหมายที่ผู้ใช้ตั้งเอง ไม่ใช่คำแนะนำซื้อ/ขาย
 
 ### Phase 4 — Optimizer (สัปดาห์ 6)
 - [ ] `/v1/optimize`, `/v1/frontier`, FrontierChart, save scenario

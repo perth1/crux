@@ -131,6 +131,7 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
             title="สัดส่วนสินทรัพย์"
             titleId="allocation-title"
             description="ตามประเภทสินทรัพย์ คิดเป็นเงินบาท"
+            action={<CardLink href={`${base}/allocation`}>เทียบเป้าหมาย</CardLink>}
           />
           <CardBody>
             <AllocationDonut slices={summary.allocation} totalThb={summary.valueThb} />

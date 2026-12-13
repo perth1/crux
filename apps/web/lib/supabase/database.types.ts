@@ -145,6 +145,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"target_allocations": {
+                  Row: {
+                    "asset_class": Database["public"]['Enums']["asset_class"] | null,"asset_id": string | null,"created_at": string,"id": string,"max_weight": number | null,"min_weight": number | null,"portfolio_id": string,"target_weight": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_class"?: Database["public"]['Enums']["asset_class"] | null,"asset_id"?: string | null,"created_at"?: string,"id"?: string,"max_weight"?: number | null,"min_weight"?: number | null,"portfolio_id": string,"target_weight": number
+                  }
+                  Update: {
+                    "asset_class"?: Database["public"]['Enums']["asset_class"] | null,"asset_id"?: string | null,"created_at"?: string,"id"?: string,"max_weight"?: number | null,"min_weight"?: number | null,"portfolio_id"?: string,"target_weight"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "target_allocations_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "target_allocations_portfolio_id_fkey"
+      columns: ["portfolio_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"transactions": {
                   Row: {
                     "amount": number,"asset_id": string,"created_at": string,"fee": number,"fx_rate_to_thb": number,"id": string,"is_auto": boolean,"note": string | null,"portfolio_id": string,"price": number,"quantity": number,"traded_at": string,"type": Database["public"]['Enums']["txn_type"]
@@ -209,6 +235,9 @@ isOneToOne: false
                            },
 "refresh_snapshots_since":
 { Args: { "p_from": string }; Returns: number
+                           },
+"set_target_allocations":
+{ Args: { "p_band": number,"p_portfolio_id": string,"p_targets": Json }; Returns: undefined
                            }
           }
           Enums: {

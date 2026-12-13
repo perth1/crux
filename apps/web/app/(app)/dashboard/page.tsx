@@ -1,38 +1,40 @@
-import { Archive } from "lucide-react";
+import Decimal from "decimal.js";
+import { Archive, BriefcaseBusiness, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { NewPortfolioButton } from "@/components/portfolio/NewPortfolioButton";
 import { Skeleton } from "@/components/ui/skeleton";
-import Decimal from "decimal.js";
-
-import { Disclaimer } from "@/components/common/Disclaimer";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { getPortfolioValues } from "@/lib/portfolio/data";
 import { listPortfolios, type PortfolioSummary } from "@/lib/portfolios/data";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "ภาพรวมทุกพอร์ต" };
 
 export default function DashboardPage() {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="type-h1">ภาพรวมทุกพอร์ต</h1>
-          <p className="text-muted-foreground">
-            พอร์ตทั้งหมดของคุณ มูลค่าเป็นเงินบาทที่ราคาปิดล่าสุด
-          </p>
-        </div>
-        <NewPortfolioButton />
-      </header>
-
-      <Suspense fallback={<LedgerSkeleton />}>
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
+      <PageHeader
+        title="ภาพรวมทุกพอร์ต"
+        description="พอร์ตทั้งหมดของคุณ มูลค่าเป็นเงินบาทที่ราคาปิดล่าสุด"
+        actions={<NewPortfolioButton />}
+      />
+      <Suspense fallback={<CardsSkeleton />}>
         <Portfolios />
       </Suspense>
     </div>
   );
+}
+
+/** Sum of the given portfolios' values, or null when any is still unpriced (not an honest total). */
+function totalOf(portfolios: PortfolioSummary[], values: Map<string, string | null>): string | null {
+  const known = portfolios.map((p) => values.get(p.id));
+  if (known.some((v) => v === null)) return null;
+  return known.reduce<Decimal>((sum, v) => sum.add(v ?? 0), new Decimal(0)).toString();
 }
 
 async function Portfolios() {
@@ -41,13 +43,34 @@ async function Portfolios() {
 
   const active = portfolios.filter((p) => !p.isArchived);
   const archived = portfolios.filter((p) => p.isArchived);
+  const total = totalOf(active, values);
 
   return (
     <>
+      <section
+        aria-label="มูลค่ารวม"
+        className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 rounded-xl border bg-surface-card px-5 py-4 shadow-card"
+      >
+        <div className="flex flex-col gap-1">
+          <p className="type-label text-muted-foreground">มูลค่ารวมทุกพอร์ต (บาท)</p>
+          <p className="type-kpi">
+            {total === null ? <span className="text-muted-foreground">รอราคา</span> : formatNumber(total)}
+          </p>
+        </div>
+        <p className="type-caption text-muted-foreground">
+          พอร์ตที่ใช้งานอยู่ <span className="num font-medium text-foreground">{active.length}</span> พอร์ต
+          {archived.length > 0 && (
+            <>
+              , เก็บถาวร <span className="num">{archived.length}</span> พอร์ต
+            </>
+          )}
+        </p>
+      </section>
+
       {active.length > 0 ? (
-        <Ledger portfolios={active} values={values} caption="พอร์ตที่ใช้งานอยู่" showTotal />
+        <CardGrid portfolios={active} values={values} total={total} label="พอร์ตที่ใช้งานอยู่" withNew />
       ) : (
-        <p className="border-y py-6 text-muted-foreground">
+        <p className="rounded-xl border border-dashed px-5 py-6 text-muted-foreground">
           ไม่มีพอร์ตที่ใช้งานอยู่ สร้างพอร์ตใหม่ หรือนำพอร์ตที่เก็บถาวรกลับมาใช้งาน
         </p>
       )}
@@ -58,129 +81,134 @@ async function Portfolios() {
             <Archive className="size-3.5" aria-hidden />
             พอร์ตที่เก็บถาวร <span className="num">({archived.length})</span>
           </summary>
-          <Ledger portfolios={archived} values={values} caption="พอร์ตที่เก็บถาวร" className="mt-2" />
+          <CardGrid portfolios={archived} values={values} total={null} label="พอร์ตที่เก็บถาวร" className="mt-3" />
         </details>
       )}
-      <Disclaimer />
     </>
   );
 }
 
-/**
- * The portfolio ledger: one row per portfolio, the whole row is the link. Value, weight and drift
- * columns join here as later phases land, which is why this is a table and not a card grid.
- */
-function Ledger({
+/** One card per portfolio; the whole card links to the portfolio's overview. */
+function CardGrid({
   portfolios,
   values,
-  caption,
-  showTotal = false,
+  total,
+  label,
+  withNew = false,
   className,
 }: {
   portfolios: PortfolioSummary[];
   values: Map<string, string | null>;
-  caption: string;
-  showTotal?: boolean;
+  /** Total of the active portfolios, for each card's share; null hides the share. */
+  total: string | null;
+  label: string;
+  withNew?: boolean;
   className?: string;
 }) {
-  const known = portfolios.map((p) => values.get(p.id));
-  // A total is only honest when every portfolio has a value (no unpriced holdings).
-  const total = known.some((v) => v === null)
-    ? null
-    : known.reduce<Decimal>((sum, v) => sum.add(v ?? 0), new Decimal(0)).toString();
   return (
-    // table-fixed + colgroup: the active and archived ledgers share column edges.
-    <table className={`w-full table-fixed border-collapse text-sm ${className ?? ""}`}>
-      <caption className="sr-only">{caption}</caption>
-      <colgroup>
-        <col />
-        <col className="hidden md:table-column md:w-2/5" />
-        <col className="w-40" />
-        <col className="w-32" />
-      </colgroup>
-      <thead>
-        <tr className="border-b text-left type-label text-muted-foreground">
-          <th scope="col" className="h-row pr-4 font-medium">
-            พอร์ต
-          </th>
-          <th scope="col" className="hidden h-row pr-4 font-medium md:table-cell">
-            คำอธิบาย
-          </th>
-          <th scope="col" className="h-row pr-4 text-right font-medium whitespace-nowrap">
-            มูลค่า (บาท)
-          </th>
-          <th scope="col" className="h-row text-right font-medium whitespace-nowrap">
-            สร้างเมื่อ
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {portfolios.map((portfolio) => (
-          <tr
-            key={portfolio.id}
-            className="relative border-b border-divider transition-colors duration-(--duration-fast) hover:bg-surface-hover"
-          >
-            <td className="truncate py-2.5 pr-4 align-top">
-              {/* The link's ::after covers the row, so the whole row is one click target. */}
-              <Link
-                href={`/p/${portfolio.id}`}
-                className="rounded-sm font-medium text-foreground outline-offset-4 after:absolute after:inset-0"
-              >
-                {portfolio.name}
-              </Link>
-              {portfolio.description && (
-                <p className="line-clamp-1 text-muted-foreground md:hidden">{portfolio.description}</p>
+    <ul aria-label={label} className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-3", className)}>
+      {portfolios.map((p) => {
+        const value = values.get(p.id);
+        const share =
+          total !== null && value && new Decimal(total).gt(0) ? new Decimal(value).div(total).toString() : null;
+        return (
+          <li key={p.id}>
+            <Link
+              href={`/p/${p.id}`}
+              className={cn(
+                "group/card flex h-full flex-col gap-4 rounded-xl border bg-surface-card p-5 shadow-card",
+                "transition-colors duration-(--duration-fast) hover:border-primary-300",
+                p.isArchived && "opacity-80",
               )}
-            </td>
-            <td className="hidden py-2.5 pr-4 align-top text-muted-foreground md:table-cell">
-              <span className="line-clamp-1">{portfolio.description ?? "ไม่มีคำอธิบาย"}</span>
-            </td>
-            <td className="py-2.5 pr-4 text-right align-top whitespace-nowrap num font-medium">
-              {values.has(portfolio.id) ? (
-                values.get(portfolio.id) === null ? (
-                  <span className="font-normal text-muted-foreground">รอราคา</span>
-                ) : (
-                  formatNumber(values.get(portfolio.id))
-                )
-              ) : (
-                <span className="font-normal text-muted-foreground">ยังไม่มีรายการ</span>
-              )}
-            </td>
-            <td className="py-2.5 text-right align-top whitespace-nowrap text-muted-foreground num">
-              {formatDate(portfolio.createdAt)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-      {showTotal && portfolios.length > 1 && (
-        <tfoot>
-          <tr className="border-b">
-            <th scope="row" className="py-2.5 pr-4 text-left font-medium">
-              รวม
-            </th>
-            <td className="hidden md:table-cell" />
-            <td className="py-2.5 pr-4 text-right whitespace-nowrap num font-semibold">
-              {total === null ? <span className="font-normal text-muted-foreground">รอราคา</span> : formatNumber(total)}
-            </td>
-            <td />
-          </tr>
-        </tfoot>
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary-subtle-foreground"
+                  aria-hidden
+                >
+                  <BriefcaseBusiness className="size-4.5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate type-h3" title={p.name}>
+                    {p.name}
+                  </span>
+                  <span className="line-clamp-1 type-caption text-muted-foreground">
+                    {p.description ?? "ไม่มีคำอธิบาย"}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast) group-hover/card:translate-x-0.5"
+                  aria-hidden
+                />
+              </div>
+
+              <div className="mt-auto flex flex-col gap-1">
+                <span className="type-label text-muted-foreground">มูลค่า (บาท)</span>
+                <span className="type-kpi-sm">
+                  {value === undefined ? (
+                    <span className="text-base font-normal text-muted-foreground">ยังไม่มีรายการ</span>
+                  ) : value === null ? (
+                    <span className="text-base font-normal text-muted-foreground">รอราคา</span>
+                  ) : (
+                    formatNumber(value)
+                  )}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                {share !== null && (
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface" aria-hidden>
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${new Decimal(share).mul(100).toFixed(2)}%` }}
+                    />
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 type-caption text-muted-foreground">
+                  <span>
+                    {share !== null && (
+                      <>
+                        <span className="num">{formatPercent(share)}</span> ของทุกพอร์ต
+                      </>
+                    )}
+                  </span>
+                  <span>
+                    สร้างเมื่อ <span className="num">{formatDate(p.createdAt)}</span>
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+      {withNew && (
+        <li className="hidden min-h-40 sm:block">
+          <NewPortfolioButton
+            variant="ghost"
+            className="h-full w-full rounded-xl border border-dashed text-muted-foreground hover:border-primary-300 hover:bg-surface-card hover:text-foreground"
+          />
+        </li>
       )}
-    </table>
+    </ul>
   );
 }
 
-function LedgerSkeleton() {
+function CardsSkeleton() {
   return (
-    <div className="flex flex-col" aria-hidden>
-      <Skeleton className="mb-2 h-4 w-24" />
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-divider py-3">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="hidden h-4 flex-1 md:block" />
-          <Skeleton className="ml-auto h-4 w-20" />
-        </div>
-      ))}
+    <div className="flex flex-col gap-5" aria-hidden>
+      <div className="h-24 rounded-xl border bg-surface-card p-5 shadow-card">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="mt-3 h-8 w-48" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex h-48 flex-col gap-4 rounded-xl border bg-surface-card p-5 shadow-card">
+            <Skeleton className="h-9 w-40" />
+            <Skeleton className="mt-auto h-7 w-36" />
+            <Skeleton className="h-1.5 w-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 
 import { TransactionRowActions } from "./TransactionRowActions";
 
-const TH = "h-row px-2 font-medium first:pl-0 last:pr-0";
-const TD = "h-row px-2 first:pl-0 last:pr-0";
+const TH = "h-row px-2 font-medium first:pl-5 last:pr-5";
+const TD = "h-row px-2 first:pl-5 last:pr-5";
 
 /** Withholding tax of an automatic dividend: gross (shares × per share) minus the cash received. */
 const taxOf = (t: TransactionRow) =>
@@ -20,11 +20,13 @@ const taxOf = (t: TransactionRow) =>
 /** Ledger of every transaction, newest first. Gold quantities and prices are shown in baht-weight. */
 export function TransactionTable({ portfolioId, rows }: { portfolioId: string; rows: TransactionRow[] }) {
   return (
-    <div className="overflow-x-auto">
+    // relative: the sr-only text inside is absolutely positioned; without a positioned ancestor
+    // here it escapes the scroller and widens the whole page on phones.
+    <div className="relative overflow-x-auto rounded-xl border bg-surface-card shadow-card [&_tbody>tr:last-child]:border-b-0">
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <caption className="sr-only">รายการซื้อขาย เงินปันผล และเงินสด เรียงจากล่าสุด</caption>
         <thead>
-          <tr className="border-b text-left type-label text-muted-foreground">
+          <tr className="border-b bg-surface text-left type-label text-muted-foreground">
             <th scope="col" className={TH}>
               วันที่
             </th>

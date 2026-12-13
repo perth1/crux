@@ -26,6 +26,8 @@
   --surface: #f5f8fb; /* .978 / .005  sidebar, wells, table head */
   --surface-hover: #eef1f7; /* .958 / .008  row and item hover */
   --surface-raised: #fcfdff; /* popover, dropdown, dialog */
+  --canvas: #f4f6f9; /* app canvas behind cards */
+  --surface-card: #ffffff; /* cards, sidebar and top bar on the canvas */
   --surface-selected: #e6f2ff; /* primary-50: selected row, active nav */
   --border: #dee2e9; /* .912 / .010  hairlines between regions */
   --border-strong: #78818e; /* .600 / .022  form-control edges, 3:1 on every surface */
@@ -95,6 +97,7 @@
 
   /* ── Elevation: floating layers only; resting regions use hairlines ── */
   --elevation-raised: 0 1px 2px rgb(18 26 37 / 0.06);
+  --elevation-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px rgb(16 24 40 / 0.035);
   --elevation-overlay: 0 12px 32px rgb(18 26 37 / 0.12), 0 1px 3px rgb(18 26 37 / 0.08);
 }
 
@@ -104,6 +107,8 @@
   --surface: #11151b; /* .195 / .014 */
   --surface-hover: #191f26; /* .235 / .016 */
   --surface-raised: #151a20; /* .215 / .015  lighter than the canvas, never darker */
+  --canvas: #0b0f14; /* app canvas behind cards */
+  --surface-card: #12171d; /* cards, sidebar and top bar: one step above the canvas */
   --surface-selected: #032651; /* primary-900 */
   --border: #282e37; /* .300 / .018 */
   --border-strong: #616a76; /* .520 / .022 */
@@ -168,5 +173,6 @@
 
   /* ── Elevation: on dark, lightness and an inner hairline do the lifting ── */
   --elevation-raised: 0 0 0 1px rgb(237 240 244 / 0.04);
+  --elevation-card: 0 1px 2px rgb(5 7 10 / 0.4);
   --elevation-overlay: 0 0 0 1px rgb(237 240 244 / 0.06), 0 16px 40px rgb(5 7 10 / 0.55);
 }

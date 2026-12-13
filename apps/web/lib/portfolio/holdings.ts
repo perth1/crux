@@ -53,7 +53,14 @@ export interface Oversell {
   sold: Decimal;
 }
 
-/** A currency's cash balance below zero at the end of a trade day. */
+/**
+ * Cash may dip below zero by less than half a cent: quantity x price is exact to 10+ decimals and
+ * can land a hair over a typed amount (prices derived from a slip, gold unit conversion), which
+ * rounds to 0.00 and is not a real shortfall.
+ */
+const CASH_FLOOR = new Decimal("-0.005");
+
+/** A currency's cash balance below zero (by half a cent or more) at the end of a trade day. */
 export interface CashShortfall {
   currency: Currency;
   /** Bangkok calendar day, YYYY-MM-DD. */
@@ -135,7 +142,7 @@ export function computeHoldings(
   const cashShortfalls: CashShortfall[] = [];
   const closeDay = (day: string) => {
     for (const [key, balance] of cash) {
-      if (balance.isNegative()) {
+      if (balance.lte(CASH_FLOOR)) {
         cashShortfalls.push({ currency: key.slice("cash:".length) as Currency, date: day, balance });
       }
     }

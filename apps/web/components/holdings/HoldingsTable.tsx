@@ -37,8 +37,8 @@ function compare(a: HoldingView, b: HoldingView, key: SortKey): number {
   return x.cmp(y);
 }
 
-const TH = "h-row px-2 font-medium whitespace-nowrap first:pl-0 last:pr-0";
-const TD = "px-2 py-1.5 whitespace-nowrap first:pl-0 last:pr-0";
+const TH = "h-row px-2 font-medium whitespace-nowrap first:pl-5 last:pr-5";
+const TD = "px-2 py-1.5 whitespace-nowrap first:pl-5 last:pr-5";
 
 function SortHeader({
   label,
@@ -113,11 +113,13 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
         ))}
       </div>
 
-      <div className="overflow-x-auto">
+      {/* relative: the sr-only text inside is absolutely positioned; without a positioned
+          ancestor here it escapes the scroller and widens the whole page on phones. */}
+      <div className="relative overflow-x-auto rounded-xl border bg-surface-card shadow-card [&_tbody>tr:last-child]:border-b-0">
         <table className="w-full min-w-[980px] border-collapse text-sm">
           <caption className="sr-only">สินทรัพย์ที่ถือ มูลค่าเป็นเงินบาท ณ ราคาปิดล่าสุด</caption>
           <thead>
-            <tr className="border-b text-left type-label text-muted-foreground">
+            <tr className="border-b bg-surface text-left type-label text-muted-foreground">
               <SortHeader label="สินทรัพย์" k="symbol" sort={sort} onSort={onSort} align="left" />
               <th scope="col" className={cn(TH, "text-right")}>
                 จำนวน

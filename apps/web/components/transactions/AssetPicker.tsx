@@ -160,7 +160,7 @@ export function AssetPicker({
           aria-describedby={describedBy}
           autoComplete="off"
           spellCheck={false}
-          placeholder="ค้นหาสัญลักษณ์หรือชื่อ เช่น PTT, AAPL, BTC"
+          placeholder="ชื่อหรือสัญลักษณ์ เช่น PTT, AAPL, BTC"
           className="pl-8"
           value={query}
           onChange={(e) => {

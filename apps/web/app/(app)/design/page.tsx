@@ -1,7 +1,6 @@
 import { CircleCheck, Info, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 
-import { Disclaimer } from "@/components/common/Disclaimer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -400,8 +399,6 @@ export default function DesignPage() {
         </Section>
       </div>
 
-      <Disclaimer variant="banner" />
-      <Disclaimer />
     </div>
   );
 }

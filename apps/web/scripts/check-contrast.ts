@@ -95,7 +95,7 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const MIN_DELTA_E = 0.1;
 
-const SURFACES = ["bg", "surface", "surface-hover", "surface-raised"];
+const SURFACES = ["bg", "surface", "surface-hover", "surface-raised", "canvas", "surface-card"];
 const TEXT_TOKENS = [
   "text",
   "text-muted",

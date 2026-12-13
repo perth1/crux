@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatNumber, formatQuantity } from "@/lib/format";
 import { GOLD_UNIT_LABEL, type GoldUnit } from "@/lib/portfolio/gold";
 import { saveTransaction } from "@/lib/transactions/actions";
+import { enterToNextField } from "@/lib/forms/enter-to-next";
+import { useHoldRepeat } from "@/lib/forms/use-hold-repeat";
 import { initialTrade, withPrice, withQuantity, withValue } from "@/lib/transactions/linked";
 import {
   bangkokToday,
@@ -69,6 +71,8 @@ function tradeTotal(type: FormTxnType, value: string, fee: string): string | nul
 }
 
 const FX_STEP = new Decimal("0.01");
+/** Shift+Arrow in the FX field. */
+const FX_BIG_STEP = new Decimal("0.10");
 
 const TYPE_ICON: Record<FormTxnType, typeof CirclePlus> = {
   buy: CirclePlus,
@@ -177,11 +181,15 @@ export function TransactionForm({
     };
   }, [needsFx, fxAuto, date]);
 
-  const stepFx = (direction: 1 | -1) => {
-    const current = new Decimal(parseDecimal(fx) || "0");
-    const next = Decimal.max(FX_STEP, current.add(FX_STEP.mul(direction)));
-    setFx(next.toFixed(Math.max(2, current.decimalPlaces())));
+  // Functional update: a held stepper calls this from a timer, after many renders.
+  const stepFx = (direction: 1 | -1, size = FX_STEP) => {
+    setFx((prev) => {
+      const current = new Decimal(parseDecimal(prev) || "0");
+      const next = Decimal.max(FX_STEP, current.add(size.mul(direction)));
+      return next.toFixed(Math.max(2, current.decimalPlaces()));
+    });
     setFxAuto(false);
+    setFxLoading(false);
   };
   const totalThb =
     total && needsFx && parseDecimal(fx) ? new Decimal(total).mul(parseDecimal(fx)!).toString() : null;
@@ -211,6 +219,7 @@ export function TransactionForm({
     <form
       // Submitted through a transition rather than `action=`: React resets a form after its action
       // runs, which would wipe what was typed and desync the controlled selects on an error.
+      onKeyDown={enterToNextField}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -219,14 +228,21 @@ export function TransactionForm({
       aria-busy={pending}
       className="relative flex min-h-0 flex-1 flex-col"
     >
-      <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
+      <DialogHeader className="border-b px-5 py-3 pr-12 text-left">
         <DialogTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</DialogTitle>
         <DialogDescription className="type-caption">
-          ซื้อขายใช้เงินสดในพอร์ตตามสกุลเงินของสินทรัพย์ เงินปันผลระบบบันทึกให้อัตโนมัติตามวันขึ้นเครื่องหมาย XD
+          ซื้อขายใช้เงินสดในพอร์ต ปันผลระบบบันทึกให้อัตโนมัติ
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+      {/*
+        Only the body scrolls. Scroll padding keeps a field's label in view when focus scrolls it to
+        an edge (Shift+Tab, the mobile keyboard); the scroll shadow marks content past an edge.
+      */}
+      <div
+        data-slot="dialog-body"
+        className="flex flex-1 scroll-pt-10 scroll-pb-8 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4 scroll-shadow-y"
+      >
         <input type="hidden" name="portfolioId" value={portfolioId} />
         {transaction && <input type="hidden" name="id" value={transaction.id} />}
 
@@ -366,8 +382,10 @@ export function TransactionForm({
                 />
               </div>
             </div>
-            <p className="-mt-2 type-caption text-muted-foreground">
-              กรอกมูลค่าหรือจำนวนอย่างใดอย่างหนึ่ง แล้วใส่ราคาต่อหน่วย ระบบจะคำนวณอีกช่องให้
+            <p className="type-caption text-muted-foreground">
+              {trade.typed.includes("value") && trade.typed.includes("quantity")
+                ? "ราคาต่อหน่วยคำนวณจากมูลค่า ÷ จำนวน"
+                : "กรอก 2 ใน 3 ช่อง ระบบคำนวณช่องที่เหลือ หากมีสลิปโบรกเกอร์ ให้กรอกมูลค่าและจำนวนตามสลิป เพราะราคาในสลิปมักปัดเศษ"}
             </p>
             <FieldError id={eid("price")} message={errors.price} />
             <FieldError id={eid("quantity")} message={errors.quantity} />
@@ -450,34 +468,19 @@ export function TransactionForm({
                 onChange={(e) => {
                   setFx(e.target.value);
                   setFxAuto(false);
+                  setFxLoading(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                     e.preventDefault();
-                    stepFx(e.key === "ArrowUp" ? 1 : -1);
+                    stepFx(e.key === "ArrowUp" ? 1 : -1, e.shiftKey ? FX_BIG_STEP : FX_STEP);
                   }
                 }}
                 {...err("fx")}
               />
               <div className="flex h-full w-8 flex-col">
-                {([1, -1] as const).map((direction) => (
-                  <button
-                    key={direction}
-                    type="button"
-                    aria-label={`${direction === 1 ? "เพิ่ม" : "ลด"}อัตราแลกเปลี่ยน 0.01`}
-                    onClick={() => stepFx(direction)}
-                    className={cn(
-                      "flex h-1/2 items-center justify-center border border-l-0 border-border bg-background text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:bg-surface-hover hover:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring active:bg-surface-selected",
-                      direction === 1 ? "rounded-tr-md" : "rounded-br-md border-t-0",
-                    )}
-                  >
-                    {direction === 1 ? (
-                      <ChevronUp className="size-3.5" aria-hidden />
-                    ) : (
-                      <ChevronDown className="size-3.5" aria-hidden />
-                    )}
-                  </button>
-                ))}
+                <FxStepButton direction={1} onStep={() => stepFx(1)} />
+                <FxStepButton direction={-1} onStep={() => stepFx(-1)} />
               </div>
             </div>
             <p className="flex flex-wrap items-center gap-x-2 type-caption text-muted-foreground" aria-live="polite">
@@ -551,5 +554,24 @@ export function TransactionForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** One half of the FX stepper: steps on press and keeps stepping, faster, while held. */
+function FxStepButton({ direction, onStep }: { direction: 1 | -1; onStep: () => void }) {
+  const hold = useHoldRepeat(onStep);
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={`${direction === 1 ? "เพิ่ม" : "ลด"}อัตราแลกเปลี่ยน 0.01 (กดค้างเพื่อเปลี่ยนต่อเนื่อง)`}
+      {...hold}
+      className={cn(
+        "flex h-1/2 touch-none select-none items-center justify-center border border-l-0 border-border bg-background text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:bg-surface-hover hover:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring active:bg-surface-selected",
+        direction === 1 ? "rounded-tr-md" : "rounded-br-md border-t-0",
+      )}
+    >
+      {direction === 1 ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
+    </button>
   );
 }

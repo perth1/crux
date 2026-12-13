@@ -19,7 +19,7 @@
 .dark {
   --background: var(--bg);
   --foreground: var(--text);
-  --card: var(--bg);
+  --card: var(--surface-card);
   --card-foreground: var(--text);
   --popover: var(--surface-raised);
   --popover-foreground: var(--text);
@@ -38,7 +38,7 @@
   --chart-3: var(--ac-gold);
   --chart-4: var(--ac-crypto);
   --chart-5: var(--ac-cash);
-  --sidebar: var(--surface);
+  --sidebar: var(--surface-card);
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-fg);
@@ -94,6 +94,8 @@
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
   --color-surface-raised: var(--surface-raised);
+  --color-canvas: var(--canvas);
+  --color-surface-card: var(--surface-card);
   --color-surface-selected: var(--surface-selected);
   --color-border-strong: var(--border-strong);
   --color-divider: var(--divider);
@@ -170,6 +172,7 @@
 
   /* ── Elevation ── */
   --shadow-raised: var(--elevation-raised);
+  --shadow-card: var(--elevation-card);
   --shadow-overlay: var(--elevation-overlay);
 
   /* ── Motion ── */
@@ -259,6 +262,23 @@
   line-height: var(--text-xl--line-height);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Scroll cue for an area that scrolls between a fixed header and footer (dialog bodies): a soft
+ * shadow shows at an edge only while content is hidden past it, so text sliding under the header
+ * reads as "scrolled", not "clipped". Pure CSS: the `local` covers move with the content and hide
+ * the `scroll` shadows once the area is scrolled to that edge. Override --scroll-shadow-bg when
+ * the area does not sit on --surface-raised.
+ */
+@utility scroll-shadow-y {
+  --scroll-shadow-bg: var(--surface-raised);
+  --scroll-shadow: color-mix(in srgb, var(--overlay) 40%, transparent);
+  background:
+    linear-gradient(var(--scroll-shadow-bg) 30%, transparent) top / 100% 2rem no-repeat local,
+    linear-gradient(transparent, var(--scroll-shadow-bg) 70%) bottom / 100% 2rem no-repeat local,
+    linear-gradient(var(--scroll-shadow), transparent) top / 100% 0.375rem no-repeat scroll,
+    linear-gradient(transparent, var(--scroll-shadow)) bottom / 100% 0.375rem no-repeat scroll;
 }
 
 /* Numbers always align by column (PLAN.md §8.3). */

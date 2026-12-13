@@ -24,8 +24,7 @@
 ### หลักการด้าน Compliance (สำคัญ)
 - ระบบ **ไม่ให้คำแนะนำซื้อ/ขาย/ถือ** หลักทรัพย์ใด ๆ
 - ผลจาก Optimizer/Backtest/Monte Carlo แสดงเป็น "สถานการณ์จำลองจากข้อมูลในอดีต" เท่านั้น
-- ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี Disclaimer:
-  > การวิเคราะห์นี้เป็นเพียงการรวบรวมข้อมูลเพื่อการศึกษาเท่านั้น ไม่ใช่คำชี้ชวนในการลงทุน ผู้ลงทุนควรศึกษาข้อมูลเพิ่มเติมก่อนตัดสินใจ
+- หน้าในแอปไม่แสดง Disclaimer (ตัดสินใจ 2026-12-13); ข้อความที่ AI Assistant ตอบยังปิดท้ายด้วย Disclaimer ตาม §2
 
 ---
 
@@ -505,7 +504,6 @@ Source of truth: `apps/web/app/tokens.css` (light `:root` + `.dark`) → map เ
 | `FanChart` + `DistributionHistogram` | Risk |
 | `CorrelationHeatmap` | Risk |
 | `ChatPanel` + `ToolResultCard` | Assistant |
-| `Disclaimer` (banner + footer) | ทุกหน้าที่มีการวิเคราะห์ |
 | `EmptyState`, `Skeleton`, `ErrorState` | ทุกหน้า |
 
 ### 8.5 Chart Rules
@@ -646,7 +644,6 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
 - ตัวเลขแสดงผลผ่าน lib/format เท่านั้น (คอมมาหลักพัน, ทศนิยม 2 ตำแหน่ง)
 - สีและ spacing ใช้ design tokens เท่านั้น ห้าม hard-code hex
 - Secrets อยู่ใน .env (ไม่ commit) — มี .env.example
-- ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี <Disclaimer />
 - ห้ามเขียนข้อความในระบบที่แนะนำให้ซื้อ/ขาย/ถือหลักทรัพย์
 - Migration ใหม่ทุกครั้งที่แก้ schema (ห้ามแก้ migration เก่า)
 ```

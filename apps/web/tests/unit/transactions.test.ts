@@ -136,10 +136,15 @@ describe("view helpers", () => {
     expect(displayAmounts(gold)).toEqual({ quantity: "2", price: "40000" });
   });
 
-  it("edits gold in ounces without rounding", () => {
+  it("reopens gold entered in baht-weight in baht-weight", () => {
     const gold = row({ asset: asset({ assetClass: "gold" }), quantity: "0.9459038372", price: "84575.1934337879", fee: "0" });
     const e = toEditable(gold);
-    expect(e.values).toMatchObject({ unit: "oz", quantity: "0.9459038372", price: "84575.1934337879", fee: "", date: "2026-12-01" });
+    expect(e.values).toMatchObject({ unit: "baht", quantity: "2", price: "40000", fee: "", date: "2026-12-01" });
+  });
+
+  it("edits gold entered in ounces in ounces, unrounded", () => {
+    const gold = row({ asset: asset({ assetClass: "gold" }), quantity: "0.5", price: "2650.1234", fee: "0" });
+    expect(toEditable(gold).values).toMatchObject({ unit: "oz", quantity: "0.5", price: "2650.1234" });
   });
 
   it("edits a deposit as an amount in its currency", () => {

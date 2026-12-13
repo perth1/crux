@@ -2,8 +2,8 @@ import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Disclaimer } from "@/components/common/Disclaimer";
 import { EmptyState } from "@/components/common/EmptyState";
+import { PageHeader, portfolioCrumbs } from "@/components/layout/PageHeader";
 import { HoldingsTable } from "@/components/holdings/HoldingsTable";
 import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "สินทรัพย์ที่
 
 export default function HoldingsPage({ params }: PageProps<"/p/[id]/holdings">) {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <Suspense fallback={<HoldingsSkeleton />}>
         <Holdings params={params} />
       </Suspense>
@@ -31,12 +31,12 @@ async function Holdings({ params }: Pick<PageProps<"/p/[id]/holdings">, "params"
 
   return (
     <>
-      <header className="flex items-end gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="truncate type-caption text-muted-foreground">{portfolio.name}</p>
-          <h1 className="type-h1">สินทรัพย์ที่ถือ</h1>
-          {summary.holdings.length > 0 && (
-            <p className="type-caption text-muted-foreground">
+      <PageHeader
+        crumbs={portfolioCrumbs(portfolio)}
+        title="สินทรัพย์ที่ถือ"
+        description={
+          summary.holdings.length > 0 && (
+            <p>
               มูลค่ารวม <span className="num font-medium text-foreground">{formatTHB(summary.valueThb)}</span>
               {summary.dataAsOf && (
                 <>
@@ -45,10 +45,10 @@ async function Holdings({ params }: Pick<PageProps<"/p/[id]/holdings">, "params"
                 </>
               )}
             </p>
-          )}
-        </div>
-        <AddTransactionButton portfolioId={portfolio.id} variant="outline" />
-      </header>
+          )
+        }
+        actions={<AddTransactionButton portfolioId={portfolio.id} />}
+      />
 
       {summary.holdings.length === 0 ? (
         <EmptyState
@@ -66,7 +66,6 @@ async function Holdings({ params }: Pick<PageProps<"/p/[id]/holdings">, "params"
           </p>
         </>
       )}
-      <Disclaimer />
     </>
   );
 }

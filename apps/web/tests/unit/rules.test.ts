@@ -54,6 +54,13 @@ describe("cash check", () => {
     expect(newCashShortfall([], [...before, deposit("5000", "2026-12-01")])).toBeNull();
   });
 
+  it("ignores an overshoot below half a cent (exact quantity x price), not a real one", () => {
+    const d = deposit("236.13", "2026-03-25", CASH_USD);
+    // 14.0760059 x 16.7753552874 = 236.13000000003859566
+    expect(newCashShortfall([d], [d, buy("14.0760059", "16.7753552874", "2026-03-25", AAPL)])).toBeNull();
+    expect(newCashShortfall([d], [d, buy("1", "236.14", "2026-03-25", AAPL)])?.balance.toString()).toBe("-0.01");
+  });
+
   it("counts the fee", () => {
     const d = deposit("3500", "2026-12-01");
     expect(newCashShortfall([d], [d, buy("100", "35", "2026-12-02")])).toBeNull();

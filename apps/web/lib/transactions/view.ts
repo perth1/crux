@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 
 import type { PickedAsset } from "@/components/transactions/AssetPicker";
 import type { EditableTransaction } from "@/components/transactions/TransactionForm";
-import { ozToBahtGold, perOzToPerBahtGold } from "@/lib/portfolio/gold";
+import { goldPriceToPerOz, goldQuantityToOz, ozToBahtGold, perOzToPerBahtGold } from "@/lib/portfolio/gold";
 
 import type { TransactionRow } from "./data";
 import { isCashType } from "./schema";
@@ -43,7 +43,28 @@ export function displayAmounts(t: TransactionRow): { quantity: string; price: st
   return { quantity: t.quantity, price: t.price };
 }
 
-/** Form defaults for editing a stored row. Gold is edited in ounces: the stored unit, no rounding. */
+/**
+ * The shortest baht-weight figure that converts back to exactly the stored ounce figure, or null.
+ * Gold entered in baht-weight reopens in baht-weight; anything else stays in ounces, unrounded.
+ */
+function inBaht(stored: string, toBaht: (v: string) => Decimal, toOz: (v: Decimal) => Decimal): string | null {
+  const exact = toBaht(stored);
+  for (let places = 0; places <= 10; places++) {
+    const candidate = exact.toDecimalPlaces(places);
+    if (toOz(candidate).eq(stored)) return candidate.toString();
+  }
+  return null;
+}
+
+function goldForm(t: TransactionRow): { unit: "oz" | "baht"; quantity: string; price: string } {
+  const quantity = inBaht(t.quantity, ozToBahtGold, (v) => goldQuantityToOz(v, "baht"));
+  const price = inBaht(t.price, perOzToPerBahtGold, (v) => goldPriceToPerOz(v, "baht"));
+  return quantity && price
+    ? { unit: "baht", quantity, price }
+    : { unit: "oz", quantity: new Decimal(t.quantity).toString(), price: new Decimal(t.price).toString() };
+}
+
+/** Form defaults for editing a stored row. */
 export function toEditable(t: TransactionRow): EditableTransaction {
   const cash = isCashType(t.type);
   const asset: PickedAsset | null = cash
@@ -57,6 +78,8 @@ export function toEditable(t: TransactionRow): EditableTransaction {
         currency: t.asset.currency,
       };
   const plain = (v: string) => new Decimal(v).toString();
+  const trade =
+    t.asset.assetClass === "gold" ? goldForm(t) : { unit: "oz" as const, quantity: plain(t.quantity), price: plain(t.price) };
   return {
     id: t.id,
     asset,
@@ -67,12 +90,12 @@ export function toEditable(t: TransactionRow): EditableTransaction {
       assetLabel: asset ? JSON.stringify(asset) : "",
       currency: t.asset.currency,
       date: bangkokDate(t.tradedAt),
-      quantity: cash || t.type === "dividend" ? "" : plain(t.quantity),
-      price: cash || t.type === "dividend" ? "" : plain(t.price),
+      quantity: cash || t.type === "dividend" ? "" : trade.quantity,
+      price: cash || t.type === "dividend" ? "" : trade.price,
       fee: new Decimal(t.fee).isZero() ? "" : plain(t.fee),
       amount: cash ? plain(t.quantity) : t.type === "dividend" ? plain(t.amount) : "",
       fx: t.asset.currency === "THB" ? "" : plain(t.fxRateToThb),
-      unit: "oz",
+      unit: trade.unit,
       note: t.note ?? "",
     },
   };

@@ -70,9 +70,10 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            // Same target as the Sheet close: 28px, centred on the title's first line (top padding 16 + half of 28).
+            className="absolute top-4 right-3 grid size-control-sm place-items-center rounded-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none"
           >
-            <XIcon />
+            <XIcon className="size-4" aria-hidden />
             <span className="sr-only">ปิด</span>
           </DialogPrimitive.Close>
         )}
@@ -85,7 +86,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-1 text-center sm:text-left", className)}
       {...props}
     />
   )

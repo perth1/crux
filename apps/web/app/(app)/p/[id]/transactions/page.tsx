@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
+import { PageHeader, portfolioCrumbs } from "@/components/layout/PageHeader";
 import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { TransactionTable } from "@/components/transactions/TransactionTable";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "รายการซื้อขา
 
 export default function TransactionsPage({ params }: PageProps<"/p/[id]/transactions">) {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <Suspense fallback={<LedgerSkeleton />}>
         <TransactionsLedger params={params} />
       </Suspense>
@@ -28,13 +29,11 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
 
   return (
     <>
-      <header className="flex items-end gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="truncate type-caption text-muted-foreground">{portfolio.name}</p>
-          <h1 className="type-h1">รายการซื้อขาย</h1>
-        </div>
-        {rows.length > 0 && <AddTransactionButton portfolioId={portfolio.id} />}
-      </header>
+      <PageHeader
+        crumbs={portfolioCrumbs(portfolio)}
+        title="รายการซื้อขาย"
+        actions={rows.length > 0 && <AddTransactionButton portfolioId={portfolio.id} />}
+      />
 
       {cashWarning && (
         <p

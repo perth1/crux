@@ -22,6 +22,15 @@ export const ASSET_CLASS_BG: Record<AssetClass, string> = {
   cash: "bg-ac-cash",
 };
 
+/** The --ac-* tokens as CSS values, for gradients and inline chart styles. */
+export const ASSET_CLASS_COLOR: Record<AssetClass, string> = {
+  th_equity: "var(--ac-th-equity)",
+  us_equity: "var(--ac-us-equity)",
+  gold: "var(--ac-gold)",
+  crypto: "var(--ac-crypto)",
+  cash: "var(--ac-cash)",
+};
+
 export const CURRENCY_LABEL: Record<Currency, string> = { THB: "บาท", USD: "ดอลลาร์" };
 
 /** Most decimals worth showing for a quantity of this class (at least 2 are always shown). */

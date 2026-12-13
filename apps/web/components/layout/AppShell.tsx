@@ -12,10 +12,32 @@ import { SidebarNav, SidebarNavFallback } from "./SidebarNav";
 import { UserMenu } from "./UserMenu";
 import { Wordmark } from "./Wordmark";
 
-async function PortfolioSwitcherLoader() {
+async function activePortfolios() {
   const portfolios = await listPortfolios();
-  const active = portfolios.filter((p) => !p.isArchived).map(({ id, name }) => ({ id, name }));
-  return <PortfolioSwitcher portfolios={active} />;
+  return portfolios.filter((p) => !p.isArchived).map(({ id, name }) => ({ id, name }));
+}
+
+async function PortfolioSwitcherLoader() {
+  return <PortfolioSwitcher portfolios={await activePortfolios()} />;
+}
+
+async function SidebarNavLoader() {
+  return <SidebarNav portfolios={await activePortfolios()} />;
+}
+
+/** Wordmark, menu and the profile at the foot: the desktop sidebar and the mobile sheet. */
+function SidebarContents() {
+  return (
+    <>
+      <Wordmark />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <Suspense fallback={<SidebarNavFallback />}>
+          <SidebarNavLoader />
+        </Suspense>
+      </div>
+      <SidebarAccount />
+    </>
+  );
 }
 
 /** Reads the session, so it streams in behind <Suspense>; the rest of the shell stays static. */
@@ -37,20 +59,21 @@ function SidebarAccount() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh bg-canvas">
+      {/* First tab stop: jumps past the sidebar and topbar to the page content. */}
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-surface-raised text-sm font-medium shadow-overlay focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-1.5"
+      >
+        ข้ามไปยังเนื้อหา
+      </a>
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col gap-5 border-r bg-sidebar px-2 pt-2 pb-3 lg:flex">
-        <Wordmark />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Suspense fallback={<SidebarNavFallback />}>
-            <SidebarNav />
-          </Suspense>
-        </div>
-        <SidebarAccount />
+      <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col gap-6 border-r bg-sidebar px-3 pt-3 pb-3 lg:flex">
+        <SidebarContents />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-topbar items-center gap-2 border-b bg-background px-3 lg:px-6">
+        <header className="sticky top-0 z-40 flex h-topbar items-center gap-2 border-b bg-surface-card/85 px-3 backdrop-blur-md lg:px-8">
           {/* Mobile sidebar */}
           <Sheet>
             <SheetTrigger asChild>
@@ -58,15 +81,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Menu aria-hidden />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-sidebar gap-5 bg-sidebar px-2 pt-2 pb-3">
+            <SheetContent side="left" className="w-sidebar gap-6 bg-sidebar px-3 pt-3 pb-3">
               <SheetTitle className="sr-only">เมนูหลัก</SheetTitle>
-              <Wordmark />
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <Suspense fallback={<SidebarNavFallback />}>
-                  <SidebarNav />
-                </Suspense>
-              </div>
-              <SidebarAccount />
+              <SidebarContents />
             </SheetContent>
           </Sheet>
 
@@ -75,7 +92,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Suspense>
         </header>
 
-        <main className="flex-1 px-4 pt-6 pb-10 lg:px-8">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 px-4 pt-6 pb-10 outline-none lg:px-8">
+          {children}
+        </main>
       </div>
     </div>
   );

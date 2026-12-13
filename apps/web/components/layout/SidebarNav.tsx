@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,8 @@ function NavLink({
   const classes = cn(
     // z-10: above the sliding indicator, which paints the active item's background.
     "relative z-10 flex h-control items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-(--duration-fast)",
+    // Inset focus ring: the nav scrolls (overflow-y-auto), which would clip an outset outline's sides.
+    "focus-visible:-outline-offset-2",
     active
       ? // Until the indicator has measured itself (or with scripting off), the link fills itself.
         "bg-surface-selected font-medium text-primary-subtle-foreground group-data-[indicator=ready]/nav:bg-transparent"
@@ -60,14 +62,52 @@ function NavLink({
   );
 }
 
-/** Reads the URL, so it must render inside <Suspense> (see SidebarNavFallback). */
-export function SidebarNav() {
-  return <SidebarNavList pathname={usePathname()} />;
+export interface SidebarPortfolio {
+  id: string;
+  name: string;
 }
 
-/** Static shell for prerendering: same menu, nothing highlighted, portfolio items disabled. */
+const LAST_PORTFOLIO_KEY = "crux:last-portfolio";
+
+/** The portfolio last opened in this browser (localStorage), read without a hydration mismatch. */
+function useLastPortfolioId(): string | null {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("storage", onChange);
+      return () => window.removeEventListener("storage", onChange);
+    },
+    () => window.localStorage.getItem(LAST_PORTFOLIO_KEY),
+    () => null,
+  );
+}
+
+/**
+ * Reads the URL, so it must render inside <Suspense> (see SidebarNavFallback). The portfolio
+ * section never disappears: outside a portfolio (the all-portfolios view) it keeps pointing at the
+ * portfolio last opened, so its links stay in the same place to go back to.
+ */
+export function SidebarNav({ portfolios }: { portfolios: SidebarPortfolio[] }) {
+  const pathname = usePathname();
+  const currentId = currentPortfolioId(pathname);
+  const lastId = useLastPortfolioId();
+
+  useEffect(() => {
+    if (currentId) window.localStorage.setItem(LAST_PORTFOLIO_KEY, currentId);
+  }, [currentId]);
+
+  const selected =
+    portfolios.find((p) => p.id === currentId) ??
+    (currentId ? { id: currentId, name: "" } : null) ??
+    portfolios.find((p) => p.id === lastId) ??
+    portfolios[0] ??
+    null;
+
+  return <SidebarNavList pathname={pathname} selected={selected} />;
+}
+
+/** Static shell for prerendering: same menu and positions, nothing highlighted or linked yet. */
 export function SidebarNavFallback() {
-  return <SidebarNavList pathname="" />;
+  return <SidebarNavList pathname="" selected={null} pending />;
 }
 
 /**
@@ -90,11 +130,11 @@ function ActiveIndicator({ pathname }: { pathname: string }) {
         delete nav.dataset.indicator;
         return;
       }
-      const n = nav.getBoundingClientRect();
-      const r = link.getBoundingClientRect();
-      pill.style.transform = `translate(${r.left - n.left}px, ${r.top - n.top}px)`;
-      pill.style.width = `${r.width}px`;
-      pill.style.height = `${r.height}px`;
+      // Layout offsets, not viewport rects: the link is positioned (relative), so its offsetParent
+      // is the nav, and scrolling or resizing the window cannot skew the measurement.
+      pill.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
+      pill.style.width = `${link.offsetWidth}px`;
+      pill.style.height = `${link.offsetHeight}px`;
       pill.style.opacity = "1";
       nav.dataset.indicator = "ready";
     };
@@ -103,10 +143,32 @@ function ActiveIndicator({ pathname }: { pathname: string }) {
     const frame = requestAnimationFrame(() => {
       pill.dataset.animate = "true";
     });
-    const observer = new ResizeObserver(place);
+    // Layout changes (window resize, the portfolio name streaming in) jump; only navigation slides.
+    let resizeFrame = 0;
+    const sizes = new WeakMap<Element, string>();
+    const observer = new ResizeObserver((entries) => {
+      // Observing reports every element once at the start; only real size changes count, so the
+      // slide that navigation just started is not cut short.
+      let changed = false;
+      for (const e of entries) {
+        const size = `${e.contentRect.width}x${e.contentRect.height}`;
+        if (sizes.has(e.target) && sizes.get(e.target) !== size) changed = true;
+        sizes.set(e.target, size);
+      }
+      if (!changed) return;
+      delete pill.dataset.animate;
+      place();
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => {
+        pill.dataset.animate = "true";
+      });
+    });
     observer.observe(nav);
+    // The portfolio name above the links streams in later and moves them down.
+    for (const child of Array.from(nav.children)) observer.observe(child);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizeFrame);
       observer.disconnect();
     };
   }, [pathname]);
@@ -116,25 +178,25 @@ function ActiveIndicator({ pathname }: { pathname: string }) {
       ref={ref}
       aria-hidden
       className={cn(
-        "pointer-events-none absolute top-0 left-0 z-0 rounded-lg border border-transparent opacity-0 shadow-raised",
-        "bg-origin-border [background-clip:padding-box,border-box]",
+        "pointer-events-none absolute top-0 left-0 z-0 rounded-lg bg-surface-selected opacity-0",
         "data-[animate=true]:transition-[transform,opacity] data-[animate=true]:duration-[420ms] data-[animate=true]:ease-(--ease-standard)",
         "motion-reduce:transition-none",
       )}
-      style={{
-        // Fill = page canvas; border = a brand-scale gradient (tokens, so dark mode follows).
-        backgroundImage:
-          "linear-gradient(var(--bg), var(--bg)), linear-gradient(to right, var(--primary-200), var(--primary-400), var(--primary-200), var(--primary-400))",
-      }}
     />
   );
 }
 
-function SidebarNavList({ pathname }: { pathname: string }) {
-  const portfolioId = currentPortfolioId(pathname);
-
+function SidebarNavList({
+  pathname,
+  selected,
+  pending = false,
+}: {
+  pathname: string;
+  selected: SidebarPortfolio | null;
+  pending?: boolean;
+}) {
   return (
-    <nav className="group/nav relative flex h-full flex-col gap-4" aria-label="เมนูหลัก">
+    <nav className="group/nav relative flex h-full flex-col gap-5" aria-label="เมนูหลัก">
       <ActiveIndicator pathname={pathname} />
       <div className="flex flex-col gap-0.5">
         {GLOBAL_NAV.map((item) => (
@@ -143,20 +205,28 @@ function SidebarNavList({ pathname }: { pathname: string }) {
       </div>
 
       <div className="flex flex-col gap-0.5">
-        <p className="px-2.5 pb-1 type-label text-muted-foreground">พอร์ตที่เลือก</p>
-        {portfolioId ? (
+        <div className="flex flex-col px-2.5 pb-1.5">
+          <p className="type-label text-muted-foreground">พอร์ตที่เลือก</p>
+          {selected?.name ? (
+            <p className="truncate text-sm font-medium text-foreground" title={selected.name}>
+              {selected.name}
+            </p>
+          ) : (
+            <span className="my-1 h-3.5 w-24 rounded-sm bg-surface-hover" aria-hidden />
+          )}
+        </div>
+        {selected || pending ? (
           PORTFOLIO_NAV.map((item) => (
             <NavLink
               key={item.label}
               item={item}
-              href={portfolioId ? `/p/${portfolioId}${item.href}` : null}
+              href={selected ? `/p/${selected.id}${item.href}` : null}
               pathname={pathname}
+              disabledReason="กำลังโหลด"
             />
           ))
         ) : (
-          <p className="px-2.5 type-caption text-muted-foreground">
-            เลือกพอร์ตจากเมนูด้านบน เพื่อดูสินทรัพย์ รายการ และผลวิเคราะห์ของพอร์ตนั้น
-          </p>
+          <p className="px-2.5 type-caption text-muted-foreground">สร้างพอร์ตก่อน เพื่อดูสินทรัพย์ รายการ และผลวิเคราะห์</p>
         )}
       </div>
     </nav>

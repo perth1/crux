@@ -8,7 +8,6 @@
   - แก้ tokens แล้วต้องรัน `pnpm --filter web check:contrast` ให้ผ่าน
 - ตัวอักษรใช้ type roles (`type-h1` … `type-caption`, `type-kpi`) และ density tokens (`h-row`, `h-control`) ตาม PLAN.md §8.3 — ดูตัวอย่างที่ `/design`
 - Secrets อยู่ใน .env (ไม่ commit) — มี `.env.example`
-- ทุกหน้าที่แสดงผลวิเคราะห์ต้องมี `<Disclaimer />` (`components/common/Disclaimer.tsx`)
 - ห้ามเขียนข้อความในระบบที่แนะนำให้ซื้อ/ขาย/ถือหลักทรัพย์
 - Migration ใหม่ทุกครั้งที่แก้ schema (ห้ามแก้ migration เก่า)
 - ห้ามใช้ข้อมูล โค้ด หรือ data feed ของบริษัทที่ทำงานอยู่ — ใช้แหล่งข้อมูลสาธารณะเท่านั้น

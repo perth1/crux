@@ -43,7 +43,7 @@ export function UserMenu({ email, displayName }: { email: string | null; display
         </span>
         <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
+      <DropdownMenuContent side="top" align="start" className="max-w-80 min-w-(--radix-dropdown-menu-trigger-width)">
         <DropdownMenuLabel className="flex flex-col">
           <span className="truncate">{label}</span>
           {displayName && email && (
@@ -52,7 +52,8 @@ export function UserMenu({ email, displayName }: { email: string | null; display
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
+          {/* nowrap: Thai has no spaces to break on, so a narrow menu split words mid-syllable. */}
+          <DropdownMenuSubTrigger className="whitespace-nowrap">
             <SunMoon aria-hidden /> โหมดการแสดงผล
             <span className="ml-auto pl-3 type-caption text-muted-foreground">{THEME_LABEL[theme ?? ""] ?? ""}</span>
           </DropdownMenuSubTrigger>

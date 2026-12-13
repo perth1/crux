@@ -31,8 +31,8 @@ export function TransactionDialog({
         onOpenChange(next);
       }}
     >
-      {/* Header and footer stay put; only the fields scroll on short screens. */}
-      <DialogContent className="flex max-h-[min(90dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+      {/* Header and footer stay put; only the form body scrolls on short screens. */}
+      <DialogContent className="flex max-h-[min(90dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg [&>[data-slot=dialog-close]]:top-3">
         {open && (
           <TransactionForm
             portfolioId={portfolioId}

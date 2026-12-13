@@ -1,29 +1,44 @@
-import { ArrowLeftRight } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  ChevronRight,
+  CircleMinus,
+  CirclePlus,
+  HandCoins,
+  Receipt,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PortfolioValueChart } from "@/components/charts/PortfolioValueChart";
-import { Disclaimer } from "@/components/common/Disclaimer";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SignedChange } from "@/components/common/SignedChange";
-import { AllocationBar } from "@/components/portfolio/AllocationBar";
+import { PageHeader, ALL_PORTFOLIOS_CRUMB } from "@/components/layout/PageHeader";
+import { AllocationDonut } from "@/components/portfolio/AllocationDonut";
 import { KpiRow } from "@/components/portfolio/KpiRow";
 import { PortfolioActions } from "@/components/portfolio/PortfolioActions";
 import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ASSET_CLASS_BG } from "@/lib/assets/meta";
+import { ASSET_CLASS_BG, CURRENCY_LABEL, type AssetClass } from "@/lib/assets/meta";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { getPortfolioSummary, getSnapshots } from "@/lib/portfolio/data";
 import { getPortfolio } from "@/lib/portfolios/data";
+import { listTransactions } from "@/lib/transactions/data";
+import type { TxnType } from "@/lib/portfolio/holdings";
+import { isCashType, TXN_TYPE_LABEL } from "@/lib/transactions/schema";
+import { cashEffect } from "@/lib/transactions/view";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "ภาพรวมพอร์ต" };
 
 export default function PortfolioPage({ params }: PageProps<"/p/[id]">) {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <Suspense fallback={<HeaderSkeleton />}>
         <PortfolioHeader params={params} />
       </Suspense>
@@ -39,29 +54,36 @@ async function PortfolioHeader({ params }: Pick<PageProps<"/p/[id]">, "params">)
   const portfolio = await getPortfolio(id);
 
   return (
-    <header className="flex items-start gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h1 className="truncate type-h1">{portfolio.name}</h1>
-          {portfolio.isArchived && <Badge variant="secondary">เก็บถาวร</Badge>}
-        </div>
-        {portfolio.description && <p className="max-w-[65ch] text-muted-foreground">{portfolio.description}</p>}
-        <p className="type-caption text-muted-foreground">
-          สร้างเมื่อ <span className="num">{formatDate(portfolio.createdAt)}</span>
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <AddTransactionButton portfolioId={portfolio.id} variant="outline" />
-        <PortfolioActions portfolio={portfolio} />
-      </div>
-    </header>
+    <PageHeader
+      crumbs={[ALL_PORTFOLIOS_CRUMB]}
+      title={portfolio.name}
+      badge={portfolio.isArchived && <Badge variant="secondary">เก็บถาวร</Badge>}
+      description={
+        <>
+          {portfolio.description && <p className="max-w-[65ch]">{portfolio.description}</p>}
+          <p>
+            สร้างเมื่อ <span className="num">{formatDate(portfolio.createdAt)}</span>
+          </p>
+        </>
+      }
+      actions={
+        <>
+          <AddTransactionButton portfolioId={portfolio.id} />
+          <PortfolioActions portfolio={portfolio} />
+        </>
+      }
+    />
   );
 }
 
 async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
   const { id } = await params;
   const portfolio = await getPortfolio(id);
-  const [summary, snapshots] = await Promise.all([getPortfolioSummary(portfolio.id), getSnapshots(portfolio.id)]);
+  const [summary, snapshots, transactions] = await Promise.all([
+    getPortfolioSummary(portfolio.id),
+    getSnapshots(portfolio.id),
+    listTransactions(portfolio.id),
+  ]);
 
   if (summary.holdings.length === 0) {
     return (
@@ -75,7 +97,9 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
   }
 
   const top = summary.holdings.filter((h) => h.assetClass !== "cash").slice(0, 5);
+  const recent = transactions.slice(0, 5);
   const asOf = summary.dataAsOf ? `ราคาปิด ณ ${formatDate(summary.dataAsOf)}` : "ยังไม่มีราคาตลาด";
+  const base = `/p/${portfolio.id}`;
 
   return (
     <>
@@ -86,101 +110,190 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
         </p>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section aria-labelledby="value-title" className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="value-title" className="type-h2">
-              มูลค่าพอร์ต <span className="type-caption font-normal text-muted-foreground">(บาท)</span>
-            </h2>
-            <p className="type-caption text-muted-foreground num">{asOf}</p>
-          </div>
-          {snapshots.length >= 2 ? (
-            <PortfolioValueChart points={snapshots} />
-          ) : (
-            <p className="flex h-64 items-center justify-center rounded-md border border-dashed text-center type-caption text-muted-foreground">
-              กราฟจะแสดงเมื่อมีข้อมูลอย่างน้อย 2 วัน บันทึกรายการย้อนหลังเพื่อดูมูลค่าในอดีต
-            </p>
-          )}
-        </section>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+        <Card aria-labelledby="value-title">
+          <CardBody className="flex flex-1 flex-col pt-4">
+            {snapshots.length >= 2 ? (
+              <PortfolioValueChart points={snapshots} header={<ValueTitle asOf={asOf} />} />
+            ) : (
+              <div className="flex flex-col gap-3">
+                <ValueTitle asOf={asOf} />
+                <p className="flex h-64 items-center justify-center rounded-lg border border-dashed text-center type-caption text-muted-foreground">
+                  กราฟจะแสดงเมื่อมีข้อมูลอย่างน้อย 2 วัน บันทึกรายการย้อนหลังเพื่อดูมูลค่าในอดีต
+                </p>
+              </div>
+            )}
+          </CardBody>
+        </Card>
 
-        <section aria-labelledby="allocation-title" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="allocation-title" className="type-h2">
-              สัดส่วนสินทรัพย์
-            </h2>
-            <p className="type-caption text-muted-foreground num">{asOf}</p>
-          </div>
-          <AllocationBar slices={summary.allocation} />
-        </section>
+        <Card aria-labelledby="allocation-title">
+          <CardHeader
+            title="สัดส่วนสินทรัพย์"
+            titleId="allocation-title"
+            description="ตามประเภทสินทรัพย์ คิดเป็นเงินบาท"
+          />
+          <CardBody>
+            <AllocationDonut slices={summary.allocation} totalThb={summary.valueThb} />
+          </CardBody>
+        </Card>
       </div>
 
-      {top.length > 0 && (
-        <section aria-labelledby="top-title" className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="top-title" className="type-h2">
-              สินทรัพย์มูลค่าสูงสุด
-            </h2>
-            <Link href={`/p/${portfolio.id}/holdings`} className="type-caption text-brand hover:underline">
-              ดูสินทรัพย์ทั้งหมด
-            </Link>
-          </div>
-          <table className="w-full border-collapse text-sm">
-            <caption className="sr-only">สินทรัพย์ 5 อันดับแรกตามมูลค่า</caption>
-            <thead>
-              <tr className="border-b text-left type-label text-muted-foreground">
-                <th scope="col" className="h-row pr-4 font-medium">
-                  สินทรัพย์
-                </th>
-                <th scope="col" className="h-row pr-4 text-right font-medium">
-                  มูลค่า (บาท)
-                </th>
-                <th scope="col" className="hidden h-row pr-4 text-right font-medium sm:table-cell">
-                  กำไร/ขาดทุน (บาท)
-                </th>
-                <th scope="col" className="h-row text-right font-medium">
-                  สัดส่วน
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {top.map((h) => (
-                <tr key={h.assetId} className="border-b border-divider">
-                  <th scope="row" className="h-row pr-4 text-left font-normal">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[h.assetClass])} aria-hidden />
-                      <span className="font-medium">{h.displaySymbol}</span>
-                      <span className="truncate text-muted-foreground">{h.name}</span>
-                    </span>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+        {top.length > 0 && (
+          <Card aria-labelledby="top-title">
+            <CardHeader
+              title="สินทรัพย์มูลค่าสูงสุด"
+              titleId="top-title"
+              description={`${top.length} อันดับแรกตามมูลค่า`}
+              action={<CardLink href={`${base}/holdings`}>ดูทั้งหมด</CardLink>}
+            />
+            <table className="w-full border-collapse text-sm">
+              <caption className="sr-only">สินทรัพย์ 5 อันดับแรกตามมูลค่า</caption>
+              <thead>
+                <tr className="border-y border-divider bg-surface text-left type-label text-muted-foreground">
+                  <th scope="col" className="h-row pr-4 pl-5 font-medium">
+                    สินทรัพย์
                   </th>
-                  <td className="h-row pr-4 text-right num">{formatNumber(h.valueThb)}</td>
-                  <td className="hidden h-row pr-4 text-right sm:table-cell">
-                    {h.unrealizedThb !== null && <SignedChange value={h.unrealizedThb} kind="number" />}
-                  </td>
-                  <td className="h-row text-right num">{formatPercent(h.weight)}</td>
+                  <th scope="col" className="h-row pr-4 pl-6 text-right font-medium whitespace-nowrap">
+                    มูลค่า (บาท)
+                  </th>
+                  <th scope="col" className="hidden h-row pr-4 pl-6 text-right font-medium whitespace-nowrap sm:table-cell">
+                    กำไร/ขาดทุน (บาท)
+                  </th>
+                  <th scope="col" className="h-row pr-5 pl-6 text-right font-medium whitespace-nowrap">
+                    สัดส่วน
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+              </thead>
+              <tbody>
+                {top.map((h) => (
+                  <tr key={h.assetId} className="border-b border-divider last:border-0">
+                    {/* w-full + max-w-0: this column takes the spare width and truncates the name
+                        instead of pushing the number columns off a narrow screen. */}
+                    <th scope="row" className="w-full max-w-0 py-2.5 pr-4 pl-5 text-left font-normal">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="grid h-8 w-14 shrink-0 place-items-center rounded-md bg-surface type-micro font-semibold text-muted-foreground"
+                          aria-hidden
+                        >
+                          <span className={cn("mb-0.5 h-0.5 w-4 rounded-full", ASSET_CLASS_BG[h.assetClass])} />
+                          {ASSET_CLASS_SHORT[h.assetClass]}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="font-medium">{h.displaySymbol}</span>
+                          <span className="truncate type-caption text-muted-foreground" title={h.name}>
+                            {h.name}
+                          </span>
+                        </span>
+                      </span>
+                    </th>
+                    <td className="pr-4 pl-6 text-right font-medium whitespace-nowrap num">{formatNumber(h.valueThb)}</td>
+                    <td className="hidden pr-4 pl-6 text-right whitespace-nowrap sm:table-cell">
+                      {h.unrealizedThb !== null && <SignedChange value={h.unrealizedThb} kind="number" />}
+                    </td>
+                    <td className="pr-5 pl-6 text-right whitespace-nowrap num">{formatPercent(h.weight)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
 
-      <Disclaimer />
+        <Card aria-labelledby="recent-title" className={cn(top.length === 0 && "lg:col-span-2")}>
+          <CardHeader
+            title="รายการล่าสุด"
+            titleId="recent-title"
+            description="ความเคลื่อนไหวของเงินสดในพอร์ต"
+            action={<CardLink href={`${base}/transactions`}>ดูทั้งหมด</CardLink>}
+          />
+          <ul className="flex flex-col border-t border-divider">
+            {recent.map((t) => {
+              const Icon = TXN_ICON[t.type];
+              const cash = isCashType(t.type);
+              return (
+                <li key={t.id} className="flex items-center gap-3 border-b border-divider px-5 py-2.5 last:border-0">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground" aria-hidden>
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {TXN_TYPE_LABEL[t.type]} {cash ? CURRENCY_LABEL[t.asset.currency] : t.asset.displaySymbol}
+                    </span>
+                    <span className="type-caption text-muted-foreground num">{formatDate(t.tradedAt)}</span>
+                  </span>
+                  <span className="text-right text-sm">
+                    <SignedChange value={cashEffect(t).toString()} kind="number" />
+                    <span className="block type-caption text-muted-foreground">{CURRENCY_LABEL[t.asset.currency]}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </div>
     </>
   );
 }
 
+function ValueTitle({ asOf }: { asOf: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <h2 id="value-title" className="type-h3">
+        มูลค่าพอร์ต <span className="type-caption font-normal text-muted-foreground">(บาท)</span>
+      </h2>
+      <p className="type-caption text-muted-foreground num">{asOf}</p>
+    </div>
+  );
+}
+
+function CardLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-0.5 rounded-sm type-caption font-medium text-brand hover:underline"
+    >
+      {children}
+      <ChevronRight className="size-3.5" aria-hidden />
+    </Link>
+  );
+}
+
+const ASSET_CLASS_SHORT: Record<AssetClass, string> = {
+  th_equity: "TH",
+  us_equity: "US",
+  gold: "GOLD",
+  crypto: "CRYPTO",
+  cash: "CASH",
+};
+
+const TXN_ICON: Record<TxnType, LucideIcon> = {
+  buy: CirclePlus,
+  sell: CircleMinus,
+  dividend: HandCoins,
+  deposit: ArrowDownToLine,
+  withdraw: ArrowUpFromLine,
+  fee: Receipt,
+};
+
 function OverviewSkeleton() {
   return (
-    <div className="flex flex-col gap-8" aria-hidden>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="flex flex-col gap-5" aria-hidden>
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-surface-card shadow-card sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
+          <div key={i} className="flex flex-col gap-2 px-5 py-4">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-7 w-36" />
           </div>
         ))}
       </div>
-      <Skeleton className="h-64 w-full" />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+        <div className="h-80 rounded-xl border bg-surface-card p-5 shadow-card">
+          <Skeleton className="h-full w-full" />
+        </div>
+        <div className="h-80 rounded-xl border bg-surface-card p-5 shadow-card">
+          <Skeleton className="mx-auto size-36 rounded-full" />
+        </div>
+      </div>
     </div>
   );
 }

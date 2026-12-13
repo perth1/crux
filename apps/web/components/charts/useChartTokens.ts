@@ -17,6 +17,12 @@ export interface ChartTokens {
   benchmark: string;
   /** Asset-class colours, keyed like the --ac-* tokens (th-equity, us-equity, …). */
   classes: Record<string, string>;
+  /** Sequential scale --seq-1…5, light to strong in each theme. */
+  seq: string[];
+  /** Diverging scale --div-neg-2 … --div-mid … --div-pos-2 (for correlation). */
+  diverging: string[];
+  gain: string;
+  loss: string;
 }
 
 const CLASS_TOKENS = ["th-equity", "us-equity", "bond", "gold", "crypto", "cash"];
@@ -36,6 +42,10 @@ function read(): ChartTokens {
     font: getComputedStyle(document.body).fontFamily,
     benchmark: v("--chart-benchmark"),
     classes: Object.fromEntries(CLASS_TOKENS.map((c) => [c, v(`--ac-${c}`)])),
+    seq: [1, 2, 3, 4, 5].map((i) => v(`--seq-${i}`)),
+    diverging: ["--div-neg-2", "--div-neg-1", "--div-mid", "--div-pos-1", "--div-pos-2"].map(v),
+    gain: v("--gain"),
+    loss: v("--loss"),
   };
 }
 

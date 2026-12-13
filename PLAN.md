@@ -715,8 +715,25 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - ยังไม่ได้ทำ: rate limit ต่อผู้ใช้ (§10, `usage_counters`) — ทำใน Phase 7 พร้อม AI
 
 ### Phase 5 — Risk & Monte Carlo (สัปดาห์ 7)
-- [ ] `/v1/risk`, `/v1/montecarlo`, FanChart, Histogram, CorrelationHeatmap
-- [ ] **Acceptance:** seed เดิมได้ผลเดิม, 10,000 paths < 2 วินาที
+- [x] `/v1/risk`, `/v1/montecarlo`, FanChart, Histogram, CorrelationHeatmap
+- [x] **Acceptance:** seed เดิมได้ผลเดิม, 10,000 paths < 2 วินาที
+  - Quant: `app/quant/{risk,montecarlo}.py` + `app/api/risk.py`; โหลดราคา/แปลง THB ใช้ร่วมกับ optimizer (`app/api/market.py`)
+  - สมมติฐาน: ถือสัดส่วนปัจจุบันคงที่ (ปรับกลับทุกช่วง), เงินสดได้ risk-free rate ความผันผวน 0, asset ที่ข้อมูลไม่พอถูกตัด
+    แล้วปรับน้ำหนักที่เหลือรวมเป็น 100% (แจ้งเตือน)
+  - Risk: CAGR (geometric), vol, Sharpe, Sortino (downside เทียบ risk-free), max drawdown + วันที่ peak/trough/ฟื้นตัว,
+    historical VaR/CVaR 95% ต่อ 1 ช่วง (สัปดาห์/วัน), correlation, risk contribution (รวม = vol, share รวม = 100%);
+    test เทียบตัวเลขคำนวณมือ
+  - Monte Carlo: รายสัปดาห์เสมอ, `gbm_correlated` (log-returns ~ N(μ, Σ), Cholesky; Σ singular ใช้ eigen square root)
+    และ `bootstrap` (สุ่มสัปดาห์จริงทั้งแถว), เงินเพิ่มรายเดือน, horizon 1–20 ปี, paths 1,000–10,000 (30 ปี × 20,000 ช้าเกิน ~6 วินาที),
+    simulate ทีละช่วงเวลา (memory คงที่), fan chart ไม่เกิน 261 จุด, histogram 40 ช่อง (0.5% ปลายทั้งสองข้างรวมในช่องริม),
+    VaR/CVaR 95% และ P(ขาดทุน) เทียบเงินลงทุนรวม; ไม่ใส่ seed → สุ่ม seed ใหม่และส่งกลับมาให้ใช้ซ้ำ
+  - Tests: seed เดิม = ผลเดิม (ทั้ง 2 วิธี + ผ่าน API), Hypothesis 60 โจทย์: vol = 0 → ทุก path เท่ากันและตรงกับคำนวณมือ,
+    bootstrap อยู่ในกรอบของข้อมูลจริง, GBM ได้ vol ตามอดีต, 10,000 paths × 52 สัปดาห์ × 10 assets ~0.15 วินาที (test < 2 วินาที)
+  - หน้า `/p/[id]/risk`: คำนวณ risk ตั้งแต่โหลดหน้า (เปลี่ยนความถี่/ย้อนหลังได้), KPI, ตารางที่มาของความเสี่ยง,
+    CorrelationHeatmap (diverging tokens + ตัวเลขในช่อง), ฟอร์ม Monte Carlo, FanChart (แถบ P5–P95/P25–P75 + ค่ากลาง
+    + เงินลงทุนสะสม), DistributionHistogram (ช่องที่ต่ำกว่าเงินลงทุนรวมเป็นสี loss + เส้นประ), ปุ่ม "ใช้ seed นี้";
+    ตรวจบน local stack ทั้ง light/dark
+  - ยังไม่ได้ทำ: บันทึกผล risk/Monte Carlo ลง `analysis_runs` (enum มีแล้ว) และ k6 load test (§11)
 
 ### Phase 6 — Rebalancing Backtest (สัปดาห์ 8)
 - [ ] `/v1/backtest`, EquityCurveChart, ตารางเทียบ policy

@@ -14,6 +14,8 @@ export interface Universe {
   assets: OptimizeAsset[];
   /** Holdings left out, with the reason (no price yet, over the asset limit). */
   skipped: { symbol: string; reason: string }[];
+  /** THB value the weights are fractions of (positive values only), as an exact decimal string. */
+  totalValueThb: string;
 }
 
 /**
@@ -56,7 +58,7 @@ export function buildUniverse(holdings: HoldingView[]): Universe {
   if (hasCash) {
     assets.push({ id: CASH_KEY, symbol: "เงินสด", name: "เงินสดทุกสกุล (ไม่มีความเสี่ยง)", assetClass: "cash", currentWeight: weight(cash) });
   }
-  return { assets, skipped };
+  return { assets, skipped, totalValueThb: total.toFixed(2) };
 }
 
 const ratio = (percent: string) => new Decimal(percent).div(100).toNumber();

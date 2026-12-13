@@ -1,13 +1,13 @@
 """Optimizer endpoints (PLAN.md §6.2, §6.7): /v1/optimize and /v1/frontier."""
 
-from datetime import date, timedelta
+from datetime import date
 from typing import Annotated, Literal, Self
 
-import pandas as pd
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import get_market_data
+from app.api.market import MAX_ASSETS, AssetClass, AssetIn, load_returns
 from app.core.errors import ApiError
 from app.core.security import require_internal_key
 from app.quant.optimizer import (
@@ -20,22 +20,12 @@ from app.quant.optimizer import (
     RiskModel,
     optimize,
 )
-from app.quant.prep import Frequency, InsufficientData, SeriesIn, prepare
+from app.quant.prep import Frequency
 from app.quant.repository import MarketData
 
 router = APIRouter(prefix="/v1", tags=["optimizer"], dependencies=[Depends(require_internal_key)])
 
-AssetClass = Literal["th_equity", "us_equity", "bond", "gold", "crypto", "cash"]
-MAX_ASSETS = 30  # PLAN.md §10
-_UUID = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-_ASSET_ID = rf"({_UUID})|^{CASH_ID}$"
-
 Weight = Annotated[float, Field(ge=0, le=1)]
-
-
-class AssetIn(BaseModel):
-    asset_id: str = Field(pattern=_ASSET_ID)
-    asset_class: AssetClass
 
 
 class FrontierIn(BaseModel):
@@ -117,37 +107,7 @@ def _run(
 ) -> tuple[Result, dict[str, object]]:
     ids = [a.asset_id for a in body.assets if a.asset_id != CASH_ID]
     include_cash = len(ids) < len(body.assets)
-    if not ids:
-        raise ApiError(422, "INSUFFICIENT_DATA", "at least one non-cash asset is required")
-
-    metas = {m.id: m for m in md.assets(ids)}
-    missing = [i for i in ids if i not in metas]
-    if missing:
-        raise ApiError(422, "UNKNOWN_ASSET", f"unknown asset_id: {missing[0]}")
-
-    start = date.today() - timedelta(days=366 * body.lookback_years + 31)
-    prices = md.prices(ids, start)
-    fx_rows = md.fx(start)
-    usdthb = pd.Series(
-        [r for _, r in fx_rows], index=pd.DatetimeIndex([d for d, _ in fx_rows]), dtype=float
-    )
-    series = [
-        SeriesIn(
-            asset_id=i,
-            label=metas[i].display_symbol,
-            currency=metas[i].currency,
-            prices=pd.Series(
-                [p for _, p in prices[i]],
-                index=pd.DatetimeIndex([d for d, _ in prices[i]]),
-                dtype=float,
-            ),
-        )
-        for i in ids
-    ]
-    try:
-        prep = prepare(series, usdthb, frequency=body.frequency, lookback_years=body.lookback_years)
-    except InsufficientData as exc:
-        raise ApiError(422, "INSUFFICIENT_DATA", str(exc)) from exc
+    prep, _ = load_returns(md, ids, frequency=body.frequency, lookback_years=body.lookback_years)
 
     kept = [*prep.returns.columns, *([CASH_ID] if include_cash else [])]
     classes = {a.asset_id: a.asset_class for a in body.assets}

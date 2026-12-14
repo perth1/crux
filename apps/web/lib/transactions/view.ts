@@ -11,7 +11,7 @@ import { isCashType } from "./schema";
 export const bangkokDate = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date(iso));
 
-const trim = (d: Decimal, places: number) => d.toDecimalPlaces(places).toString();
+const trim = (d: Decimal, places: number) => d.toDecimalPlaces(places).toFixed();
 
 /** Signed cash movement in the asset's currency: what the row did to the cash balance. */
 export function cashEffect(t: TransactionRow): Decimal {
@@ -51,7 +51,7 @@ function inBaht(stored: string, toBaht: (v: string) => Decimal, toOz: (v: Decima
   const exact = toBaht(stored);
   for (let places = 0; places <= 10; places++) {
     const candidate = exact.toDecimalPlaces(places);
-    if (toOz(candidate).eq(stored)) return candidate.toString();
+    if (toOz(candidate).eq(stored)) return candidate.toFixed();
   }
   return null;
 }
@@ -61,7 +61,7 @@ function goldForm(t: TransactionRow): { unit: "oz" | "baht"; quantity: string; p
   const price = inBaht(t.price, perOzToPerBahtGold, (v) => goldPriceToPerOz(v, "baht"));
   return quantity && price
     ? { unit: "baht", quantity, price }
-    : { unit: "oz", quantity: new Decimal(t.quantity).toString(), price: new Decimal(t.price).toString() };
+    : { unit: "oz", quantity: new Decimal(t.quantity).toFixed(), price: new Decimal(t.price).toFixed() };
 }
 
 /** Form defaults for editing a stored row. */
@@ -77,7 +77,8 @@ export function toEditable(t: TransactionRow): EditableTransaction {
         assetClass: t.asset.assetClass,
         currency: t.asset.currency,
       };
-  const plain = (v: string) => new Decimal(v).toString();
+  // toFixed() with no argument never switches to exponent notation (5e-7), which the form rejects.
+  const plain = (v: string) => new Decimal(v).toFixed();
   const trade =
     t.asset.assetClass === "gold" ? goldForm(t) : { unit: "oz" as const, quantity: plain(t.quantity), price: plain(t.price) };
   return {

@@ -109,9 +109,13 @@ def build_model(
                 returns, returns_data=True, frequency=periods_per_year, risk_free_rate=rf
             )
         if risk_model == "ledoit_wolf":
+            # Shrink correlations toward their average, keep each asset's own variance. The
+            # default target (one common variance, zero correlation) is often taken whole
+            # (delta = 1) for the 2-5 asset portfolios people hold, which gives every asset
+            # the same volatility and erases diversification.
             cov = risk_models.CovarianceShrinkage(
                 returns, returns_data=True, frequency=periods_per_year
-            ).ledoit_wolf()
+            ).ledoit_wolf(shrinkage_target="constant_correlation")
         else:
             cov = risk_models.sample_cov(returns, returns_data=True, frequency=periods_per_year)
 

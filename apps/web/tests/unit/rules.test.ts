@@ -1,11 +1,15 @@
+import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 
-import type { EngineAsset } from "@/lib/portfolio/holdings";
+import { goldQuantityToOz } from "@/lib/portfolio/gold";
+import { computeHoldings, type EngineAsset } from "@/lib/portfolio/holdings";
 import {
   cashOn,
   cashShortfallMessage,
+  closeGoldPosition,
   newCashShortfall,
   newOversell,
+  oversellMessage,
   projectAutoDividends,
   type LedgerTxn,
 } from "@/lib/transactions/rules";
@@ -153,5 +157,55 @@ describe("cash on a date", () => {
     expect(cashOn([d, b, usd, later], "2026-12-02")).toEqual({ THB: "14460.24", USD: "5000" });
     expect(cashOn([d, b, usd, later], "2026-12-02", b.id)).toEqual({ THB: "50000", USD: "5000" });
     expect(cashOn([d, b, usd, later], "2026-12-05").THB).toBe("15460.24");
+  });
+});
+
+describe("oversell message and same-day order", () => {
+  it("never rounds the held amount up and says by how much the sale is over", () => {
+    const b = buy("23.65185958", "10", "2026-12-01");
+    const o = newOversell([b], [b, sell("23.6518596", "11", "2026-12-02")]);
+    expect(oversellMessage(o!, "SOFI")).toBe(
+      "ขาย SOFI เกินจำนวนที่ถืออยู่ ณ วันที่ 2 ธ.ค. 2569 (ถืออยู่ 23.65185958, เกินไป 0.00000002)",
+    );
+  });
+
+  it("orders same-day rows by instant, whatever offset the timestamp was written in", () => {
+    // from the database (UTC) vs. rebuilt on the server (+07:00): the same moment
+    const b = { ...buy("100", "35", "2026-12-01"), tradedAt: "2026-12-01T05:00:00+00:00", createdAt: "2026-12-01T01:00:00+00:00" };
+    const s = { ...sell("100", "36", "2026-12-01"), tradedAt: "2026-12-01T05:00:00+00:00", createdAt: "2026-12-01T02:00:00+00:00" };
+    const edited = { ...b, fee: "10", tradedAt: at("2026-12-01") };
+    expect(newOversell([b, s], [s, edited])).toBeNull();
+  });
+});
+
+describe("closing a gold position", () => {
+  const GOLD: EngineAsset = { id: "gold", assetClass: "gold", currency: "THB" };
+  const oz = (baht: string) => goldQuantityToOz(baht, "baht").toFixed();
+  const goldTxn = (type: "buy" | "sell", baht: string, date: string) => txn({ type, asset: GOLD, quantity: oz(baht), price: "90000" }, date);
+
+  it("sells exactly what is held when baht-weight rounding lands a hair over", () => {
+    const rows = [goldTxn("buy", "0.25", "2026-12-01"), goldTxn("buy", "0.75", "2026-12-02")];
+    const s = goldTxn("sell", "1", "2026-12-03");
+    expect(new Decimal(s.quantity).gt(new Decimal(rows[0]!.quantity).add(rows[1]!.quantity))).toBe(true);
+    const q = closeGoldPosition(rows, s);
+    expect(newOversell(rows, [...rows, { ...s, quantity: q }])).toBeNull();
+    expect(computeHoldings([...rows, { ...s, quantity: q }]).positions.get("gold")!.quantity.isZero()).toBe(true);
+  });
+
+  it("leaves no dust when selling in pieces", () => {
+    const rows = [goldTxn("buy", "1", "2026-12-01"), goldTxn("sell", "0.25", "2026-12-02")];
+    const s = goldTxn("sell", "0.75", "2026-12-03");
+    const q = closeGoldPosition(rows, s);
+    expect(computeHoldings([...rows, { ...s, quantity: q }]).positions.get("gold")!.quantity.isZero()).toBe(true);
+  });
+
+  it("keeps a real partial sale and real oversell as they are, and shows gold in baht-weight", () => {
+    const rows = [goldTxn("buy", "1", "2026-12-01")];
+    const half = goldTxn("sell", "0.5", "2026-12-02");
+    expect(closeGoldPosition(rows, half)).toBe(half.quantity);
+    const over = goldTxn("sell", "1.01", "2026-12-02");
+    expect(closeGoldPosition(rows, over)).toBe(over.quantity);
+    const o = newOversell(rows, [...rows, over]);
+    expect(oversellMessage(o!, "GOLD", "gold")).toMatch(/ถืออยู่ 1\.00 บาททองคำ \(0\.4729519186 ทรอยออนซ์\), เกินไป 0\.0047295192 ทรอยออนซ์\)$/);
   });
 });

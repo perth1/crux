@@ -398,7 +398,7 @@ create policy "read own usage" on usage_counters
 
 ### 6.2 Optimizer (`/v1/optimize`, `/v1/frontier`)
 - Expected returns: `mean_historical_return` (default), `ema_historical_return`, `capm_return`
-- Covariance: `CovarianceShrinkage(...).ledoit_wolf()` (default), `sample_cov`
+- Covariance: `CovarianceShrinkage(...).ledoit_wolf(shrinkage_target="constant_correlation")` (default — คงความผันผวนรายตัว หดเฉพาะสหสัมพันธ์), `sample_cov`
 - Objectives: `max_sharpe`, `min_volatility`, `efficient_risk(target_vol)`, `efficient_return(target_ret)`, `HRP`
 - Constraints: weight bounds ต่อ asset, `add_sector_constraints` ต่อ asset class, L2 regularization (กัน weight กระจุก)
 - Output: weights (clean), expected return, volatility, Sharpe, frontier points (50 จุด), current portfolio point

@@ -85,9 +85,14 @@ const ZERO = new Decimal(0);
 
 /** Trade order: by trade time, then by entry time for trades on the same day. */
 export function byTradeOrder(a: EngineTxn, b: EngineTxn): number {
-  return a.tradedAt === b.tradedAt
-    ? a.createdAt.localeCompare(b.createdAt)
-    : new Date(a.tradedAt).getTime() - new Date(b.tradedAt).getTime();
+  // Compare instants, not strings: the database sends "…T05:00:00+00:00" while a row built on the
+  // server reads "…T12:00:00+07:00" for the same moment.
+  return (
+    new Date(a.tradedAt).getTime() - new Date(b.tradedAt).getTime() ||
+    new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() ||
+    // same millisecond: database timestamps keep microseconds in the string
+    a.createdAt.localeCompare(b.createdAt)
+  );
 }
 
 function cashKey(currency: Currency): string {

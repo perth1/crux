@@ -147,6 +147,13 @@ describe("view helpers", () => {
     expect(toEditable(gold).values).toMatchObject({ unit: "oz", quantity: "0.5", price: "2650.1234" });
   });
 
+  it("reopens tiny amounts as plain decimals the form accepts, never 5e-7", () => {
+    const btc = row({ asset: asset({ assetClass: "crypto", currency: "USD" }), quantity: "0.0000005000", price: "95000", fee: "0.0000001000" });
+    const v = toEditable(btc).values;
+    expect(v).toMatchObject({ quantity: "0.0000005", fee: "0.0000001" });
+    expect(TransactionInput.shape.quantity.safeParse(v.quantity).success).toBe(true);
+  });
+
   it("edits a deposit as an amount in its currency", () => {
     const deposit = row({ type: "deposit", asset: asset({ assetClass: "cash", currency: "USD" }), quantity: "5000", price: "1", fee: "0", fxRateToThb: "34" });
     expect(toEditable(deposit).values).toMatchObject({ amount: "5000", currency: "USD", fx: "34", quantity: "" });

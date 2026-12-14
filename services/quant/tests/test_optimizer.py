@@ -191,7 +191,8 @@ def test_cash_is_riskless_and_kept_at_its_floor_for_max_sharpe() -> None:
         rf=0.02,
         include_cash=True,
     )
-    assert r.weights[CASH_ID] == pytest.approx(0.1, abs=1e-5)
+    # Sharpe is the same at any cash weight; the tie-break holds it at the floor to solver tolerance
+    assert r.weights[CASH_ID] == pytest.approx(0.1, abs=1e-4)
     assert r.assets[CASH_ID] == (0.02, 0.0)
     unconstrained = optimize(
         returns,
@@ -276,3 +277,28 @@ def test_ten_assets_under_one_second(objective: str) -> None:
         current_weights={i: 0.1 for i in cls},
     )
     assert time.perf_counter() - t < 1.0
+
+
+@pytest.mark.parametrize("n", [2, 3, 8])
+def test_ledoit_wolf_keeps_each_assets_own_volatility(n: int) -> None:
+    """Shrinkage acts on correlations only: per-asset volatility stays the sample one.
+
+    The constant-variance target used to be taken whole for small universes, giving every asset
+    the same volatility (GOLD 15.99% and PTT 17.31% both showed 16.63%).
+    """
+    rng = np.random.default_rng(7)
+    scales = np.linspace(0.01, 0.05, n)
+    data = rng.normal(0.002, 1.0, (261, n)) * scales
+    returns = pd.DataFrame(data, columns=[f"a{i}" for i in range(n)])
+    model = build_model(
+        returns,
+        periods_per_year=52,
+        returns_model="mean_historical",
+        risk_model="ledoit_wolf",
+        rf=0.02,
+        include_cash=False,
+    )
+    sample = returns.std().to_numpy() * np.sqrt(52)
+    shrunk = np.sqrt(np.diag(model.cov))
+    np.testing.assert_allclose(shrunk, sample, rtol=1e-6)
+    assert np.ptp(shrunk) > 0.1

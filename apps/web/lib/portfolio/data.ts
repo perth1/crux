@@ -6,6 +6,7 @@ import { cache } from "react";
 import type { AssetClass, Currency } from "@/lib/assets/meta";
 import { getClassOverrides } from "@/lib/assets/overrides";
 import { getCurrentUser } from "@/lib/auth";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 import { listCashAssets, listTransactions } from "@/lib/transactions/data";
 import { bangkokToday } from "@/lib/transactions/schema";
@@ -73,13 +74,18 @@ export interface SnapshotPoint {
 export const getSnapshots = cache(async (portfolioId: string): Promise<SnapshotPoint[]> => {
   await getCurrentUser();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("portfolio_snapshots")
-    .select("date, total_value_thb::text")
-    .eq("portfolio_id", portfolioId)
-    .order("date", { ascending: true });
-  if (error) throw new Error(`getSnapshots: ${error.message}`);
-  return (data as unknown as { date: string; total_value_thb: string }[]).map((r) => ({
+  // One row per calendar day since the first trade: past max_rows after ~2.7 years.
+  const rows = await fetchAllPages((from, to) =>
+    supabase
+      .from("portfolio_snapshots")
+      .select("date, total_value_thb::text")
+      .eq("portfolio_id", portfolioId)
+      .order("date", { ascending: true })
+      .range(from, to),
+  ).catch((err: Error) => {
+    throw new Error(`getSnapshots: ${err.message}`);
+  });
+  return (rows as unknown as { date: string; total_value_thb: string }[]).map((r) => ({
     date: r.date,
     valueThb: r.total_value_thb,
   }));

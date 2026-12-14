@@ -1,8 +1,16 @@
 import Decimal from "decimal.js";
 
-import { CURRENCY_LABEL } from "@/lib/assets/meta";
+import { CURRENCY_LABEL, type AssetClass } from "@/lib/assets/meta";
 import { formatDate, formatNumber, formatQuantity } from "@/lib/format";
-import { computeHoldings, tradeDay, type CashShortfall, type EngineTxn, type Oversell } from "@/lib/portfolio/holdings";
+import { GOLD_UNIT_LABEL, ozToBahtGold } from "@/lib/portfolio/gold";
+import {
+  byTradeOrder,
+  computeHoldings,
+  tradeDay,
+  type CashShortfall,
+  type EngineTxn,
+  type Oversell,
+} from "@/lib/portfolio/holdings";
 
 import { tradedAtOf } from "./schema";
 
@@ -70,11 +78,42 @@ export function newCashShortfall(before: readonly EngineTxn[], after: readonly E
   );
 }
 
-export function oversellMessage(o: Oversell, symbol: string): string {
+/** Stored precision of quantities (numeric(28, 10)). */
+const QTY_PLACES = 10;
+
+/**
+ * The held amount is never rounded up: "held 23.6519" next to a typed 23.6518596 reads as if the
+ * sale fits. Stocks show every stored decimal; gold shows baht-weight (the form's unit) rounded
+ * down, with the stored ounces.
+ */
+export function oversellMessage(o: Oversell, symbol: string, assetClass?: AssetClass): string {
+  const exact = (d: Decimal) => formatQuantity(d.toDecimalPlaces(QTY_PLACES, Decimal.ROUND_DOWN).toFixed(), QTY_PLACES);
+  const excess = o.sold.sub(o.held);
+  const held =
+    assetClass === "gold"
+      ? `${formatQuantity(ozToBahtGold(o.held).toDecimalPlaces(4, Decimal.ROUND_DOWN).toFixed())} ${GOLD_UNIT_LABEL.baht} ` +
+        `(${exact(o.held)} ${GOLD_UNIT_LABEL.oz})`
+      : exact(o.held);
   return (
     `ขาย ${symbol} เกินจำนวนที่ถืออยู่ ณ วันที่ ${formatDate(o.tradedAt)} ` +
-    `(ถืออยู่ ${formatQuantity(o.held.toString())})`
+    `(ถืออยู่ ${held}, เกินไป ${assetClass === "gold" ? `${exact(excess)} ${GOLD_UNIT_LABEL.oz}` : exact(excess)})`
   );
+}
+
+/** Gold sells within this many troy ounces of the position (about 0.001 baht of value) close it. */
+export const GOLD_CLOSE_TOLERANCE_OZ = new Decimal("1e-8");
+
+/**
+ * Baht-weight is converted to ounces and rounded per transaction, so selling "1 baht-weight" after
+ * buying 0.25 + 0.75 can land 1e-10 oz over (blocked) or under (leaves dust forever) the position.
+ * A gold sell that close to what is held at that moment sells exactly what is held.
+ */
+export function closeGoldPosition(rows: readonly LedgerTxn[], sell: LedgerTxn): string {
+  if (sell.type !== "sell" || sell.asset.assetClass !== "gold") return sell.quantity;
+  const before = projectAutoDividends(rows.filter((r) => r.id !== sell.id && byTradeOrder(r, sell) < 0));
+  const held = computeHoldings(before).positions.get(sell.asset.id)?.quantity ?? new Decimal(0);
+  const qty = new Decimal(sell.quantity);
+  return held.gt(0) && qty.sub(held).abs().lte(GOLD_CLOSE_TOLERANCE_OZ) ? held.toFixed() : sell.quantity;
 }
 
 export function cashShortfallMessage(s: CashShortfall): string {

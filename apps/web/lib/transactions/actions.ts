@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { listCashAssets, listTransactions, toAssetRef, type AssetRef, type TransactionRow } from "./data";
 import {
   cashShortfallMessage,
+  closeGoldPosition,
   newCashShortfall,
   newOversell,
   oversellMessage,
@@ -116,7 +117,10 @@ function ruleBroken(
 ): { field: "quantity" | "cash"; message: string } | null {
   const after = projectAutoDividends(afterRows);
   const oversell = newOversell(before, after);
-  if (oversell) return { field: "quantity", message: oversellMessage(oversell, symbols.get(oversell.assetId) ?? "") };
+  if (oversell) {
+    const assetClass = after.find((t) => t.asset.id === oversell.assetId)?.asset.assetClass;
+    return { field: "quantity", message: oversellMessage(oversell, symbols.get(oversell.assetId) ?? "", assetClass) };
+  }
   const shortfall = newCashShortfall(before, after);
   if (shortfall) return { field: "cash", message: cashShortfallMessage(shortfall) };
   return null;
@@ -234,6 +238,7 @@ export async function saveTransaction(
     createdAt: editing?.createdAt ?? new Date().toISOString(),
   };
   const others = existing.filter((t) => t.id !== editing?.id);
+  record.quantity = candidate.quantity = closeGoldPosition(others, candidate);
   const broken = ruleBroken(existing, [...others, candidate], symbolsOf(existing, asset));
   if (broken?.field === "quantity") return fail({ status: "error", fieldErrors: { quantity: broken.message } });
   if (broken) {

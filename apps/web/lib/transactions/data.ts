@@ -6,6 +6,7 @@ import type { AssetClass, Currency } from "@/lib/assets/meta";
 import { getCurrentUser } from "@/lib/auth";
 import { formatQuantity } from "@/lib/format";
 import { computeHoldings, type EngineAsset, type TxnType } from "@/lib/portfolio/holdings";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import type { LedgerTxn } from "./rules";
@@ -85,14 +86,19 @@ const toRow = (r: Row): TransactionRow => ({
 export const listTransactions = cache(async (portfolioId: string): Promise<TransactionRow[]> => {
   await getCurrentUser();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("transactions")
-    .select(SELECT)
-    .eq("portfolio_id", portfolioId)
-    .order("traded_at", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(`listTransactions: ${error.message}`);
-  return (data as unknown as Row[]).map(toRow);
+  const rows = await fetchAllPages((from, to) =>
+    supabase
+      .from("transactions")
+      .select(SELECT)
+      .eq("portfolio_id", portfolioId)
+      .order("traded_at", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  ).catch((err: Error) => {
+    throw new Error(`listTransactions: ${err.message}`);
+  });
+  return (rows as unknown as Row[]).map(toRow);
 });
 
 /** CASH-THB and CASH-USD from the catalog. */

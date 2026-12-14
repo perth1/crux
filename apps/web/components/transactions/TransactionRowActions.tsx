@@ -47,6 +47,7 @@ export function TransactionRowActions({
       const result = await deleteTransaction(portfolioId, transaction.id);
       if (result.status === "success") {
         toast.success(result.message);
+        if (result.warning) toast.warning(result.warning, { duration: 10_000 });
         setDialog(null);
       } else {
         setError(result.message ?? "ลบไม่สำเร็จ");

@@ -143,6 +143,7 @@ export function TransactionForm({
   useEffect(() => {
     if (state.status === "success") {
       toast.success(state.message);
+      if (state.warning) toast.warning(state.warning, { duration: 10_000 });
       onDone();
     }
   }, [state, onDone]);

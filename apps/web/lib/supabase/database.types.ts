@@ -139,14 +139,14 @@ isOneToOne: false
                   ]
                 },"portfolios": {
                   Row: {
-                    "created_at": string,"description": string | null,"id": string,"is_archived": boolean,"name": string,"rebalance_band": number,"user_id": string
+                    "created_at": string,"description": string | null,"id": string,"is_archived": boolean,"name": string,"rebalance_band": number,"snapshots_stale_from": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name": string,"rebalance_band"?: number,"user_id"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name": string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name"?: string,"rebalance_band"?: number,"user_id"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name"?: string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -273,7 +273,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "refresh_portfolio_snapshots":
+            "mark_snapshots_stale":
+{ Args: { "p_from": string,"p_portfolio_id": string }; Returns: undefined
+                           },
+"refresh_portfolio_snapshots":
 { Args: { "p_from"?: string,"p_portfolio_id": string }; Returns: number
                            },
 "refresh_snapshots_for_asset":

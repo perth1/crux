@@ -53,6 +53,7 @@ def api(settings: Settings, repo: MemoryRepository, provider: FakeProvider) -> I
     [
         ("post", "/ingest/daily"),
         ("post", "/ingest/backfill-all"),
+        ("post", "/ingest/rebase-adjusted"),
         ("post", "/ingest/backfill"),
         ("post", "/v1/assets/search"),
     ],
@@ -137,3 +138,11 @@ def test_backfill_unknown_is_404(api: TestClient) -> None:
 def test_backfill_rejects_odd_symbols(api: TestClient) -> None:
     res = api.post("/ingest/backfill", headers=AUTH, json={"symbol": "PTT; drop table"})
     assert res.status_code == 422
+
+
+def test_rebase_adjusted_reports_remaining(api: TestClient) -> None:
+    res = api.post("/ingest/rebase-adjusted?limit=1&offset=0", headers=AUTH)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["assets"] == 1 and "rebased" in body and body["remaining"] >= 0
+    assert api.post("/ingest/rebase-adjusted?limit=0", headers=AUTH).status_code == 422

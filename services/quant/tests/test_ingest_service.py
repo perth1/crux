@@ -3,12 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from app.data.models import FX_PAIR, Quote
+from app.data.models import FX_PAIR, PriceBar, Quote
 from app.data.provider import FX_SYMBOL
 from app.ingest.service import (
     AssetNotFoundError,
     IngestService,
     UnsupportedAssetError,
+    adjustment_moved,
     gold_to_thb,
 )
 from tests.fakes import FakeProvider, MemoryRepository, asset, bars
@@ -187,3 +188,102 @@ def test_backfill_dividends_pending() -> None:
     assert second.dividends == 1
     assert repo.refreshed_assets == [repo.assets["PTT.BK"].id]
     assert repo.assets["PTT.BK"].dividends_from == date(2026, 12, 10)
+
+
+# --- adj_close rescaling (Yahoo rewrites every earlier adj_close when a dividend goes ex) ---
+
+
+def bar(d: str, close: str, adj: str, dividend: str | None = None) -> PriceBar:
+    return PriceBar(
+        date.fromisoformat(d), Decimal(close), Decimal(adj), Decimal(dividend) if dividend else None
+    )
+
+
+def stored_ptt(adj_old: str = "95.00") -> tuple[MemoryRepository, str]:
+    """PTT backfilled: an old row (outside the daily window) and one at the window start."""
+    repo = MemoryRepository([asset("PTT.BK", "th_equity", "THB", backfilled="2016-12-12")])
+    pid = repo.assets["PTT.BK"].id
+    repo.upsert_prices(
+        pid, [bar("2025-06-02", "100.00", adj_old), bar("2026-12-02", "100.00", "100.00")], "fake"
+    )
+    return repo, pid
+
+
+def test_new_dividend_rebases_the_whole_adj_close_history_but_not_close() -> None:
+    repo, _ = stored_ptt()
+    # Yahoo after a 2.00 dividend going ex on 12-08: every earlier adj_close x 0.98
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2026-12-08", "34.00")),
+            "PTT.BK": [
+                bar("2025-06-02", "100.00", "93.10"),
+                bar("2026-12-02", "100.00", "98.00"),
+                bar("2026-12-08", "98.00", "98.00", "2.00"),
+            ],
+        }
+    )
+    report = service(repo, provider).daily()
+    assert report.rebased == 1
+    assert repo.adj("PTT.BK", "2025-06-02") == Decimal("93.10")  # outside the 10-day window
+    assert repo.adj("PTT.BK", "2026-12-02") == Decimal("98.00")
+    assert repo.price("PTT.BK", "2025-06-02") == Decimal("100.00")  # close untouched
+    assert provider.history_calls[-1] == (("PTT.BK",), date(2016, 12, 12))  # from backfilled_from
+    # the next day the dividend is known and the factors agree: no second full read
+    calls = len(provider.history_calls)
+    assert service(repo, provider).daily().rebased == 0
+    assert len(provider.history_calls) == calls + 2  # FX + the daily window only
+
+
+def test_a_moved_adjustment_factor_rebases_even_without_a_dividend_row() -> None:
+    repo, _ = stored_ptt()
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2026-12-08", "34.00")),
+            "PTT.BK": [bar("2025-06-02", "100.00", "90.00"), bar("2026-12-02", "100.00", "97.00")],
+        }
+    )
+    assert service(repo, provider).daily().rebased == 1
+    assert repo.adj("PTT.BK", "2025-06-02") == Decimal("90.00")
+
+
+def test_rounding_noise_of_a_penny_stock_is_not_a_rescale() -> None:
+    repo = MemoryRepository([asset("XYZ.BK", "th_equity", "THB", backfilled="2016-12-12")])
+    repo.upsert_prices(repo.assets["XYZ.BK"].id, [bar("2026-12-02", "0.50", "0.49")], "fake")
+    provider = FakeProvider(
+        {FX_SYMBOL: bars(("2026-12-08", "34.00")), "XYZ.BK": [bar("2026-12-02", "0.50", "0.50")]}
+    )
+    assert service(repo, provider).daily().rebased == 0
+
+
+def test_gold_and_crypto_are_never_rebased() -> None:
+    assert not adjustment_moved((Decimal("100"), Decimal("100")), bar("2026-12-02", "100", "100"))
+    repo = MemoryRepository([asset("BTC-USD", "crypto", "USD", backfilled="2016-12-12")])
+    repo.upsert_prices(repo.assets["BTC-USD"].id, [bar("2026-12-02", "100.00", "100.00")], "fake")
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2026-12-08", "34.00")),
+            "BTC-USD": [bar("2026-12-02", "100.00", "50.00")],
+        }
+    )
+    assert service(repo, provider).daily().rebased == 0
+
+
+def test_rebase_all_pages_through_equities_and_only_rewrites_stored_rows() -> None:
+    repo = MemoryRepository(
+        [
+            asset("AAPL", "us_equity", "USD", backfilled="2016-12-12"),
+            asset("GC=F", "gold", "THB", backfilled="2016-12-12"),
+            asset("PTT.BK", "th_equity", "THB", backfilled="2016-12-12"),
+        ]
+    )
+    pid = repo.assets["PTT.BK"].id
+    repo.upsert_prices(pid, [bar("2025-06-02", "100.00", "95.00")], "fake")
+    provider = FakeProvider(
+        {"PTT.BK": [bar("2025-06-02", "100.00", "93.10"), bar("2025-06-03", "101.00", "94.00")]}
+    )
+    first = service(repo, provider).rebase_all(limit=1, offset=0)  # AAPL: no data
+    assert (first.assets, first.rebased, first.remaining, first.failed) == (1, 0, 1, ["AAPL"])
+    second = service(repo, provider).rebase_all(limit=1, offset=1)
+    assert (second.rebased, second.remaining) == (1, 0)
+    assert repo.adj("PTT.BK", "2025-06-02") == Decimal("93.10")
+    assert (pid, date(2025, 6, 3)) not in repo.prices  # rebase never inserts rows

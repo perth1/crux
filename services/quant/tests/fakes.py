@@ -60,7 +60,8 @@ class FakeProvider:
 class MemoryRepository:
     def __init__(self, assets: Sequence[Asset] = ()) -> None:
         self.assets: dict[str, Asset] = {a.provider_symbol: a for a in assets}
-        self.prices: dict[tuple[str, date], tuple[Decimal, str]] = {}
+        # (close, source, adj_close)
+        self.prices: dict[tuple[str, date], tuple[Decimal, str, Decimal]] = {}
         self.fx: dict[tuple[str, date], Decimal] = {}
         self.dividends: dict[tuple[str, date], Decimal] = {}
         self.refreshed_since: list[date] = []
@@ -96,7 +97,21 @@ class MemoryRepository:
 
     def upsert_prices(self, asset_id: str, bars: Sequence[PriceBar], source: str) -> int:
         for b in bars:
-            self.prices[(asset_id, b.date)] = (b.close, source)
+            self.prices[(asset_id, b.date)] = (b.close, source, b.adj_close)
+        return len(bars)
+
+    def dividend_dates(self, asset_id: str, since: date) -> set[date]:
+        return {d for (a, d) in self.dividends if a == asset_id and d >= since}
+
+    def stored_bar(self, asset_id: str, on: date) -> tuple[Decimal, Decimal] | None:
+        row = self.prices.get((asset_id, on))
+        return (row[0], row[2]) if row else None
+
+    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+        for b in bars:
+            row = self.prices.get((asset_id, b.date))
+            if row:
+                self.prices[(asset_id, b.date)] = (row[0], row[1], b.adj_close)
         return len(bars)
 
     def upsert_fx(self, pair: str, rates: Sequence[tuple[date, Decimal]]) -> int:
@@ -141,6 +156,9 @@ class MemoryRepository:
 
     def price(self, symbol: str, d: str) -> Decimal:
         return self.prices[(self.assets[symbol].id, date.fromisoformat(d))][0]
+
+    def adj(self, symbol: str, d: str) -> Decimal:
+        return self.prices[(self.assets[symbol].id, date.fromisoformat(d))][2]
 
 
 def asset(symbol: str, cls: str, currency: str, backfilled: str | None = None) -> Asset:

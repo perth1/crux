@@ -163,6 +163,8 @@ export type TransactionFormValues = Record<
 export interface TransactionFormState {
   status: "idle" | "error" | "success";
   message?: string;
+  /** Saved, but something after the save did not finish (shown as a warning toast). */
+  warning?: string;
   fieldErrors?: Partial<Record<TransactionField, string>>;
   values?: TransactionFormValues;
 }

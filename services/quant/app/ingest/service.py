@@ -16,6 +16,9 @@ DAILY_LOOKBACK_DAYS = 10
 """Re-read the last 10 days on every run: Yahoo revises recent closes."""
 
 BACKFILL_YEARS = 10
+ROUNDING_HALF_STEP = Decimal("0.005")
+"""Prices come rounded to 2 places (yfinance rounding=True): each is off by up to half a cent."""
+ADJUSTMENT_MARGIN = Decimal("0.001")
 DIVIDEND_CLASSES = ("th_equity", "us_equity")
 """Only listed equities and ETFs pay cash dividends; gold and crypto never do."""
 FX_COVERAGE_SLACK_DAYS = 7
@@ -45,6 +48,8 @@ class IngestReport:
     snapshots: int = 0
     failed: list[str] = field(default_factory=list)
     remaining: int = 0
+    rebased: int = 0
+    """Assets whose whole adj_close history was re-read because Yahoo rescaled it."""
 
     def merge(self, other: "IngestReport") -> None:
         self.assets += other.assets
@@ -53,6 +58,25 @@ class IngestReport:
         self.fx += other.fx
         self.snapshots += other.snapshots
         self.failed.extend(other.failed)
+        self.rebased += other.rebased
+
+
+def adjustment_moved(stored: tuple[Decimal, Decimal], fetched: PriceBar) -> bool:
+    """Did Yahoo rescale adj_close for this date since it was stored?
+
+    Compares the adjustment factor adj_close / close, which a new dividend (or split) changes for
+    every earlier date. The tolerance covers the rounding of all four prices, so a penny stock's
+    rounding noise does not count as a rescale.
+    """
+    old_close, old_adj = stored
+    new_close, new_adj = fetched.close, fetched.adj_close
+    if min(old_close, old_adj, new_close, new_adj) <= 0:
+        return False
+    tol = (
+        ROUNDING_HALF_STEP * (1 / old_close + 1 / old_adj + 1 / new_close + 1 / new_adj)
+        + ADJUSTMENT_MARGIN
+    )
+    return abs((new_adj / new_close) / (old_adj / old_close) - 1) > tol
 
 
 def gold_to_thb(bars: Sequence[PriceBar], rates: Sequence[tuple[date, Decimal]]) -> list[PriceBar]:
@@ -110,6 +134,7 @@ class IngestService:
 
         tradable = [a for a in assets if a.asset_class != "cash"]
         history = self._provider.history([a.provider_symbol for a in tradable], start)
+        rescaled: list[Asset] = []
         for asset in tradable:
             bars = history.get(asset.provider_symbol, [])
             if asset.asset_class == "gold":
@@ -117,6 +142,8 @@ class IngestService:
             if not bars:
                 report.failed.append(asset.provider_symbol)
                 continue
+            if not backfill and self._history_rescaled(asset, bars):
+                rescaled.append(asset)
             source = self._gold_source if asset.asset_class == "gold" else self._provider.source
             report.prices += self._repo.upsert_prices(asset.id, bars, source)
             report.dividends += self._store_dividends(asset, bars)
@@ -126,6 +153,54 @@ class IngestService:
                 if asset.asset_class in DIVIDEND_CLASSES:
                     self._repo.mark_dividends_from(asset.id, bars[0].date)
                 report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
+        if rescaled:
+            report.merge(self.rebase_adjusted(rescaled))
+        return report
+
+    def _history_rescaled(self, asset: Asset, bars: Sequence[PriceBar]) -> bool:
+        """Yahoo rescales every earlier adj_close when a dividend goes ex (and on a split), but
+        the daily run only re-reads 10 days: without a full re-read the stored series would
+        drop by the dividend at that boundary and turn into a price-only return.
+        """
+        if asset.asset_class not in DIVIDEND_CLASSES:
+            return False
+        known = self._repo.dividend_dates(asset.id, bars[0].date)
+        if any(b.dividend is not None and b.date not in known for b in bars):
+            return True
+        stored = self._repo.stored_bar(asset.id, bars[0].date)
+        return stored is not None and adjustment_moved(stored, bars[0])
+
+    def rebase_adjusted(self, assets: Sequence[Asset]) -> IngestReport:
+        """Re-read the full history of `assets` and rewrite adj_close only.
+
+        close stays as stored: holdings and snapshots are valued on it, and after a split Yahoo
+        rewrites old closes too (splits are not modelled yet, so old snapshots must keep theirs).
+        """
+        report = IngestReport()
+        equities = [a for a in assets if a.asset_class in DIVIDEND_CLASSES]
+        if not equities:
+            return report
+        start = min((a.backfilled_from or self._backfill_start()) for a in equities)
+        history = self._provider.history([a.provider_symbol for a in equities], start)
+        for asset in equities:
+            bars = history.get(asset.provider_symbol, [])
+            if not bars:
+                report.failed.append(asset.provider_symbol)
+                continue
+            self._repo.update_adj_close(asset.id, bars)
+            report.rebased += 1
+        return report
+
+    def rebase_all(self, limit: int, offset: int) -> IngestReport:
+        """One-off repair: rebase up to `limit` equities from `offset` (catalog order).
+
+        `remaining` counts the equities after this batch; call again with offset + limit.
+        """
+        equities = [a for a in self._repo.list_assets() if a.asset_class in DIVIDEND_CLASSES]
+        batch = equities[offset : offset + limit]
+        report = self.rebase_adjusted(batch)
+        report.assets = len(batch)
+        report.remaining = max(len(equities) - offset - len(batch), 0)
         return report
 
     def _store_dividends(self, asset: Asset, bars: Sequence[PriceBar]) -> int:

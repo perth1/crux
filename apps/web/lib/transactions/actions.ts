@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 
 import { ensureAsset } from "@/lib/assets/search";
 import { getCurrentUser } from "@/lib/auth";
@@ -18,6 +17,7 @@ import {
   projectAutoDividends,
   type LedgerTxn,
 } from "./rules";
+import { refreshAfterWrite as afterWrite } from "./refresh";
 import {
   isCashType,
   TXN_TYPES,
@@ -129,12 +129,6 @@ function ruleBroken(
 const symbolsOf = (rows: readonly TransactionRow[], extra?: AssetRef) =>
   new Map([...rows.map((r) => [r.asset.id, r.asset.displaySymbol] as const), ...(extra ? [[extra.id, extra.displaySymbol] as const] : [])]);
 
-async function afterWrite(supabase: Supabase, portfolioId: string, fromDate: string) {
-  // Snapshots drive the value chart; a failed refresh is repaired by the nightly ingest.
-  await supabase.rpc("refresh_portfolio_snapshots", { p_portfolio_id: portfolioId, p_from: fromDate });
-  revalidatePath(`/p/${portfolioId}`, "layout");
-  revalidatePath("/dashboard");
-}
 
 /**
  * The generated types call numeric columns `number`, but amounts travel as decimal strings:
@@ -254,8 +248,8 @@ export async function saveTransaction(
   if (error) return fail({ status: "error", message: GENERIC_ERROR });
 
   const from = editing && dateOf(editing.tradedAt) < input.date ? dateOf(editing.tradedAt) : input.date;
-  await afterWrite(supabase, portfolioId.data, from);
-  return { status: "success", message: editing ? "บันทึกการแก้ไขแล้ว" : "บันทึกรายการแล้ว" };
+  const warning = await afterWrite(supabase, portfolioId.data, from);
+  return { status: "success", message: editing ? "บันทึกการแก้ไขแล้ว" : "บันทึกรายการแล้ว", warning };
 }
 
 export async function deleteTransaction(portfolioId: string, id: string): Promise<TransactionFormState> {
@@ -280,6 +274,6 @@ export async function deleteTransaction(portfolioId: string, id: string): Promis
   const { error } = await supabase.from("transactions").delete().eq("id", target.id).eq("portfolio_id", pid.data);
   if (error) return { status: "error", message: "ลบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
 
-  await afterWrite(supabase, pid.data, dateOf(target.tradedAt));
-  return { status: "success", message: "ลบรายการแล้ว" };
+  const warning = await afterWrite(supabase, pid.data, dateOf(target.tradedAt));
+  return { status: "success", message: "ลบรายการแล้ว", warning };
 }

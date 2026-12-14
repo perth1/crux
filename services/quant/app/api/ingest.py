@@ -31,6 +31,7 @@ class ReportOut(BaseModel):
     snapshots: int
     failed: list[str]
     remaining: int
+    rebased: int = 0
 
 
 class AssetOut(BaseModel):
@@ -94,6 +95,23 @@ def backfill_dividends(
     """10 years of dividends for up to `limit` unchecked equities; repeat while remaining > 0."""
     try:
         return _report(service.backfill_dividends_pending(limit))
+    except ProviderError as exc:
+        raise _provider_failed(exc) from exc
+
+
+@router.post("/rebase-adjusted", response_model=ReportOut)
+def rebase_adjusted(
+    service: Service,
+    limit: Annotated[int, Query(ge=1, le=50)] = 15,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+) -> ReportOut:
+    """One-off repair: re-read the full adj_close history of equities `offset`..`offset+limit`.
+
+    For history stored before the daily job detected Yahoo's rescaling; repeat with
+    offset + limit while remaining > 0.
+    """
+    try:
+        return _report(service.rebase_all(limit, offset))
     except ProviderError as exc:
         raise _provider_failed(exc) from exc
 

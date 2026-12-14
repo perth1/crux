@@ -77,6 +77,12 @@ uv run python -m app.ingest backfill-dividends
 uv run python -m app.ingest daily           # what the 06:30 cron runs
 ```
 
+The daily run re-reads 10 days, but Yahoo rescales every earlier adjusted close when a dividend
+goes ex. When the daily run sees that (a new dividend, or a moved adjustment factor), it re-reads
+that asset's full history and rewrites `adj_close` only (`close`, which values holdings, is kept).
+History stored before this check existed can be repaired once with
+`uv run python -m app.ingest rebase-adjusted`, or the `rebase-adjusted` option of the Ingest workflow.
+
 ## Database tests
 
 ```bash

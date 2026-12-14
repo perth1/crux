@@ -1,7 +1,7 @@
 """Database access for the ingest job, as the least-privileged role `crux_ingest`.
 
-That role may write assets, prices_daily, fx_daily and dividends and call the snapshot refresh
-functions (which also rebuild automatic dividend transactions);
+That role may read and write assets, prices_daily, fx_daily and dividends and call the snapshot
+refresh functions (which also rebuild automatic dividend transactions);
 it cannot read any user table (enforced in the migration and tested with pgTAP).
 """
 
@@ -33,6 +33,15 @@ class IngestRepository(Protocol):
         ...
 
     def mark_backfilled(self, asset_id: str, first_date: date) -> None: ...
+    def dividend_dates(self, asset_id: str, since: date) -> set[date]: ...
+    def stored_bar(self, asset_id: str, on: date) -> tuple[Decimal, Decimal] | None:
+        """(close, adj_close) stored for that date, if any."""
+        ...
+
+    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+        """Rewrite adj_close of rows already stored; close and missing dates are left alone."""
+        ...
+
     def refresh_snapshots_since(self, start: date) -> int: ...
     def refresh_snapshots_for_asset(self, asset_id: str) -> int: ...
 
@@ -178,6 +187,31 @@ class PostgresRepository:
             "where id = %s",
             (first_date, first_date, asset_id),
         )
+
+    def dividend_dates(self, asset_id: str, since: date) -> set[date]:
+        rows = self._conn.execute(
+            "select ex_date from public.dividends where asset_id = %s and ex_date >= %s",
+            (asset_id, since),
+        ).fetchall()
+        return {r["ex_date"] for r in rows}
+
+    def stored_bar(self, asset_id: str, on: date) -> tuple[Decimal, Decimal] | None:
+        row = self._conn.execute(
+            "select close, adj_close from public.prices_daily where asset_id = %s and date = %s",
+            (asset_id, on),
+        ).fetchone()
+        return (row["close"], row["adj_close"]) if row else None
+
+    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+        if not bars:
+            return 0
+        with self._conn.cursor() as cur:
+            cur.executemany(
+                "update public.prices_daily set adj_close = %s "
+                "where asset_id = %s and date = %s and adj_close is distinct from %s",
+                [(b.adj_close, asset_id, b.date, b.adj_close) for b in bars],
+            )
+        return len(bars)
 
     def refresh_snapshots_since(self, start: date) -> int:
         row = self._conn.execute(

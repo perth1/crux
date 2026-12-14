@@ -3,6 +3,7 @@
     uv run python -m app.ingest daily
     uv run python -m app.ingest backfill-all
     uv run python -m app.ingest backfill-dividends
+    uv run python -m app.ingest rebase-adjusted
     uv run python -m app.ingest add PTT.BK
 
 Reads DATABASE_URL (the crux_ingest role) from the environment or .env, like the service.
@@ -25,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("daily", help="last 10 days of every active asset + USDTHB")
     sub.add_parser("backfill-all", help="10 years for every asset without history")
     sub.add_parser("backfill-dividends", help="10 years of dividends for equities never checked")
+    sub.add_parser("rebase-adjusted", help="re-read the full adj_close history of every equity")
     add = sub.add_parser("add", help="add one symbol to the catalog and backfill it")
     add.add_argument("symbol")
     args = parser.parse_args(argv)
@@ -50,6 +52,15 @@ def main(argv: list[str] | None = None) -> int:
                 total.merge(round_)
                 total.remaining = round_.remaining
                 if round_.remaining == 0 or round_.assets == 0:
+                    break
+            out = asdict(total)
+        elif args.command == "rebase-adjusted":
+            total, offset = IngestReport(), 0
+            while True:
+                round_ = service.rebase_all(15, offset)
+                total.merge(round_)
+                offset += 15
+                if round_.remaining == 0:
                     break
             out = asdict(total)
         else:

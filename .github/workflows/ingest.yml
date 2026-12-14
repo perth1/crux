@@ -11,9 +11,10 @@ on:
       job:
         description: >-
           daily = last 10 days of every asset; backfill-all = 10 years for assets without history;
-          backfill-dividends = 10 years of dividends for equities never checked
+          backfill-dividends = 10 years of dividends for equities never checked;
+          rebase-adjusted = re-read the full adj_close history of every equity (one-off repair)
         type: choice
-        options: [daily, backfill-all, backfill-dividends]
+        options: [daily, backfill-all, backfill-dividends, rebase-adjusted]
         default: daily
 
 permissions:
@@ -88,4 +89,21 @@ jobs:
             fi
           done
           echo "::error::backfill did not finish in 20 rounds"
+          exit 1
+
+      - name: Rebase adjusted closes
+        if: env.SKIP != '1' && env.JOB == 'rebase-adjusted'
+        run: |
+          offset=0
+          for round in $(seq 1 100); do
+            res=$(curl -fsS --max-time 900 -X POST \
+              "${QUANT_URL%/}/ingest/rebase-adjusted?limit=15&offset=${offset}" \
+              -H "X-Internal-Key: $QUANT_INTERNAL_KEY")
+            echo "round $round: $res"
+            echo "$res" | jq -e 'has("remaining") and has("rebased")' > /dev/null \
+              || { echo "::error::unexpected response from /ingest/rebase-adjusted"; exit 1; }
+            if [ "$(echo "$res" | jq '.remaining')" -eq 0 ]; then exit 0; fi
+            offset=$((offset + 15))
+          done
+          echo "::error::rebase did not finish in 100 rounds"
           exit 1

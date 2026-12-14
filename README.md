@@ -6,7 +6,7 @@ Crux is a web app for tracking a multi-asset portfolio (Thai stocks, US stocks, 
 It includes quant tools (optimizer, rebalancing backtest, Monte Carlo risk) and an AI assistant.
 See [PLAN.md](PLAN.md) for the full spec and roadmap.
 
-> Status: **Phase 6 done — rebalancing backtest**. Next: Phase 7 (AI assistant).
+> Status: **Phase 7 done — AI assistant**. Next: Phase 8 (polish, CSV import, demo account).
 > The full README (architecture, design decisions, screenshots) comes in Phase 8.
 
 ## What works now
@@ -27,6 +27,10 @@ See [PLAN.md](PLAN.md) for the full spec and roadmap.
   bootstrap of real weeks, monthly contributions, reproducible by seed) with a fan chart and a histogram
 - Rebalancing backtest: the target mix (or the current one) held with no rebalancing, on a calendar or when it
   drifts past a band, with transaction costs; equity curves and a table of return, risk, turnover and cost
+- AI assistant (Thai, streaming): Gemini function calling over seven tools (portfolio summary, risk metrics,
+  what-if allocation change, optimizer, Monte Carlo, backtest, glossary). Figures come only from the tools,
+  already formatted; an output check replaces buy/sell/hold advice and appends the disclaimer after analysis.
+  Conversations are stored per user; 30 messages a day per user, quant tools 60 requests an hour
 
 ## Structure
 
@@ -83,10 +87,24 @@ that asset's full history and rewrites `adj_close` only (`close`, which values h
 History stored before this check existed can be repaired once with
 `uv run python -m app.ingest rebase-adjusted`, or the `rebase-adjusted` option of the Ingest workflow.
 
+## AI assistant
+
+Set `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com)) in `apps/web/.env.local`;
+`GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, whose free tier allows more requests per day than Flash).
+On the free tier Google may use prompts to improve its products, so the assistant sends only what the tools
+return (no name, email or portfolio name), and the page says so.
+
+The eval set (20 questions, 5 of them baiting for advice) runs the real model against a fixed portfolio. It is
+not part of CI (it spends free-tier quota); run it after changing the prompt or the tools:
+
+```bash
+pnpm --filter web eval:assistant    # transcripts: apps/web/tests/eval/last-run.json
+```
+
 ## Database tests
 
 ```bash
-supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends, targets, class overrides
+supabase test db              # pgTAP: RLS, holdings valued against hand calculations, auto dividends, targets, class overrides, assistant + quotas
 ```
 
 ## Checks (same as CI)

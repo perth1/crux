@@ -13,9 +13,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "eval:assistant": "vitest run --config vitest.eval.config.ts",
     "check:contrast": "node scripts/check-contrast.ts"
   },
   "dependencies": {
+    "@google/genai": "3.9.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
@@ -29,6 +31,8 @@
     "radix-ui": "^1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "zod": "^4.6.7"

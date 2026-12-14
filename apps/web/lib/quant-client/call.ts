@@ -3,6 +3,8 @@ import "server-only";
 import { z } from "zod";
 
 import { quantErrorMessage } from "@/lib/optimize/schema";
+import { createClient } from "@/lib/supabase/server";
+import { checkQuota, quotaMessage } from "@/lib/usage/quota";
 
 import { quantFetch } from "./index";
 
@@ -10,8 +12,15 @@ const GENERIC = "คำนวณไม่สำเร็จ กรุณาล�
 
 export type QuantResult<T> = { ok: true; data: T } | { ok: false; message: string };
 
-/** POSTs to a quant endpoint and validates the reply; failures come back as a Thai message. */
+/**
+ * POSTs to a quant endpoint for the signed-in user and validates the reply; failures come back as
+ * a Thai message. Each call counts against the user's hourly quant quota (PLAN.md §10); when the
+ * counter cannot be reached the call goes ahead, so a database hiccup does not block analysis.
+ */
 export async function callQuant<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<QuantResult<T>> {
+  const quota = await checkQuota(await createClient(), "quant");
+  if (quota && !quota.allowed) return { ok: false, message: quotaMessage("quant", quota) };
+
   let res: Response;
   try {
     res = await quantFetch(path, { method: "POST", body: JSON.stringify(body) });

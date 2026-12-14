@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# assistant eval transcripts (pnpm eval:assistant)
+/tests/eval/last-run.json

@@ -23,7 +23,53 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "analysis_runs": {
+            "ai_conversations": {
+                  Row: {
+                    "created_at": string,"id": string,"portfolio_id": string | null,"title": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"portfolio_id"?: string | null,"title": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"portfolio_id"?: string | null,"title"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_conversations_portfolio_id_fkey"
+      columns: ["portfolio_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_conversations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ai_messages": {
+                  Row: {
+                    "content": NonNullable<Json>,"conversation_id": string,"created_at": string,"id": string,"role": string,"tokens_in": number | null,"tokens_out": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content": NonNullable<Json>,"conversation_id": string,"created_at"?: string,"id"?: string,"role": string,"tokens_in"?: number | null,"tokens_out"?: number | null
+                  }
+                  Update: {
+                    "content"?: NonNullable<Json>,"conversation_id"?: string,"created_at"?: string,"id"?: string,"role"?: string,"tokens_in"?: number | null,"tokens_out"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_messages_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "ai_conversations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"analysis_runs": {
                   Row: {
                     "created_at": string,"data_as_of": string,"id": string,"name": string,"params": NonNullable<Json>,"portfolio_id": string,"result": NonNullable<Json>,"type": Database["public"]['Enums']["analysis_type"]
                   }
@@ -243,6 +289,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"usage_counters": {
+                  Row: {
+                    "bucket": string,"count": number,"user_id": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bucket": string,"count"?: number,"user_id": string,"window_start": string
+                  }
+                  Update: {
+                    "bucket"?: string,"count"?: number,"user_id"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "usage_counters_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -287,6 +353,11 @@ isOneToOne: false
                            },
 "set_target_allocations":
 { Args: { "p_band": number,"p_portfolio_id": string,"p_targets": Json }; Returns: undefined
+                           },
+"use_quota":
+{ Args: { "p_bucket": string,"p_consume"?: boolean }; Returns: {
+              "allowed": boolean,"quota": number,"resets_at": string,"used": number
+            }[]
                            }
           }
           Enums: {

@@ -8,7 +8,7 @@ import { getPortfolioSummary } from "@/lib/portfolio/data";
 import { getPortfolio } from "@/lib/portfolios/data";
 import { PortfolioId } from "@/lib/portfolios/schema";
 import { getProfile } from "@/lib/profile/data";
-import { quantFetch } from "@/lib/quant-client";
+import { callQuant } from "@/lib/quant-client/call";
 import { createClient } from "@/lib/supabase/server";
 
 import { buildUniverse, toQuantRequest } from "./request";
@@ -16,7 +16,6 @@ import {
   OptimizeParams,
   OptimizeView,
   QuantOptimizeOut,
-  quantErrorMessage,
   ScenarioName,
   type RunResult,
 } from "./schema";
@@ -41,24 +40,8 @@ export async function runOptimizer(portfolioId: string, input: unknown): Promise
     return { status: "error", message: "ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ" };
   }
 
-  let res: Response;
-  try {
-    res = await quantFetch("/v1/optimize", { method: "POST", body: JSON.stringify(body) });
-  } catch (err) {
-    console.error("runOptimizer: quant unreachable", err);
-    return { status: "error", message: "บริการคำนวณไม่ตอบสนอง กรุณาลองใหม่อีกครั้ง" };
-  }
-  const json: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const code = z.object({ error: z.object({ code: z.string() }) }).safeParse(json).data?.error.code;
-    if (!code || code === "VALIDATION_ERROR") console.error("runOptimizer: quant rejected", res.status, json);
-    return { status: "error", message: quantErrorMessage(code) };
-  }
-  const quant = QuantOptimizeOut.safeParse(json);
-  if (!quant.success) {
-    console.error("runOptimizer: unexpected quant response", quant.error.issues.slice(0, 3));
-    return { status: "error", message: GENERIC };
-  }
+  const quant = await callQuant("/v1/optimize", body, QuantOptimizeOut);
+  if (!quant.ok) return { status: "error", message: quant.message };
   return {
     status: "success",
     view: { params: params.data, riskFreeRate: profile.riskFreeRate, assets: assets.filter((a) => body.assets.some((b) => b.asset_id === a.id)), quant: quant.data },

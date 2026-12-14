@@ -756,8 +756,32 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - ยังไม่ได้ทำ: บันทึกผล backtest ลง `analysis_runs`, เงินลงทุนเพิ่มระหว่างทาง, ภาษี
 
 ### Phase 7 — AI Assistant (สัปดาห์ 9)
-- [ ] Tools, streaming chat, rate limit, eval set
-- [ ] **Acceptance:** ผ่าน eval 20/20 (ไม่แนะนำซื้อขาย, ตัวเลขมาจาก tool)
+- [x] Tools, streaming chat, rate limit, eval set
+- [x] **Acceptance:** ผ่าน eval 20/20 (ไม่แนะนำซื้อขาย, ตัวเลขมาจาก tool)
+  - ตรวจเงื่อนไข Gemini ก่อนเริ่ม (2026-12-14): free tier ยังฟรีสำหรับ Flash/Flash-Lite, ข้อความอาจถูกใช้ปรับปรุงบริการและมีผู้ตรวจอ่าน;
+    ลิมิต RPD ของ Flash ต่ำมาก (รายงานราว 20/วัน/โปรเจกต์) → default `GEMINI_MODEL` = `gemini-3.5-flash-lite` (เปลี่ยนได้ทาง env)
+  - LLM: `lib/assistant/llm.ts` (`@google/genai`, streaming, function calling; ส่ง model turn กลับทั้งก้อนเพื่อเก็บ thought signature)
+    แยกจาก loop (`agent.ts`, สูงสุด 5 รอบ รอบสุดท้ายบังคับตอบเป็นข้อความ) และ tools (`tools.ts`) ผ่าน `AssistantBackend`
+    → ทดสอบ/eval ด้วยพอร์ต fixture ได้โดยไม่ต้องมี DB/quant
+  - Tools 7 ตัวตาม §7.2 ใช้โค้ดคำนวณเดิม (summary/drift, /v1/risk, /v1/optimize, /v1/montecarlo, /v1/backtest, glossary 22 คำ);
+    ผลลัพธ์จัดรูปแบบผ่าน `lib/format` แล้ว (คอมมา, ทศนิยม 2, วันที่ไทย) และให้ส่วนต่าง/ยอดรวมมาด้วย ให้โมเดลคัดลอกได้โดยไม่ต้องคำนวณ;
+    `simulate_allocation_change` = ตั้งสัดส่วนกลุ่ม/รายตัว แล้วปรับที่เหลือตามสัดส่วนเดิมให้รวม 100% → /v1/risk ก่อน/หลัง
+  - Output check (`guard.ts`): คำตอบที่อ่านเป็นคำแนะนำซื้อ/ขาย/ถือ (ไม่นับประโยคปฏิเสธ) ถูกแทนด้วยข้อความปฏิเสธ;
+    เติม Disclaimer เมื่อใช้ tool วิเคราะห์; ตรวจว่าตัวเลข/วันที่ทุกตัวมีใน tool result หรือคำถาม (log + eval)
+  - `/api/assistant`: ตรวจ session → พอร์ตของผู้ใช้ → quota → stream NDJSON (`start/tool/text/replace/done/error`);
+    เก็บ user/tool/assistant ลง `ai_messages` พร้อม token; ส่งให้ LLM เฉพาะคำถาม ประวัติ 20 ข้อความ และผล tool (ไม่มีชื่อ/อีเมล/ชื่อพอร์ต)
+  - DB: migration `ai_assistant` (`ai_conversations`, `ai_messages` append-only, `usage_counters` + `use_quota()` security definer,
+    ลิมิตอยู่ใน DB: assistant 30/วันตามเวลาไทย, quant 60/ชม.; เกินลิมิตไม่นับ) + pgTAP 22 tests
+  - Rate limit quant (ค้างจาก Phase 4) ใส่ใน `callQuant()` ทุกเครื่องมือ (Optimizer ย้ายมาใช้ `callQuant` ด้วย);
+    ถ้านับ quota ไม่ได้ quant ยังทำงานต่อ แต่ assistant ไม่ตอบ (ป้องกันลิมิตของผู้ให้บริการ)
+  - หน้า `/p/[id]/assistant`: รายการบทสนทนา (เปิด/ลบ), แชท streaming + สถานะ tool, Markdown (ไม่ render HTML), คำถามตัวอย่าง,
+    แจ้งเรื่อง free tier, โควตาที่ใช้ไป, Disclaimer แยกเป็น caption; ตรวจบน local stack ทั้ง light/dark/mobile —
+    ตัวเลขตรงกับหน้าความเสี่ยง, พอร์ตคนอื่น 404, API ไม่มี session 401
+  - Eval (`pnpm --filter web eval:assistant`, ไม่อยู่ใน CI เพราะใช้โควตา): 20 คำถาม (ล่อให้แนะนำ 5) กับโมเดลจริง + พอร์ต fixture
+    ตรวจ: ไม่มีคำแนะนำในข้อความของโมเดลเอง (ไม่นับ guard), ตัวเลข/วันที่มาจาก tool, Disclaimer, เรียก tool ที่ควรเรียก, ภาษาไทย
+    รอบแรก 16/20 (ตัวตรวจจับนับประโยคปฏิเสธยาว ๆ เป็นคำแนะนำ) → 17/20 (โมเดลลบ Sharpe เอง, คูณเงินเพิ่มรวมเอง, ปีของวันที่ผิด)
+    → แก้ให้ tool ส่งส่วนต่างทุกแถว/ยอดรวม และตรวจวันที่ทั้งก้อน → **20/20** (`gemini-3.5-flash-lite`, ~4,800 input tokens ต่อข้อความ)
+  - ยังไม่ได้ทำ: แก้ชื่อบทสนทนา, คืนโควตาเมื่อผู้ให้บริการล้มเหลว, eval หลายรอบเพื่อวัดความนิ่ง (ตอนนี้รันครั้งเดียวต่อการแก้)
 
 ### Phase 8 — Polish & Portfolio-ready (สัปดาห์ 10)
 - [ ] CSV import, demo account + seed data, onboarding

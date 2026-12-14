@@ -164,7 +164,7 @@ def _weights(body: PortfolioIn, prep: Prepared) -> tuple[dict[str, float], list[
     return {i: w / total for i, w in used.items()}, notes
 
 
-def _load(
+def load_portfolio(
     body: PortfolioIn, md: MarketData, frequency: Frequency
 ) -> tuple[Prepared, dict[str, float], list[str]]:
     ids = [a.asset_id for a in body.assets if a.asset_id != CASH_ID]
@@ -190,7 +190,7 @@ def _info(prep: Prepared, weights: dict[str, float], warnings: list[str]) -> dic
 def portfolio_risk(body: RiskIn, md: Annotated[MarketData, Depends(get_market_data)]) -> RiskOut:
     """Historical return, volatility, Sharpe, Sortino, drawdown, VaR/CVaR, correlation and each
     asset's share of the portfolio's volatility."""
-    prep, weights, warnings = _load(body, md, body.frequency)
+    prep, weights, warnings = load_portfolio(body, md, body.frequency)
     r = risk_metrics(
         prep.returns, weights, rf=body.risk_free_rate, periods_per_year=prep.periods_per_year
     )
@@ -220,7 +220,7 @@ def monte_carlo(
 ) -> MonteCarloOut:
     """Percentile bands of the portfolio value over time, the spread of final values and the
     chance and size of a loss at the horizon. Always weekly (PLAN.md §6.4)."""
-    prep, weights, warnings = _load(body, md, "weekly")
+    prep, weights, warnings = load_portfolio(body, md, "weekly")
     sim = simulate(
         prep.returns,
         weights,

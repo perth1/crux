@@ -6,7 +6,7 @@ Crux is a web app for tracking a multi-asset portfolio (Thai stocks, US stocks, 
 It includes quant tools (optimizer, rebalancing backtest, Monte Carlo risk) and an AI assistant.
 See [PLAN.md](PLAN.md) for the full spec and roadmap.
 
-> Status: **Phase 5 done — risk & Monte Carlo**. Next: Phase 6 (rebalancing backtest).
+> Status: **Phase 6 done — rebalancing backtest**. Next: Phase 7 (AI assistant).
 > The full README (architecture, design decisions, screenshots) comes in Phase 8.
 
 ## What works now
@@ -25,6 +25,8 @@ See [PLAN.md](PLAN.md) for the full spec and roadmap.
 - Risk: historical CAGR, volatility, Sharpe, Sortino, max drawdown, VaR/CVaR 95%, each asset's share of the
   portfolio's volatility and a correlation heatmap; Monte Carlo of the portfolio value (correlated GBM or
   bootstrap of real weeks, monthly contributions, reproducible by seed) with a fan chart and a histogram
+- Rebalancing backtest: the target mix (or the current one) held with no rebalancing, on a calendar or when it
+  drifts past a band, with transaction costs; equity curves and a table of return, risk, turnover and cost
 
 ## Structure
 

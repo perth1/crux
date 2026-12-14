@@ -111,6 +111,32 @@ def historical_var(r: np.ndarray, confidence: float = CONFIDENCE) -> tuple[float
     return max(-q, 0.0), max(-float(tail.mean()), 0.0)
 
 
+@dataclass(frozen=True)
+class ReturnStats:
+    annual_return: float
+    volatility: float
+    sharpe: float | None
+    sortino: float | None
+    drawdown: Drawdown
+
+
+def return_stats(rp: pd.Series, *, rf: float, periods_per_year: int) -> ReturnStats:
+    """CAGR, volatility, Sharpe, Sortino (downside vs. the risk-free rate) and max drawdown of a
+    series of simple returns per period."""
+    r = rp.to_numpy()
+    ann = annualised_return(r, periods_per_year)
+    vol = float(r.std(ddof=1) * np.sqrt(periods_per_year))
+    rc = cash_return(rf, periods_per_year)
+    downside = float(np.sqrt(np.mean(np.minimum(r - rc, 0.0) ** 2)) * np.sqrt(periods_per_year))
+    return ReturnStats(
+        annual_return=ann,
+        volatility=vol,
+        sharpe=(ann - rf) / vol if vol > _TINY else None,
+        sortino=(ann - rf) / downside if downside > _TINY else None,
+        drawdown=max_drawdown(rp),
+    )
+
+
 def risk_metrics(
     returns: pd.DataFrame,
     weights: Mapping[str, float],
@@ -126,11 +152,7 @@ def risk_metrics(
     frame = frame[ids]
     rp = portfolio_returns(frame, weights)
     r = rp.to_numpy()
-
-    ann = annualised_return(r, ppy)
-    vol = float(r.std(ddof=1) * np.sqrt(ppy))
-    rc = cash_return(rf, ppy)
-    downside = float(np.sqrt(np.mean(np.minimum(r - rc, 0.0) ** 2)) * np.sqrt(ppy))
+    stats = return_stats(rp, rf=rf, periods_per_year=ppy)
     var, cvar = historical_var(r)
 
     w = np.array([weights.get(c, 0.0) for c in ids])
@@ -157,11 +179,11 @@ def risk_metrics(
     matrix = [[None if np.isnan(x) else round(float(x), 6) for x in row] for row in corr]
 
     return RiskResult(
-        annual_return=ann,
-        volatility=vol,
-        sharpe=(ann - rf) / vol if vol > _TINY else None,
-        sortino=(ann - rf) / downside if downside > _TINY else None,
-        drawdown=max_drawdown(rp),
+        annual_return=stats.annual_return,
+        volatility=stats.volatility,
+        sharpe=stats.sharpe,
+        sortino=stats.sortino,
+        drawdown=stats.drawdown,
         var=var,
         cvar=cvar,
         best_period=float(r.max()),

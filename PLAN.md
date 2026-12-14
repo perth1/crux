@@ -736,8 +736,24 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - ยังไม่ได้ทำ: บันทึกผล risk/Monte Carlo ลง `analysis_runs` (enum มีแล้ว) และ k6 load test (§11)
 
 ### Phase 6 — Rebalancing Backtest (สัปดาห์ 8)
-- [ ] `/v1/backtest`, EquityCurveChart, ตารางเทียบ policy
-- [ ] **Acceptance:** buy & hold ตรงกับการคำนวณมือ, รวม transaction cost แล้ว
+- [x] `/v1/backtest`, EquityCurveChart, ตารางเทียบ policy
+- [x] **Acceptance:** buy & hold ตรงกับการคำนวณมือ, รวม transaction cost แล้ว
+  - Quant: `app/quant/backtest.py` + `app/api/backtest.py`; ใช้ data prep และการตัด/ปรับน้ำหนักเดียวกับ `/v1/risk`;
+    สถิติ (CAGR, vol, Sharpe, Sortino, drawdown) ย้ายเป็น `return_stats()` ใน `risk.py` ใช้ร่วมกัน
+  - Policies: `none`, `calendar` (monthly/quarterly/yearly = ช่วงสุดท้ายของเดือน/ไตรมาส/ปี), `threshold` (เบี่ยงจากเป้า
+    แบบ absolute เกิน band); ไม่ซื้อขายในช่วงสุดท้าย; สูงสุด 6 policy ต่อครั้ง, ข้อมูลรายสัปดาห์ (default) หรือรายวัน
+  - Transaction cost: `cost_bps` ของมูลค่าที่ซื้อ/ขายของสินทรัพย์ที่ไม่ใช่เงินสด รวมการซื้อครั้งแรก (V0 = ทุน / (1 + c × สัดส่วน
+    non-cash)), จ่ายออกจากพอร์ต; การปรับหลังหักค่าธรรมเนียมหาด้วย fixed-point; turnover = ครึ่งหนึ่งของมูลค่าที่ซื้อขาย /
+    มูลค่าพอร์ต รวมทุกครั้ง (ไม่นับซื้อครั้งแรก) และเฉลี่ยต่อปี
+  - Tests: buy & hold + ค่าธรรมเนียม 10 bps ตรงกับคำนวณมือ (มูลค่าสุดท้าย, ต้นทุน, น้ำหนักปลายงวด, ค่างวดแรก),
+    ปรับรายไตรมาสไม่มีค่าธรรมเนียมตรงกับคำนวณมือ, threshold กว้าง = buy & hold / แคบ = รายไตรมาส,
+    ค่าธรรมเนียมในการปรับ = c × มูลค่าที่ซื้อขาย, Hypothesis: สินทรัพย์ที่ผลตอบแทนเท่ากันไม่มี policy ไหนต้องซื้อขาย
+  - หน้า `/p/[id]/backtest`: ทดสอบตั้งแต่โหลดหน้า; สัดส่วนที่ใช้ = เป้าหมายรายกลุ่มที่ตั้งไว้ (แบ่งให้สินทรัพย์ในกลุ่มตามมูลค่าที่ถือ,
+    กลุ่มที่ไม่มีสินทรัพย์ถูกตัดแล้วปรับรวม 100%) หรือสัดส่วนที่ถือตอนนี้; ทุนเริ่มต้น default = มูลค่าพอร์ต, ค่าธรรมเนียม 0.15%,
+    กรอบ threshold = band ของพอร์ต; EquityCurveChart (buy & hold เส้นประ, นโยบายอื่นต่างทั้งสีและแบบเส้น ใช้ chart tokens
+    ไม่ใช้สี asset class), ตารางเทียบ policy, ตารางสัดส่วนที่ใช้ + น้ำหนักปลายช่วงถ้าไม่ปรับ; ตรวจบน local stack ทั้ง light/dark
+  - Web: `callQuant()` ย้ายไป `lib/quant-client/call.ts` ใช้ร่วมกับหน้า risk
+  - ยังไม่ได้ทำ: บันทึกผล backtest ลง `analysis_runs`, เงินลงทุนเพิ่มระหว่างทาง, ภาษี
 
 ### Phase 7 — AI Assistant (สัปดาห์ 9)
 - [ ] Tools, streaming chat, rate limit, eval set

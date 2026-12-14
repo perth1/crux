@@ -185,14 +185,14 @@ isOneToOne: false
                   ]
                 },"portfolios": {
                   Row: {
-                    "created_at": string,"description": string | null,"id": string,"is_archived": boolean,"name": string,"rebalance_band": number,"snapshots_stale_from": string | null,"user_id": string
+                    "created_at": string,"description": string | null,"id": string,"is_archived": boolean,"is_demo": boolean,"name": string,"rebalance_band": number,"snapshots_stale_from": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name": string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"is_demo"?: boolean,"name": string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"name"?: string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_archived"?: boolean,"is_demo"?: boolean,"name"?: string,"rebalance_band"?: number,"snapshots_stale_from"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -236,6 +236,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"splits": {
+                  Row: {
+                    "asset_id": string,"denominator": number,"ex_date": string,"numerator": number,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_id": string,"denominator": number,"ex_date": string,"numerator": number,"source"?: string
+                  }
+                  Update: {
+                    "asset_id"?: string,"denominator"?: number,"ex_date"?: string,"numerator"?: number,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "splits_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"target_allocations": {
                   Row: {
@@ -339,8 +359,14 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "mark_snapshots_stale":
+            "create_demo_portfolio":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"mark_snapshots_stale":
 { Args: { "p_from": string,"p_portfolio_id": string }; Returns: undefined
+                           },
+"purge_expired_demo_users":
+{ Args: { "p_older_than"?: string }; Returns: number
                            },
 "refresh_portfolio_snapshots":
 { Args: { "p_from"?: string,"p_portfolio_id": string }; Returns: number

@@ -784,9 +784,34 @@ CI (ทุก PR): lint, typecheck, unit, pytest, build — ต้องผ่�
   - ยังไม่ได้ทำ: แก้ชื่อบทสนทนา, คืนโควตาเมื่อผู้ให้บริการล้มเหลว, eval หลายรอบเพื่อวัดความนิ่ง (ตอนนี้รันครั้งเดียวต่อการแก้)
 
 ### Phase 8 — Polish & Portfolio-ready (สัปดาห์ 10)
-- [ ] CSV import, demo account + seed data, onboarding
-- [ ] README: architecture diagram, design decisions, screenshots, ตัวเลข performance/load test
-- [ ] (Optional) GARCH volatility forecast
+- [x] CSV import, demo account + seed data, onboarding
+  - CSV (`lib/transactions/csv.ts` ล้วน ๆ + `import.ts` server action): หัวคอลัมน์ไทย/อังกฤษ, วันที่ ISO หรือ DD/MM/YYYY ทั้ง ค.ศ./พ.ศ.,
+    ตรวจทุกแถวด้วย `TransactionInput` เดียวกับฟอร์ม → ตรวจกฎบัญชีทั้งไฟล์ (ขายเกิน/เงินสดติดลบ) แล้วหาแถวที่ทำให้ผิดกฎด้วย binary search,
+    ข้ามแถวที่ซ้ำกับรายการเดิม, สัญลักษณ์ใหม่เพิ่มเข้า catalog ได้ไฟล์ละ 5 ตัว, เขียนเป็น insert เดียว (all-or-nothing);
+    หน้า `/p/[id]/transactions/import` = preview (แถวผิดอยู่บนสุด) → ยืนยัน; ส่งออก `/transactions/export` (UTF-8 BOM, กัน formula injection,
+    ไม่รวมปันผลอัตโนมัติ, ทองเป็น oz) + template; unit 14 tests (round trip ส่งออก→นำเข้า)
+  - Stock splits (ตัดสินใจ 2026-12-14: ปรับตอนอ่าน ไม่แก้รายการเดิม): ตาราง `splits` (เศษส่วนจำนวนเต็ม), views/snapshots/ปันผลอัตโนมัติ
+    แปลงจำนวนหุ้นที่ซื้อก่อนวันแตกพาร์, ingest เก็บ split จาก Yahoo และ refresh snapshots; engine TS ตรงกับ SQL; pgTAP 14 + pytest + vitest
+  - Demo (ตัดสินใจ 2026-12-14: anonymous ต่อผู้เข้าชม): ปุ่ม "ทดลองใช้ทันที" ที่หน้า login → `signInAnonymously` →
+    `create_demo_portfolio()` (security definer) สร้างพอร์ตจากราคาจริงย้อนหลัง 3 ปี (ฝาก THB/USD, หุ้นไทย 4 ตัวเป็นล็อต 100, ทอง, หุ้นสหรัฐ 3, BTC,
+    ขาย PTT ครึ่งหนึ่ง + เติม VOO กลางทาง, เป้าหมาย 30/35/15/5/15) ~400 ms; banner บัญชีทดลอง + บันทึกเป็นบัญชีถาวรด้วยอีเมล (`updateUser`, ข้อมูลอยู่ครบ);
+    assistant 5 ข้อความ/วันสำหรับ anonymous (ใน `use_quota`); ลบ anonymous ที่อายุเกิน 7 วันใน ingest daily (`purge_expired_demo_users`, ให้สิทธิ์เฉพาะ crux_ingest);
+    `portfolios.is_demo` ผู้ใช้แก้ไม่ได้; pgTAP 17 tests; ตรวจบน browser (local, production build)
+  - Seed: catalog อยู่ใน migration แล้ว; ข้อมูลตัวอย่างสร้างจากราคาจริงด้วย `create_demo_portfolio()` แทน seed ตายตัว (ใช้ได้ทั้ง local และ cloud)
+  - Onboarding: หน้าแรก (ยังไม่มีพอร์ต) เลือกสร้างพอร์ตเปล่าหรือพอร์ตตัวอย่าง; พอร์ตว่างแสดง 3 ขั้น (บันทึก/นำเข้า CSV → ตั้งเป้าหมาย → เครื่องมือ)
+- [x] README: architecture diagram, design decisions, screenshots, ตัวเลข performance/load test
+  - README ใหม่ทั้งหมด (features, mermaid architecture + ERD, design decisions 13 ข้อ, screenshots 11 ภาพจากพอร์ตตัวอย่างใน `docs/screenshots`,
+    จำนวน test, performance, run locally, deploy, limitations)
+  - `scripts/loadtest.mjs` (Node ไม่มี dependency: เข้าเป็น demo user แล้วยิงหน้า/endpoint) ผลใน `docs/performance.md`:
+    production build บน M1 — หน้า p95 < 60 ms (1 ผู้ใช้), quant p95 104–150 ms; ไม่มี error ใน 12,000+ requests
+  - หน้า risk/optimizer ไม่อยู่ในตาราง เพราะ quota 60/ชม./ผู้ใช้ทำให้ผู้ใช้ทดสอบคนเดียวโดนจำกัด → วัด quant endpoint ตรง
+- [x] (Optional) GARCH volatility forecast
+  - `app/quant/garch.py`: GARCH(1,1) MLE (SLSQP, หลายจุดเริ่ม, α+β < 1) บนผลตอบแทนรายวันของพอร์ต; ความผันผวนตอนนี้/ระยะยาว/ย้อนหลัง,
+    half-life, ค่าคาดการณ์เฉลี่ย 1 วัน–1 ปี, เส้นทาง 252 วัน; recursion ผ่าน `lfilter` (173 → 14 ms ต่อการ fit)
+  - อยู่ใน `/v1/risk` (`garch`, `garch_note` เมื่อคำนวณไม่ได้ โดยส่วนอื่นยังทำงาน); การ์ด + กราฟในหน้าความเสี่ยง พร้อมข้อความว่าไม่ใช่คำแนะนำ;
+    tests: กู้พารามิเตอร์จากข้อมูลจำลองได้, ค่าคาดการณ์กลับสู่ระดับระยะยาวแบบ monotone, หลัง shock ความผันผวนสูงกว่าระยะยาว
+- อื่น ๆ: optimizer ทนขึ้น (floor เล็กมาก snap เป็น 0, fallback SCS เมื่อ Clarabel ล้มเหลว/ผิดเงื่อนไข) — แก้ property test ที่ fail เป็นบางครั้ง
+- ก่อนเปิด repo เป็น public: ตรวจ git history ว่าไม่มี secret/ข้อมูลของที่ทำงาน แล้วค่อยเปลี่ยน visibility
 
 ---
 

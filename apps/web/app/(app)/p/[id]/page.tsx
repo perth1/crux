@@ -1,6 +1,5 @@
 import {
   ArrowDownToLine,
-  ArrowLeftRight,
   ArrowUpFromLine,
   ChevronRight,
   CircleMinus,
@@ -14,9 +13,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PortfolioValueChart } from "@/components/charts/PortfolioValueChart";
-import { EmptyState } from "@/components/common/EmptyState";
 import { SignedChange } from "@/components/common/SignedChange";
 import { PageHeader, ALL_PORTFOLIOS_CRUMB } from "@/components/layout/PageHeader";
+import { GettingStarted } from "@/components/onboarding/GettingStarted";
 import { AllocationDonut } from "@/components/portfolio/AllocationDonut";
 import { KpiRow } from "@/components/portfolio/KpiRow";
 import { PortfolioActions } from "@/components/portfolio/PortfolioActions";
@@ -57,7 +56,12 @@ async function PortfolioHeader({ params }: Pick<PageProps<"/p/[id]">, "params">)
     <PageHeader
       crumbs={[ALL_PORTFOLIOS_CRUMB]}
       title={portfolio.name}
-      badge={portfolio.isArchived && <Badge variant="secondary">เก็บถาวร</Badge>}
+      badge={
+        <>
+          {portfolio.isDemo && <Badge variant="info">ตัวอย่าง</Badge>}
+          {portfolio.isArchived && <Badge variant="secondary">เก็บถาวร</Badge>}
+        </>
+      }
       description={
         <>
           {portfolio.description && <p className="max-w-[65ch]">{portfolio.description}</p>}
@@ -85,16 +89,7 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
     listTransactions(portfolio.id),
   ]);
 
-  if (summary.holdings.length === 0) {
-    return (
-      <EmptyState
-        icon={ArrowLeftRight}
-        title="ยังไม่มีรายการในพอร์ตนี้"
-        description="บันทึกเงินฝากและรายการซื้อ แล้วมูลค่าพอร์ต สัดส่วนสินทรัพย์ และกราฟมูลค่าจะแสดงที่หน้านี้"
-        action={<AddTransactionButton portfolioId={portfolio.id} />}
-      />
-    );
-  }
+  if (summary.holdings.length === 0) return <GettingStarted portfolioId={portfolio.id} />;
 
   const top = summary.holdings.filter((h) => h.assetClass !== "cash").slice(0, 5);
   const recent = transactions.slice(0, 5);

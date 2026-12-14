@@ -49,6 +49,7 @@ def test_daily_upserts_prices_fx_and_refreshes_snapshots() -> None:
     assert repo.fx[(FX_PAIR, date(2026, 12, 11))] == Decimal("33.90")
     assert repo.refreshed_since == [date(2026, 12, 2)]  # 10-day lookback
     assert report.snapshots == 7
+    assert (report.purged, repo.purges) == (2, 1)  # expired demo users, once per run
     # daily does not mark anything as backfilled
     assert all(a.backfilled_from is None for a in repo.assets.values())
 
@@ -287,3 +288,95 @@ def test_rebase_all_pages_through_equities_and_only_rewrites_stored_rows() -> No
     assert (second.rebased, second.remaining) == (1, 0)
     assert repo.adj("PTT.BK", "2025-06-02") == Decimal("93.10")
     assert (pid, date(2025, 6, 3)) not in repo.prices  # rebase never inserts rows
+
+
+# ── stock splits ────────────────────────────────────────────────────────────
+
+
+def split_bar(d: str, close: str, ratio: tuple[int, int]) -> PriceBar:
+    return PriceBar(date.fromisoformat(d), Decimal(close), Decimal(close), split=ratio)
+
+
+def stored_nvda() -> tuple[MemoryRepository, str]:
+    """NVDA backfilled before a 10-for-1 split: closes stored in the old share units."""
+    repo = MemoryRepository([asset("NVDA", "us_equity", "USD", backfilled="2016-12-12")])
+    nid = repo.assets["NVDA"].id
+    old = [bar("2025-06-02", "1000.00", "990.00"), bar("2026-12-02", "1200.00", "1200.00")]
+    repo.upsert_prices(nid, old, "fake")
+    return repo, nid
+
+
+def test_a_new_split_restates_the_whole_close_history_and_rebuilds_snapshots() -> None:
+    repo, nid = stored_nvda()
+    # Yahoo after the split went ex on 12-08: every earlier close, in the new units
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2026-12-08", "34.00")),
+            "NVDA": [
+                bar("2025-06-02", "100.00", "99.00"),
+                bar("2026-12-02", "120.00", "120.00"),
+                split_bar("2026-12-08", "121.00", (10, 1)),
+            ],
+        }
+    )
+    report = service(repo, provider).daily()
+    assert (report.splits, report.rebased) == (1, 1)
+    assert repo.splits(nid) == {date(2026, 12, 8): (10, 1)}
+    assert repo.price("NVDA", "2025-06-02") == Decimal("100.00")  # outside the daily window
+    assert repo.adj("NVDA", "2025-06-02") == Decimal("99.00")
+    assert repo.price("NVDA", "2026-12-02") == Decimal("120.00")
+    assert repo.refreshed_assets == [nid]  # the whole history of every portfolio holding it
+    # the next day the split is known: no second full read, no rebuild
+    calls = len(provider.history_calls)
+    again = service(repo, provider).daily()
+    assert (again.splits, again.rebased) == (0, 0)
+    assert len(provider.history_calls) == calls + 2
+    assert repo.refreshed_assets == [nid]
+
+
+def test_backfill_stores_past_splits_without_an_extra_rebuild() -> None:
+    repo = MemoryRepository([asset("NVDA", "us_equity", "USD")])
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2016-12-12", "35.00")),
+            "NVDA": [bar("2021-07-19", "18.00", "18.00"), split_bar("2021-07-20", "18.50", (4, 1))],
+        }
+    )
+    report = service(repo, provider).backfill_pending(limit=5)
+    nid = repo.assets["NVDA"].id
+    assert report.splits == 1
+    assert repo.splits(nid) == {date(2021, 7, 20): (4, 1)}
+    assert repo.refreshed_assets == [nid]  # once, as for any backfill
+    assert len(provider.history_calls) == 2  # FX + the backfill: no rebase
+
+
+def test_rebase_all_stores_splits_missed_before_and_rebuilds_only_then() -> None:
+    repo, nid = stored_nvda()
+    provider = FakeProvider(
+        {
+            "NVDA": [
+                bar("2025-06-02", "100.00", "99.00"),
+                split_bar("2026-06-10", "110.00", (10, 1)),
+                bar("2026-12-02", "120.00", "120.00"),
+            ]
+        }
+    )
+    first = service(repo, provider).rebase_all(limit=5, offset=0)
+    assert (first.rebased, first.splits) == (1, 1)
+    assert repo.price("NVDA", "2025-06-02") == Decimal("100.00")
+    assert repo.refreshed_assets == [nid]
+    second = service(repo, provider).rebase_all(limit=5, offset=0)
+    assert (second.rebased, second.splits) == (1, 0)
+    assert repo.refreshed_assets == [nid]  # nothing new: no second rebuild
+
+
+def test_splits_are_stored_for_equities_only() -> None:
+    repo = MemoryRepository([asset("BTC-USD", "crypto", "USD", backfilled="2016-12-12")])
+    provider = FakeProvider(
+        {
+            FX_SYMBOL: bars(("2026-12-08", "34.00")),
+            "BTC-USD": [split_bar("2026-12-08", "100.00", (2, 1))],
+        }
+    )
+    assert service(repo, provider).daily().splits == 0
+    assert repo.split_rows == {}

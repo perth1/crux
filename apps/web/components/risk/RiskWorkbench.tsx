@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { CorrelationHeatmap } from "./CorrelationHeatmap";
 import { DistributionHistogram } from "./DistributionHistogram";
 import { FanChart } from "./FanChart";
+import { GarchChart } from "./GarchChart";
 
 const TH = "h-row px-2 font-medium whitespace-nowrap first:pl-5 last:pr-5";
 const TD = "px-2 py-1.5 whitespace-nowrap first:pl-5 last:pr-5";
@@ -134,6 +135,7 @@ function RiskSection({
       </Card>
 
       {view && <RiskContribution view={view} />}
+      {view && (view.quant.garch || view.quant.garch_note) && <GarchForecast view={view} />}
       {view && view.quant.correlation.ids.length >= 2 && <Correlation view={view} />}
       {view && <Warnings assets={view.assets} warnings={view.quant.warnings} excluded={view.quant.excluded} />}
     </>
@@ -277,6 +279,74 @@ function RiskContribution({ view }: { view: RiskView }) {
           </tbody>
         </table>
       </div>
+    </Card>
+  );
+}
+
+const HORIZON_LABEL: Record<number, string> = {
+  1: "วันทำการถัดไป",
+  5: "1 สัปดาห์",
+  21: "1 เดือน",
+  63: "3 เดือน",
+  126: "6 เดือน",
+  252: "1 ปี",
+};
+
+function GarchForecast({ view }: { view: RiskView }) {
+  const g = view.quant.garch;
+  return (
+    <Card aria-labelledby="garch-title">
+      <CardHeader
+        titleId="garch-title"
+        title="พยากรณ์ความผันผวน (GARCH)"
+        description="โมเดล GARCH(1,1) ประมาณจากผลตอบแทนรายวันของพอร์ต ให้น้ำหนักกับช่วงล่าสุดมากกว่าค่าเฉลี่ยย้อนหลัง จึงบอกได้ว่าความผันผวนตอนนี้สูงหรือต่ำกว่าปกติ และคาดว่าจะกลับสู่ระดับระยะยาวเร็วแค่ไหน"
+      />
+      {!g ? (
+        <p className="px-5 pb-4 text-sm text-muted-foreground">{view.quant.garch_note}</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-1 gap-px border-t bg-divider sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label="ความผันผวนตอนนี้ (ต่อปี)" value={formatPercent(g.current_vol)} note="ค่าคาดการณ์ของวันทำการถัดไป" />
+            <Kpi label="ระดับระยะยาว (ต่อปี)" value={formatPercent(g.long_run_vol)} note="ระดับที่โมเดลคาดว่าจะกลับไปหา" />
+            <Kpi
+              label="ความผันผวนย้อนหลัง (ต่อปี)"
+              value={formatPercent(g.sample_vol)}
+              note={<>ส่วนเบี่ยงเบนมาตรฐานรายวัน <span className="num">{formatNumber(g.observations, 0)}</span> วัน</>}
+            />
+            <Kpi
+              label="ครึ่งชีวิตของแรงกระแทก"
+              value={g.half_life_days === null ? "—" : `${formatNumber(g.half_life_days, 0)} วัน`}
+              note={
+                <>
+                  α <span className="num">{formatNumber(g.alpha, 3)}</span>, β <span className="num">{formatNumber(g.beta, 3)}</span>,
+                  α+β <span className="num">{formatNumber(g.persistence, 3)}</span>
+                </>
+              }
+            />
+          </dl>
+          <div className="grid gap-6 border-t px-5 pt-4 pb-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+            <GarchChart garch={g} />
+            <table className="self-start type-body">
+              <caption className="pb-2 text-left type-caption text-muted-foreground">
+                ความผันผวนเฉลี่ยที่คาดไว้ (ต่อปี) ตลอดช่วง
+              </caption>
+              <tbody className="divide-y">
+                {g.horizons.map((h) => (
+                  <tr key={h.days} className="h-row">
+                    <th scope="row" className="pr-4 text-left font-normal">
+                      {HORIZON_LABEL[h.days] ?? `${formatNumber(h.days, 0)} วัน`}
+                    </th>
+                    <td className="num text-right">{formatPercent(h.vol)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t px-5 py-3 type-caption text-muted-foreground">
+            ค่าคาดการณ์มาจากโมเดลสถิติบนข้อมูลในอดีต ไม่ใช่การรับประกันความผันผวนในอนาคต และไม่ใช่คำแนะนำในการลงทุน
+          </p>
+        </>
+      )}
     </Card>
   );
 }

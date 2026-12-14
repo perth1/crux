@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DemoButton } from "@/components/onboarding/DemoButton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { LoginForm } from "./LoginForm";
@@ -30,6 +31,19 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <Suspense fallback={<Skeleton className="h-44 w-full" />}>
         <LoginFormWithParams searchParams={searchParams} />
       </Suspense>
+
+      <section aria-labelledby="demo" className="flex flex-col gap-2 rounded-lg border bg-surface p-4">
+        <h2 id="demo" className="type-h3">
+          ยังไม่อยากสมัคร?
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          ทดลองกับพอร์ตตัวอย่างที่ซื้อขายด้วยราคาจริงย้อนหลัง 3 ปี ใช้ได้ทุกเครื่องมือ ข้อมูลเป็นของคุณคนเดียวและถูกลบเองใน 7 วัน
+          (บันทึกเป็นบัญชีถาวรด้วยอีเมลได้ภายหลัง)
+        </p>
+        <DemoButton variant="secondary" size="lg" className="w-full">
+          ทดลองใช้ทันที ไม่ต้องสมัคร
+        </DemoButton>
+      </section>
 
       <p className="border-t pt-4 type-caption text-muted-foreground">
         การเข้าสู่ระบบถือว่ายอมรับการเก็บอีเมลเพื่อยืนยันตัวตนเท่านั้น ลบบัญชีและข้อมูลทั้งหมดได้ทุกเมื่อที่หน้าตั้งค่า

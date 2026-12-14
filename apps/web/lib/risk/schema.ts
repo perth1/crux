@@ -62,6 +62,22 @@ const DataInfo = {
   warnings: z.array(z.string()).max(50),
 };
 
+const QuantGarch = z.object({
+  omega: z.number(),
+  alpha: z.number(),
+  beta: z.number(),
+  persistence: z.number(),
+  half_life_days: z.number().nullable(),
+  long_run_vol: z.number(),
+  current_vol: z.number(),
+  sample_vol: z.number(),
+  horizons: z.array(z.object({ days: z.number().int(), vol: z.number() })).max(10),
+  path: z.array(z.number()).max(260),
+  history: z.array(z.object({ date: z.string(), vol: z.number() })).max(260),
+  observations: z.number().int(),
+});
+export type QuantGarch = z.infer<typeof QuantGarch>;
+
 /** What /v1/risk returns. Ratios are fractions; var95/cvar95 are one-period losses (positive). */
 export const QuantRiskOut = z.object({
   ...DataInfo,
@@ -96,6 +112,9 @@ export const QuantRiskOut = z.object({
     ids: z.array(z.string()).max(30),
     matrix: z.array(z.array(z.number().nullable()).max(30)).max(30),
   }),
+  /** GARCH(1,1) on daily portfolio returns; volatilities annualised. Optional for older quant builds. */
+  garch: QuantGarch.nullable().optional(),
+  garch_note: z.string().nullable().optional(),
 });
 export type QuantRiskOut = z.infer<typeof QuantRiskOut>;
 

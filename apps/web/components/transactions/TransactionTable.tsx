@@ -5,7 +5,7 @@ import { ASSET_CLASS_BG, CURRENCY_LABEL, priceDecimals, quantityDecimals } from 
 import { formatDate, formatNumber, formatQuantity, formatSignedChange } from "@/lib/format";
 import type { TransactionRow } from "@/lib/transactions/data";
 import { isCashType, TXN_TYPE_LABEL, TXN_TYPES } from "@/lib/transactions/schema";
-import { cashEffect, displayAmounts, toEditable } from "@/lib/transactions/view";
+import { cashEffect, displayAmounts, splitUnits, toEditable } from "@/lib/transactions/view";
 import { cn } from "@/lib/utils";
 
 import { TransactionRowActions } from "./TransactionRowActions";
@@ -62,6 +62,7 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
             const blank = cash || (dividend && !perShare);
             const editable = !t.isAuto && (TXN_TYPES as readonly string[]).includes(t.type);
             const shown = displayAmounts(t);
+            const units = splitUnits(t);
             const effect = formatSignedChange(cashEffect(t).toString());
             const currency = CURRENCY_LABEL[t.asset.currency];
             const unit = t.asset.assetClass === "gold" ? " บาททองคำ" : "";
@@ -88,7 +89,17 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
                         หักภาษี ณ ที่จ่าย <span className="num">{formatNumber(taxOf(t).toString())}</span> {currency}
                       </span>
                     ) : (
-                      t.note && <span className="truncate text-muted-foreground">{t.note}</span>
+                      (units || t.note) && (
+                        <span className="truncate text-muted-foreground">
+                          {units && (
+                            <span title="หุ้นแตกพาร์หลังวันที่ซื้อขาย: ยอดถือนับเป็นหน่วยปัจจุบัน ส่วนเงินที่จ่ายหรือได้รับไม่เปลี่ยน">
+                              หลังแตกพาร์ <span className="num">{formatQuantity(units, quantityDecimals(t.asset.assetClass))}</span> หุ้น
+                            </span>
+                          )}
+                          {units && t.note && " · "}
+                          {t.note}
+                        </span>
+                      )
                     )}
                   </span>
                 </td>

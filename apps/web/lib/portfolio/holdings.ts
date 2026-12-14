@@ -13,10 +13,20 @@ export type AssetClass = "th_equity" | "us_equity" | "bond" | "gold" | "crypto" 
 export type TxnType = "buy" | "sell" | "dividend" | "deposit" | "withdraw" | "fee";
 export type Currency = "THB" | "USD";
 
+/** A stock split: `numerator` new shares for every `denominator` old ones (10-for-1 = 10 / 1). */
+export interface SplitEvent {
+  /** Bangkok calendar day the split went ex, YYYY-MM-DD. */
+  exDate: string;
+  numerator: number;
+  denominator: number;
+}
+
 export interface EngineAsset {
   id: string;
   assetClass: AssetClass;
   currency: Currency;
+  /** Splits of this asset, any order. Absent or empty for assets that never split. */
+  splits?: readonly SplitEvent[];
 }
 
 export interface EngineTxn {
@@ -93,6 +103,28 @@ export function byTradeOrder(a: EngineTxn, b: EngineTxn): number {
     // same millisecond: database timestamps keep microseconds in the string
     a.createdAt.localeCompare(b.createdAt)
   );
+}
+
+/**
+ * Shares of a buy or sell in today's units: transactions keep the units of their trade date, while
+ * prices (Yahoo) are restated after every split. A trade on the ex-date is already in new units.
+ * Same conversion and rounding as the database views (stock_splits migration). The cash amount of
+ * a trade (quantity × price as entered) never changes.
+ */
+export function unitsOf(t: Pick<EngineTxn, "quantity" | "tradedAt" | "asset">): Decimal {
+  const qty = new Decimal(t.quantity);
+  const splits = t.asset.splits;
+  if (!splits || splits.length === 0) return qty;
+  const day = tradeDay(t.tradedAt);
+  let num = new Decimal(1);
+  let den = new Decimal(1);
+  for (const s of splits) {
+    if (s.exDate > day) {
+      num = num.mul(s.numerator);
+      den = den.mul(s.denominator);
+    }
+  }
+  return num.eq(den) ? qty : qty.mul(num).div(den).toDecimalPlaces(10, Decimal.ROUND_HALF_UP);
 }
 
 function cashKey(currency: Currency): string {
@@ -179,7 +211,7 @@ export function computeHoldings(
       case "buy": {
         const p = position(t.asset);
         const gross = qty.mul(price).add(fee);
-        p.quantity = p.quantity.add(qty);
+        p.quantity = p.quantity.add(unitsOf(t));
         p.costNative = p.costNative.add(gross);
         p.costThb = p.costThb.add(gross.mul(fx));
         moveCash(t.asset.currency, gross.neg());
@@ -187,22 +219,23 @@ export function computeHoldings(
       }
       case "sell": {
         const p = position(t.asset);
-        if (qty.gt(p.quantity)) {
+        const units = unitsOf(t);
+        if (units.gt(p.quantity)) {
           oversells.push({
             transactionId: t.id,
             assetId: t.asset.id,
             tradedAt: t.tradedAt,
             held: p.quantity,
-            sold: qty,
+            sold: units,
           });
         }
-        const share = p.quantity.isZero() ? ZERO : Decimal.min(qty.div(p.quantity), 1);
+        const share = p.quantity.isZero() ? ZERO : Decimal.min(units.div(p.quantity), 1);
         const costThbOut = p.costThb.mul(share);
         const costNativeOut = p.costNative.mul(share);
         const proceeds = qty.mul(price).sub(fee);
         const gain = proceeds.mul(fx).sub(costThbOut);
 
-        p.quantity = p.quantity.sub(qty);
+        p.quantity = p.quantity.sub(units);
         p.costThb = p.costThb.sub(costThbOut);
         p.costNative = p.costNative.sub(costNativeOut);
         if (p.quantity.lte(0)) {

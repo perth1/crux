@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DemoBanner } from "@/components/onboarding/DemoBanner";
 import { getCurrentUser } from "@/lib/auth";
 import { listPortfolios } from "@/lib/portfolios/data";
 
@@ -43,7 +44,7 @@ function SidebarContents() {
 /** Reads the session, so it streams in behind <Suspense>; the rest of the shell stays static. */
 async function AccountMenu() {
   const user = await getCurrentUser();
-  return <UserMenu email={user.email} displayName={user.displayName} />;
+  return <UserMenu email={user.email} displayName={user.displayName ?? (user.isAnonymous ? "บัญชีทดลอง" : null)} />;
 }
 
 /** Profile at the foot of the sidebar (desktop and the mobile sheet). */
@@ -91,6 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <PortfolioSwitcherLoader />
           </Suspense>
         </header>
+
+        <Suspense fallback={null}>
+          <DemoBanner />
+        </Suspense>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 pt-6 pb-10 outline-none lg:px-8">
           {children}

@@ -278,7 +278,7 @@ export function AssistantChat({ portfolioId, conversations, conversation, quota:
             <span>
               {quota
                 ? `วันนี้ใช้ไป ${formatNumber(quota.used, 0)} จาก ${formatNumber(quota.quota, 0)} ข้อความ`
-                : "จำกัด 30 ข้อความต่อวัน"}
+                : "จำกัดจำนวนข้อความต่อวัน"}
             </span>
             {input.length > MAX_MESSAGE_CHARS * 0.8 && (
               <span className="num">

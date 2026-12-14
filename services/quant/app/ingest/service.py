@@ -49,7 +49,11 @@ class IngestReport:
     failed: list[str] = field(default_factory=list)
     remaining: int = 0
     rebased: int = 0
-    """Assets whose whole adj_close history was re-read because Yahoo rescaled it."""
+    """Assets whose whole price history was re-read because Yahoo rescaled it."""
+    splits: int = 0
+    """Splits stored that were new or changed."""
+    purged: int = 0
+    """Expired demo (anonymous) users deleted by the daily run."""
 
     def merge(self, other: "IngestReport") -> None:
         self.assets += other.assets
@@ -59,6 +63,7 @@ class IngestReport:
         self.snapshots += other.snapshots
         self.failed.extend(other.failed)
         self.rebased += other.rebased
+        self.splits += other.splits
 
 
 def adjustment_moved(stored: tuple[Decimal, Decimal], fetched: PriceBar) -> bool:
@@ -135,6 +140,7 @@ class IngestService:
         tradable = [a for a in assets if a.asset_class != "cash"]
         history = self._provider.history([a.provider_symbol for a in tradable], start)
         rescaled: list[Asset] = []
+        resplit: list[Asset] = []
         for asset in tradable:
             bars = history.get(asset.provider_symbol, [])
             if asset.asset_class == "gold":
@@ -147,6 +153,14 @@ class IngestService:
             source = self._gold_source if asset.asset_class == "gold" else self._provider.source
             report.prices += self._repo.upsert_prices(asset.id, bars, source)
             report.dividends += self._store_dividends(asset, bars)
+            new_splits = self._store_splits(asset, bars)
+            report.splits += new_splits
+            if new_splits and not backfill:
+                # Yahoo restated every earlier close and dividend in the new share units: the
+                # whole stored history must follow, then every portfolio holding it.
+                resplit.append(asset)
+                if asset not in rescaled:
+                    rescaled.append(asset)
             report.assets += 1
             if backfill:
                 self._repo.mark_backfilled(asset.id, bars[0].date)
@@ -155,10 +169,12 @@ class IngestService:
                 report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
         if rescaled:
             report.merge(self.rebase_adjusted(rescaled))
+        for asset in resplit:
+            report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
         return report
 
     def _history_rescaled(self, asset: Asset, bars: Sequence[PriceBar]) -> bool:
-        """Yahoo rescales every earlier adj_close when a dividend goes ex (and on a split), but
+        """Yahoo rescales every earlier adj_close when a dividend goes ex, but
         the daily run only re-reads 10 days: without a full re-read the stored series would
         drop by the dividend at that boundary and turn into a price-only return.
         """
@@ -171,10 +187,13 @@ class IngestService:
         return stored is not None and adjustment_moved(stored, bars[0])
 
     def rebase_adjusted(self, assets: Sequence[Asset]) -> IngestReport:
-        """Re-read the full history of `assets` and rewrite adj_close only.
+        """Re-read the full history of `assets` and bring the stored rows in line with it.
 
-        close stays as stored: holdings and snapshots are valued on it, and after a split Yahoo
-        rewrites old closes too (splits are not modelled yet, so old snapshots must keep theirs).
+        Rewrites close and adj_close of the rows already stored (never adds rows), the dividends
+        and the splits. After a split Yahoo restates every earlier close and dividend in the new
+        share units; transactions are converted with the splits table (see the stock_splits
+        migration), so stored closes must be in today's units too. A split seen here for the first
+        time (the one-off repair) rebuilds the snapshots of every portfolio holding the asset.
         """
         report = IngestReport()
         equities = [a for a in assets if a.asset_class in DIVIDEND_CLASSES]
@@ -187,7 +206,12 @@ class IngestService:
             if not bars:
                 report.failed.append(asset.provider_symbol)
                 continue
-            self._repo.update_adj_close(asset.id, bars)
+            self._repo.rewrite_prices(asset.id, bars)
+            self._store_dividends(asset, bars)  # restated amounts: rewrites, not new dividends
+            new_splits = self._store_splits(asset, bars)
+            report.splits += new_splits
+            if new_splits:
+                report.snapshots += self._repo.refresh_snapshots_for_asset(asset.id)
             report.rebased += 1
         return report
 
@@ -203,6 +227,17 @@ class IngestService:
         report.remaining = max(len(equities) - offset - len(batch), 0)
         return report
 
+    def _store_splits(self, asset: Asset, bars: Sequence[PriceBar]) -> int:
+        """Store the splits in `bars` that are new or changed; returns how many."""
+        if asset.asset_class not in DIVIDEND_CLASSES:
+            return 0
+        fetched = {b.date: b.split for b in bars if b.split is not None}
+        if not fetched:
+            return 0
+        stored = self._repo.splits(asset.id)
+        changed = [(d, r[0], r[1]) for d, r in sorted(fetched.items()) if stored.get(d) != r]
+        return self._repo.upsert_splits(asset.id, changed, self._provider.source)
+
     def _store_dividends(self, asset: Asset, bars: Sequence[PriceBar]) -> int:
         if asset.asset_class not in DIVIDEND_CLASSES:
             return 0
@@ -211,8 +246,11 @@ class IngestService:
 
     def daily(self) -> IngestReport:
         start = self._today() - timedelta(days=DAILY_LOOKBACK_DAYS)
+        # Before the refresh: no point rebuilding snapshots of portfolios about to be deleted.
+        purged = self._repo.purge_expired_demo_users()
         report = self._ingest(self._repo.list_assets(), start, backfill=False)
         report.snapshots = self._repo.refresh_snapshots_since(start)
+        report.purged = purged
         return report
 
     def _backfill_start(self) -> date:

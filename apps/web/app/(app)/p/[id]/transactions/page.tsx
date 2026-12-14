@@ -1,11 +1,13 @@
-import { ArrowLeftRight, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, Download, FileUp, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader, portfolioCrumbs } from "@/components/layout/PageHeader";
 import { AddTransactionButton } from "@/components/transactions/TransactionDialog";
 import { TransactionTable } from "@/components/transactions/TransactionTable";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPortfolio } from "@/lib/portfolios/data";
 import { getCashWarning, listTransactions } from "@/lib/transactions/data";
@@ -32,7 +34,25 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
         title="รายการซื้อขาย"
-        actions={rows.length > 0 && <AddTransactionButton portfolioId={portfolio.id} />}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href={`/p/${portfolio.id}/transactions/import`}>
+                <FileUp aria-hidden /> นำเข้า CSV
+              </Link>
+            </Button>
+            {rows.length > 0 && (
+              <>
+                <Button variant="outline" asChild>
+                  <a href={`/p/${portfolio.id}/transactions/export`} download>
+                    <Download aria-hidden /> ส่งออก CSV
+                  </a>
+                </Button>
+                <AddTransactionButton portfolioId={portfolio.id} />
+              </>
+            )}
+          </>
+        }
       />
 
       {cashWarning && (
@@ -51,7 +71,7 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
         <EmptyState
           icon={ArrowLeftRight}
           title="ยังไม่มีรายการในพอร์ตนี้"
-          description="เริ่มจากบันทึกเงินฝาก แล้วบันทึกรายการซื้อ ระบบจะหักเงินสดและคำนวณมูลค่าพอร์ตเป็นเงินบาทให้"
+          description="เริ่มจากบันทึกเงินฝาก แล้วบันทึกรายการซื้อ หรือนำเข้าประวัติทั้งหมดจากไฟล์ CSV ระบบจะหักเงินสดและคำนวณมูลค่าพอร์ตเป็นเงินบาทให้"
           action={<AddTransactionButton portfolioId={portfolio.id} />}
         />
       ) : (

@@ -1,7 +1,7 @@
 """Database access for the ingest job, as the least-privileged role `crux_ingest`.
 
-That role may read and write assets, prices_daily, fx_daily and dividends and call the snapshot
-refresh functions (which also rebuild automatic dividend transactions);
+That role may read and write assets, prices_daily, fx_daily, dividends and splits and call the
+snapshot refresh functions (which also rebuild automatic dividend transactions);
 it cannot read any user table (enforced in the migration and tested with pgTAP).
 """
 
@@ -38,12 +38,20 @@ class IngestRepository(Protocol):
         """(close, adj_close) stored for that date, if any."""
         ...
 
-    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
-        """Rewrite adj_close of rows already stored; close and missing dates are left alone."""
+    def rewrite_prices(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+        """Rewrite close and adj_close of rows already stored; missing dates are left alone."""
         ...
+
+    def splits(self, asset_id: str) -> dict[date, tuple[int, int]]: ...
+    def upsert_splits(
+        self, asset_id: str, rows: Sequence[tuple[date, int, int]], source: str
+    ) -> int: ...
 
     def refresh_snapshots_since(self, start: date) -> int: ...
     def refresh_snapshots_for_asset(self, asset_id: str) -> int: ...
+    def purge_expired_demo_users(self) -> int:
+        """Delete anonymous (demo) users older than seven days, with their portfolios."""
+        ...
 
 
 _ASSET_COLUMNS = (
@@ -202,16 +210,43 @@ class PostgresRepository:
         ).fetchone()
         return (row["close"], row["adj_close"]) if row else None
 
-    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+    def rewrite_prices(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
         if not bars:
             return 0
         with self._conn.cursor() as cur:
             cur.executemany(
-                "update public.prices_daily set adj_close = %s "
-                "where asset_id = %s and date = %s and adj_close is distinct from %s",
-                [(b.adj_close, asset_id, b.date, b.adj_close) for b in bars],
+                "update public.prices_daily set close = %(close)s, adj_close = %(adj)s "
+                "where asset_id = %(id)s and date = %(date)s "
+                "and (close, adj_close) is distinct from (%(close)s, %(adj)s)",
+                [
+                    {"close": b.close, "adj": b.adj_close, "id": asset_id, "date": b.date}
+                    for b in bars
+                ],
             )
         return len(bars)
+
+    def splits(self, asset_id: str) -> dict[date, tuple[int, int]]:
+        rows = self._conn.execute(
+            "select ex_date, numerator, denominator from public.splits where asset_id = %s",
+            (asset_id,),
+        ).fetchall()
+        return {r["ex_date"]: (r["numerator"], r["denominator"]) for r in rows}
+
+    def upsert_splits(
+        self, asset_id: str, rows: Sequence[tuple[date, int, int]], source: str
+    ) -> int:
+        if not rows:
+            return 0
+        with self._conn.cursor() as cur:
+            cur.executemany(
+                "insert into public.splits (asset_id, ex_date, numerator, denominator, source) "
+                "values (%s, %s, %s, %s, %s) "
+                "on conflict (asset_id, ex_date) do update set "
+                "numerator = excluded.numerator, denominator = excluded.denominator, "
+                "source = excluded.source",
+                [(asset_id, d, n, dn, source) for d, n, dn in rows],
+            )
+        return len(rows)
 
     def refresh_snapshots_since(self, start: date) -> int:
         row = self._conn.execute(
@@ -223,4 +258,8 @@ class PostgresRepository:
         row = self._conn.execute(
             "select public.refresh_snapshots_for_asset(%s) as n", (asset_id,)
         ).fetchone()
+        return int(row["n"]) if row else 0
+
+    def purge_expired_demo_users(self) -> int:
+        row = self._conn.execute("select public.purge_expired_demo_users() as n").fetchone()
         return int(row["n"]) if row else 0

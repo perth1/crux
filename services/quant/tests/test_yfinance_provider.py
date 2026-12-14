@@ -189,3 +189,26 @@ def test_history_reads_dividends(monkeypatch: pytest.MonkeyPatch) -> None:
     out = yfp.YFinanceProvider(sleep=lambda _: None).history(["PTT.BK"], date(2026, 10, 1))
     assert [b.dividend for b in out["PTT.BK"]] == [None, Decimal("1.4")]
     assert calls[0]["actions"] is True
+
+
+def test_to_split() -> None:
+    assert yfp.to_split(10.0) == (10, 1)
+    assert yfp.to_split(0.333333) == (1, 3)  # 1-for-3 reverse split as Yahoo sends it
+    assert yfp.to_split(1.5) == (3, 2)
+    assert yfp.to_split(0.0) is None
+    assert yfp.to_split(1.0) is None
+    assert yfp.to_split(float("nan")) is None
+    assert yfp.to_split(None) is None
+
+
+def test_history_reads_splits(monkeypatch: pytest.MonkeyPatch) -> None:
+    index = pd.DatetimeIndex(["2024-06-07", "2024-06-10"], name="Date")
+    columns = pd.MultiIndex.from_product(
+        [["NVDA"], ["Close", "Adj Close", "Dividends", "Stock Splits"]]
+    )
+    frame = pd.DataFrame(
+        [[120.88, 120.86, 0.0, 0.0], [121.79, 121.77, 0.0, 10.0]], index=index, columns=columns
+    )
+    monkeypatch.setattr("app.data.yfinance_provider.yf.download", lambda *a, **k: frame)
+    out = yfp.YFinanceProvider(sleep=lambda _: None).history(["NVDA"], date(2024, 6, 1))
+    assert [b.split for b in out["NVDA"]] == [None, (10, 1)]

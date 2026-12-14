@@ -17,18 +17,28 @@ export interface PortfolioSummary {
   name: string;
   description: string | null;
   isArchived: boolean;
+  /** The sample portfolio built by create_demo_portfolio(). */
+  isDemo: boolean;
   createdAt: string;
 }
 
-const COLUMNS = "id, name, description, is_archived, created_at";
+const COLUMNS = "id, name, description, is_archived, is_demo, created_at";
 
-type Row = { id: string; name: string; description: string | null; is_archived: boolean; created_at: string };
+type Row = {
+  id: string;
+  name: string;
+  description: string | null;
+  is_archived: boolean;
+  is_demo: boolean;
+  created_at: string;
+};
 
 const toSummary = (r: Row): PortfolioSummary => ({
   id: r.id,
   name: r.name,
   description: r.description,
   isArchived: r.is_archived,
+  isDemo: r.is_demo,
   createdAt: r.created_at,
 });
 

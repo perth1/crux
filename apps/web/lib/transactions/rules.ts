@@ -7,6 +7,7 @@ import {
   byTradeOrder,
   computeHoldings,
   tradeDay,
+  unitsOf,
   type CashShortfall,
   type EngineTxn,
   type Oversell,
@@ -43,7 +44,7 @@ export function projectAutoDividends<T extends LedgerTxn>(rows: readonly T[]): T
     const exDay = tradeDay(r.tradedAt);
     const shares = trades
       .filter((t) => t.asset.id === r.asset.id && tradeDay(t.tradedAt) < exDay)
-      .reduce((sum, t) => (t.type === "buy" ? sum.add(t.quantity) : sum.sub(t.quantity)), new Decimal(0));
+      .reduce((sum, t) => (t.type === "buy" ? sum.add(unitsOf(t)) : sum.sub(unitsOf(t))), new Decimal(0));
     if (shares.lte(0)) continue;
     const held = new Decimal(r.quantity);
     if (shares.eq(held) || held.isZero()) {

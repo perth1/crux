@@ -29,10 +29,17 @@ CASH_ID = "cash"
 """Pseudo-asset for the portfolio's cash: return = risk-free rate, volatility 0 (PLAN.md §6.1)."""
 FRONTIER_POINTS = 50
 TOL = 1e-6
+MAX_VIOLATION = 1e-4
+"""A solver answer that breaks a constraint by more than this is reported as a failure."""
+MIN_EXCESS_RETURN = 1e-4
+"""Max Sharpe needs an allowed portfolio expected to beat the risk-free rate by 0.01% a year: below
+that the homogenised problem (scaled by 1 / excess) is too ill-conditioned to solve reliably."""
 SCALE = 1e3
 """Variance terms are multiplied by this inside the solver: portfolio variances near zero (cash)
 otherwise fall inside the solver's absolute tolerance and the weights come back slightly off."""
 _SOLVER = cp.CLARABEL
+_FALLBACK = cp.SCS
+_FALLBACK_OPTIONS = {"eps_abs": 1e-9, "eps_rel": 1e-9, "max_iters": 100_000}
 
 
 class OptimizeError(Exception):
@@ -149,28 +156,65 @@ def _check_feasible(model: Model, c: Constraints) -> None:
 def _constraints(
     model: Model, c: Constraints, w: cp.Variable, k: cp.Expression | float = 1.0
 ) -> list[cp.Constraint]:
-    """sum(w) = k and every bound scaled by k (k = 1 except in the max-Sharpe reformulation)."""
+    """sum(w) = k and every bound scaled by k (k = 1 except in the max-Sharpe reformulation).
+
+    _check_feasible lets a bound miss by up to TOL; floors are snapped here so the solver agrees,
+    e.g. an asset floor of 0.0001% inside a class capped at 0% (otherwise "infeasible", or a stall
+    on the degenerate problem). Ceilings stay exact, so the weights still add up to 100%.
+    """
     lo = np.array([c.bounds_of(i)[0] for i in model.ids])
     hi = np.array([c.bounds_of(i)[1] for i in model.ids])
+    lo = np.where(lo <= TOL, 0.0, np.minimum(lo, hi))
     cons: list[cp.Constraint] = [cp.sum(w) == k, w >= k * lo, w <= k * hi]
     for cls, (clo, chi) in c.class_bounds.items():
         mask = np.array([1.0 if c.asset_class.get(i) == cls else 0.0 for i in model.ids])
         if mask.any():
-            cons += [mask @ w >= k * clo, mask @ w <= k * chi]
+            floor = 0.0 if clo <= TOL else min(clo, chi)
+            cons += [mask @ w >= k * floor, mask @ w <= k * chi]
         elif clo > TOL:
             raise OptimizeError("INFEASIBLE_CONSTRAINTS", f"no asset in class {cls}")
     return cons
 
 
 def _solve(problem: cp.Problem) -> None:
+    """Clarabel first; SCS (slower, first-order) when Clarabel fails, stalls, calls the problem
+    infeasible or returns a point that breaks a constraint by more than TOL: it can do each on
+    ill-conditioned problems (a zero-variance cash column pinned at 0%, a Sharpe homogenised by a
+    small excess return). _check_feasible has already ruled out bounds that cannot be met. When
+    neither is exact, the point that breaks the constraints least is kept."""
+    error: cp.error.SolverError | None = None
+    best: tuple[float, str, dict[cp.Variable, object]] | None = None
+    for solver, options in ((_SOLVER, {}), (_FALLBACK, _FALLBACK_OPTIONS)):
+        try:
+            problem.solve(solver=solver, **options)
+        except cp.error.SolverError as exc:
+            error = exc
+            continue
+        if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
+            continue
+        violation = _max_violation(problem)
+        if best is None or violation < best[0]:
+            best = (violation, problem.status, {v: v.value for v in problem.variables()})
+        if violation <= TOL:
+            break
+    if best is not None:
+        for var, value in best[2].items():
+            var.value = value
+        if best[0] > MAX_VIOLATION:
+            raise OptimizeError("SOLVER_FAILED", "the optimizer did not reach an exact answer")
+        return
+    if problem.status in (cp.INFEASIBLE, cp.INFEASIBLE_INACCURATE):
+        raise OptimizeError("INFEASIBLE_CONSTRAINTS", "no portfolio satisfies the constraints")
+    if problem.status is None:
+        raise OptimizeError("SOLVER_FAILED", "the optimizer did not converge") from error
+    raise OptimizeError("SOLVER_FAILED", f"optimizer status: {problem.status}")
+
+
+def _max_violation(problem: cp.Problem) -> float:
     try:
-        problem.solve(solver=_SOLVER)
-    except cp.error.SolverError as exc:
-        raise OptimizeError("SOLVER_FAILED", "the optimizer did not converge") from exc
-    if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
-        if problem.status in (cp.INFEASIBLE, cp.INFEASIBLE_INACCURATE):
-            raise OptimizeError("INFEASIBLE_CONSTRAINTS", "no portfolio satisfies the constraints")
-        raise OptimizeError("SOLVER_FAILED", f"optimizer status: {problem.status}")
+        return max((float(np.max(con.violation())) for con in problem.constraints), default=0.0)
+    except ValueError:  # no value (the solver returned none)
+        return float("inf")
 
 
 def _risk(model: Model, w: cp.Expression) -> cp.Expression:
@@ -218,7 +262,7 @@ def solve(
         # Sharpe is defined only if some allowed portfolio beats the risk-free rate.
         best = cp.Problem(cp.Maximize(excess @ w), _constraints(model, c, w))
         _solve(best)
-        if best.value is None or best.value <= TOL:
+        if best.value is None or best.value <= MIN_EXCESS_RETURN:
             raise OptimizeError(
                 "NO_POSITIVE_EXCESS_RETURN",
                 "no portfolio allowed by the constraints is expected to beat the risk-free rate",

@@ -10,6 +10,8 @@ export interface CurrentUser {
   id: string;
   email: string | null;
   displayName: string | null;
+  /** A demo account (Supabase anonymous sign-in): purged after seven days unless saved. */
+  isAnonymous: boolean;
 }
 
 /**
@@ -34,5 +36,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
     displayName: profile?.display_name ?? null,
+    isAnonymous: claims.is_anonymous === true,
   };
 });

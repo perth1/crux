@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { DemoButton } from "@/components/onboarding/DemoButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { listPortfolios } from "@/lib/portfolios/data";
@@ -35,6 +36,20 @@ async function Onboarding() {
         </p>
       </div>
       <OnboardingForm />
+      <div className="flex items-center gap-3 type-caption text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        หรือ
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-muted-foreground">
+          อยากเห็นภาพก่อน? สร้างพอร์ตตัวอย่างที่ซื้อขายด้วยราคาจริงย้อนหลัง 3 ปี ลองทุกเครื่องมือแล้วลบทิ้งได้ทุกเมื่อ
+          ส่วนประวัติจากที่อื่นนำเข้าด้วยไฟล์ CSV ได้หลังสร้างพอร์ต
+        </p>
+        <DemoButton variant="outline" size="lg">
+          ใช้พอร์ตตัวอย่าง
+        </DemoButton>
+      </div>
     </>
   );
 }

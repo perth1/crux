@@ -113,3 +113,27 @@ def test_only_cash_is_insufficient(api: TestClient) -> None:
 def test_needs_the_internal_key(api: TestClient) -> None:
     assert api.post("/v1/risk", json=portfolio()).status_code in (401, 403)
     assert api.post("/v1/montecarlo", json=portfolio(initial_value=1)).status_code in (401, 403)
+
+
+def test_risk_includes_a_garch_forecast(api: TestClient) -> None:
+    body = api.post("/v1/risk", json=portfolio(), headers=AUTH).json()
+    g = body["garch"]
+    assert body["frequency"] == "weekly"  # GARCH still runs on daily returns
+    assert body["garch_note"] is None
+    assert g["alpha"] >= 0 and g["beta"] >= 0 and g["persistence"] < 1
+    assert [h["days"] for h in g["horizons"]] == [1, 5, 21, 63, 126, 252]
+    assert len(g["path"]) == 252 and g["path"][0] == pytest.approx(g["current_vol"], rel=1e-4)
+    assert 0 < len(g["history"]) <= 252
+
+
+def test_risk_reports_why_garch_is_missing(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(_: object) -> None:
+        raise ValueError("GARCH fit did not converge")
+
+    monkeypatch.setattr("app.api.risk.fit_garch", fail)
+    body = api.post("/v1/risk", json=portfolio(), headers=AUTH).json()
+    assert body["garch"] is None
+    assert body["garch_note"] == "พยากรณ์ GARCH ไม่ได้: GARCH fit did not converge"
+    assert body["metrics"]["volatility"] > 0  # the rest of the report is unaffected

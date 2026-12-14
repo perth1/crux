@@ -32,6 +32,8 @@ class ReportOut(BaseModel):
     failed: list[str]
     remaining: int
     rebased: int = 0
+    splits: int = 0
+    purged: int = 0
 
 
 class AssetOut(BaseModel):

@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -19,6 +20,8 @@ from app.data.provider import ProviderError
 from app.data.ttl_cache import TTLCache
 
 BATCH_SIZE = 25
+MAX_SPLIT_DENOMINATOR = 1000
+"""Yahoo sends a split as a float (1-for-3 is 0.333333): read it back as the nearest fraction."""
 
 
 def to_decimal(value: object) -> Decimal | None:
@@ -30,6 +33,17 @@ def to_decimal(value: object) -> Decimal | None:
     return Decimal(repr(float(value)))
 
 
+def to_split(value: object) -> tuple[int, int] | None:
+    """A provider split ratio as (new shares, old shares), or None for no split (0, 1 or NaN)."""
+    ratio = to_decimal(value)
+    if ratio is None:
+        return None
+    frac = Fraction(ratio).limit_denominator(MAX_SPLIT_DENOMINATOR)
+    if frac.numerator <= 0 or frac == 1:
+        return None
+    return frac.numerator, frac.denominator
+
+
 def _bars(frame: Any, symbol: str) -> list[PriceBar]:
     try:
         sub = frame[symbol]
@@ -38,6 +52,7 @@ def _bars(frame: Any, symbol: str) -> list[PriceBar]:
     if not {"Close", "Adj Close"} <= set(sub.columns):
         return []
     has_dividends = "Dividends" in sub.columns
+    has_splits = "Stock Splits" in sub.columns
     bars: list[PriceBar] = []
     for index, row in sub.iterrows():
         close = to_decimal(row["Close"])
@@ -45,8 +60,15 @@ def _bars(frame: Any, symbol: str) -> list[PriceBar]:
         if close is None:
             continue
         dividend = to_decimal(row["Dividends"]) if has_dividends else None
+        split = to_split(row["Stock Splits"]) if has_splits else None
         bars.append(
-            PriceBar(date=index.date(), close=close, adj_close=adj or close, dividend=dividend)
+            PriceBar(
+                date=index.date(),
+                close=close,
+                adj_close=adj or close,
+                dividend=dividend,
+                split=split,
+            )
         )
     bars.sort(key=lambda b: b.date)
     return bars
@@ -115,7 +137,7 @@ class YFinanceProvider:
                     batch,
                     start=start.isoformat(),
                     auto_adjust=False,
-                    actions=True,  # the Dividends column, read into PriceBar.dividend
+                    actions=True,  # Dividends and Stock Splits, read into PriceBar
                     rounding=True,
                     group_by="ticker",
                     multi_level_index=True,

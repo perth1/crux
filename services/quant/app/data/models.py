@@ -19,6 +19,8 @@ class PriceBar:
     adj_close: Decimal
     dividend: Decimal | None = None
     """Cash dividend per share going ex on this date (asset currency, before tax), if any."""
+    split: tuple[int, int] | None = None
+    """Stock split going ex on this date as (new shares, old shares): 10-for-1 is (10, 1)."""
 
 
 @dataclass(frozen=True, slots=True)

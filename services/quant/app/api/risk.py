@@ -7,6 +7,7 @@ its history in THB. Assets without enough history are left out and the rest re-w
 from datetime import date
 from typing import Annotated, Literal, Self
 
+import pandas as pd
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 
@@ -14,6 +15,7 @@ from app.api.deps import get_market_data
 from app.api.market import MAX_ASSETS, AssetIn, load_returns
 from app.core.errors import ApiError
 from app.core.security import require_internal_key
+from app.quant.garch import fit_garch
 from app.quant.montecarlo import (
     PERCENTILES,
     Method,
@@ -24,7 +26,7 @@ from app.quant.montecarlo import (
 from app.quant.optimizer import CASH_ID
 from app.quant.prep import Frequency, Prepared
 from app.quant.repository import MarketData
-from app.quant.risk import risk_metrics
+from app.quant.risk import portfolio_returns, risk_metrics, with_cash
 
 router = APIRouter(prefix="/v1", tags=["risk"], dependencies=[Depends(require_internal_key)])
 
@@ -107,10 +109,41 @@ class DataInfo(BaseModel):
     warnings: list[str]
 
 
+class GarchPoint(BaseModel):
+    date: date
+    vol: float
+
+
+class GarchHorizon(BaseModel):
+    days: int
+    vol: float
+
+
+class GarchOut(BaseModel):
+    """GARCH(1,1) on the portfolio's daily returns; volatilities annualised."""
+
+    omega: float
+    alpha: float
+    beta: float
+    persistence: float
+    half_life_days: float | None
+    long_run_vol: float
+    current_vol: float
+    sample_vol: float
+    horizons: list[GarchHorizon]
+    path: list[float]
+    """Expected volatility of each of the next 252 trading days."""
+    history: list[GarchPoint]
+    """Fitted volatility over the last year."""
+    observations: int
+
+
 class RiskOut(DataInfo):
     metrics: Metrics
     assets: dict[str, AssetRiskOut]
     correlation: Correlation
+    garch: GarchOut | None = None
+    garch_note: str | None = None
 
 
 class FanPoint(BaseModel):
@@ -210,8 +243,45 @@ def portfolio_risk(body: RiskIn, md: Annotated[MarketData, Depends(get_market_da
             },
             "assets": {i: a.__dict__ for i, a in r.assets.items()},
             "correlation": {"ids": r.correlation_ids, "matrix": r.correlation},
+            **_garch(body, md, prep, weights),
         }
     )
+
+
+GARCH_HISTORY_DAYS = 252
+
+
+def _garch(
+    body: RiskIn, md: MarketData, prep: Prepared, weights: dict[str, float]
+) -> dict[str, object]:
+    """GARCH needs daily returns whatever frequency the rest of the report uses."""
+    try:
+        if prep.frequency != "daily":
+            prep, weights, _ = load_portfolio(body, md, "daily")
+        frame = with_cash(prep.returns, body.risk_free_rate, prep.periods_per_year)
+        rp = portfolio_returns(frame[[c for c in frame.columns if c in weights]], weights)
+        g = fit_garch(rp.to_numpy())
+    except (ApiError, ValueError) as exc:
+        return {"garch": None, "garch_note": f"พยากรณ์ GARCH ไม่ได้: {exc}"}
+    dates = [pd.Timestamp(d).date() for d in rp.index]
+    tail = slice(-GARCH_HISTORY_DAYS, None)
+    return {
+        "garch": {
+            **{k: getattr(g, k) for k in ("omega", "alpha", "beta", "persistence")},
+            "half_life_days": g.half_life_days,
+            "long_run_vol": g.long_run_vol,
+            "current_vol": g.current_vol,
+            "sample_vol": g.sample_vol,
+            "horizons": [{"days": h, "vol": v} for h, v in g.horizons],
+            "path": [round(v, 6) for v in g.path],
+            "history": [
+                {"date": d, "vol": round(v, 6)}
+                for d, v in zip(dates[tail], g.history[tail], strict=True)
+            ],
+            "observations": g.observations,
+        },
+        "garch_note": None,
+    }
 
 
 @router.post("/montecarlo", response_model=MonteCarloOut)

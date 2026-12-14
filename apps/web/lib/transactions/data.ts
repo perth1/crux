@@ -23,6 +23,10 @@ export interface TransactionRow extends LedgerTxn {
   note: string | null;
 }
 
+/** An asset row with its split history (embedded through splits.asset_id). */
+export const ASSET_COLUMNS =
+  "id, provider_symbol, display_symbol, name, asset_class, currency, splits(ex_date, numerator, denominator)";
+
 /**
  * numeric columns are read as text: PostgREST would otherwise send them as JSON numbers and
  * numeric(28, 10) values would pass through a float.
@@ -30,7 +34,7 @@ export interface TransactionRow extends LedgerTxn {
 const SELECT =
   "id, portfolio_id, type, quantity::text, price::text, fee::text, amount::text, " +
   "fx_rate_to_thb::text, traded_at, created_at, note, is_auto, " +
-  "asset:assets!inner(id, provider_symbol, display_symbol, name, asset_class, currency)";
+  `asset:assets!inner(${ASSET_COLUMNS})`;
 
 type AssetDb = {
   id: string;
@@ -39,6 +43,7 @@ type AssetDb = {
   name: string;
   asset_class: AssetClass;
   currency: string;
+  splits?: { ex_date: string; numerator: number; denominator: number }[] | null;
 };
 
 export const toAssetRef = (a: AssetDb): AssetRef => ({
@@ -48,6 +53,9 @@ export const toAssetRef = (a: AssetDb): AssetRef => ({
   name: a.name,
   assetClass: a.asset_class,
   currency: a.currency as Currency,
+  ...(a.splits?.length
+    ? { splits: a.splits.map((s) => ({ exDate: s.ex_date, numerator: s.numerator, denominator: s.denominator })) }
+    : {}),
 });
 
 type Row = {

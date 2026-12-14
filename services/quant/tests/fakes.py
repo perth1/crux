@@ -64,8 +64,10 @@ class MemoryRepository:
         self.prices: dict[tuple[str, date], tuple[Decimal, str, Decimal]] = {}
         self.fx: dict[tuple[str, date], Decimal] = {}
         self.dividends: dict[tuple[str, date], Decimal] = {}
+        self.split_rows: dict[tuple[str, date], tuple[int, int]] = {}
         self.refreshed_since: list[date] = []
         self.refreshed_assets: list[str] = []
+        self.purges = 0
 
     def list_assets(
         self, *, only_unbackfilled: bool = False, only_without_dividends: bool = False
@@ -107,12 +109,22 @@ class MemoryRepository:
         row = self.prices.get((asset_id, on))
         return (row[0], row[2]) if row else None
 
-    def update_adj_close(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
+    def rewrite_prices(self, asset_id: str, bars: Sequence[PriceBar]) -> int:
         for b in bars:
             row = self.prices.get((asset_id, b.date))
             if row:
-                self.prices[(asset_id, b.date)] = (row[0], row[1], b.adj_close)
+                self.prices[(asset_id, b.date)] = (b.close, row[1], b.adj_close)
         return len(bars)
+
+    def splits(self, asset_id: str) -> dict[date, tuple[int, int]]:
+        return {d: r for (a, d), r in self.split_rows.items() if a == asset_id}
+
+    def upsert_splits(
+        self, asset_id: str, rows: Sequence[tuple[date, int, int]], source: str
+    ) -> int:
+        for d, n, dn in rows:
+            self.split_rows[(asset_id, d)] = (n, dn)
+        return len(rows)
 
     def upsert_fx(self, pair: str, rates: Sequence[tuple[date, Decimal]]) -> int:
         for d, r in rates:
@@ -153,6 +165,10 @@ class MemoryRepository:
     def refresh_snapshots_for_asset(self, asset_id: str) -> int:
         self.refreshed_assets.append(asset_id)
         return 3
+
+    def purge_expired_demo_users(self) -> int:
+        self.purges += 1
+        return 2
 
     def price(self, symbol: str, d: str) -> Decimal:
         return self.prices[(self.assets[symbol].id, date.fromisoformat(d))][0]

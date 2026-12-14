@@ -149,6 +149,24 @@ describe("quant responses", () => {
     };
     expect(QuantRiskOut.safeParse(reply).success).toBe(true);
     expect(DEFAULT_RISK_PARAMS).toEqual({ frequency: "weekly", lookbackYears: 5 });
+
+    const garch = {
+      omega: 2e-6,
+      alpha: 0.08,
+      beta: 0.9,
+      persistence: 0.98,
+      half_life_days: 34.3,
+      long_run_vol: 0.16,
+      current_vol: 0.21,
+      sample_vol: 0.17,
+      horizons: [1, 5, 21, 63, 126, 252].map((days) => ({ days, vol: 0.2 })),
+      path: Array.from({ length: 252 }, () => 0.2),
+      history: [{ date: "2026-12-11", vol: 0.21 }],
+      observations: 1250,
+    };
+    expect(QuantRiskOut.safeParse({ ...reply, garch, garch_note: null }).success).toBe(true);
+    expect(QuantRiskOut.safeParse({ ...reply, garch: null, garch_note: "พยากรณ์ GARCH ไม่ได้: x" }).success).toBe(true);
+    expect(QuantRiskOut.safeParse({ ...reply, garch: { ...garch, path: Array(300).fill(0.2) } }).success).toBe(false);
   });
 
   it("parses a /v1/montecarlo reply", () => {

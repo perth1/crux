@@ -18,6 +18,7 @@ from app.quant.optimizer import (
     optimize,
     solve,
 )
+from app.quant.optimizer import TOL as OPT_TOL
 
 CLASSES = ["th_equity", "us_equity", "bond", "gold", "crypto"]
 TOL = 1e-5
@@ -35,14 +36,18 @@ def make_returns(n: int, seed: int, periods: int = 156) -> pd.DataFrame:
 
 
 def lp_feasible(ids: list[str], c: Constraints) -> bool:
-    """Independent oracle: does any long-only w with sum 1 meet every bound?"""
+    """Independent oracle: does any long-only w with sum 1 meet every bound?
+
+    Within the optimizer's own tolerance (OPT_TOL), which accepts e.g. an asset floor of 1e-6 inside
+    a class capped at 0.
+    """
     n = len(ids)
-    bounds = [c.bounds_of(i) for i in ids]
+    bounds = [(max(lo - OPT_TOL, 0.0), hi + OPT_TOL) for lo, hi in map(c.bounds_of, ids)]
     a_ub, b_ub = [], []
     for cls, (lo, hi) in c.class_bounds.items():
         mask = [1.0 if c.asset_class.get(i) == cls else 0.0 for i in ids]
         a_ub += [mask, [-m for m in mask]]
-        b_ub += [hi, -lo]
+        b_ub += [hi + OPT_TOL, -max(lo - OPT_TOL, 0.0)]
     res = linprog(
         np.zeros(n),
         A_ub=a_ub or None,
@@ -52,7 +57,17 @@ def lp_feasible(ids: list[str], c: Constraints) -> bool:
         bounds=bounds,
         method="highs",
     )
-    return bool(res.status == 0)
+    if res.status != 0:
+        return False
+    # HiGHS may call a problem that misses by ~1e-5 feasible: check its answer.
+    x = np.asarray(res.x)
+    slack = 1e-9
+    ok = abs(x.sum() - 1) <= slack and all(
+        lo - slack <= v <= hi + slack for v, (lo, hi) in zip(x, bounds, strict=True)
+    )
+    return ok and all(
+        float(np.dot(row, x)) <= limit + slack for row, limit in zip(a_ub, b_ub, strict=True)
+    )
 
 
 def assert_respects(weights: dict[str, float], c: Constraints) -> None:
@@ -302,3 +317,34 @@ def test_ledoit_wolf_keeps_each_assets_own_volatility(n: int) -> None:
     shrunk = np.sqrt(np.diag(model.cov))
     np.testing.assert_allclose(shrunk, sample, rtol=1e-6)
     assert np.ptp(shrunk) > 0.1
+
+
+def test_a_tiny_floor_inside_a_class_capped_at_zero_is_solved() -> None:
+    """Found by the property test: a 0.0001% floor inside a class capped at 0% passes the
+    feasibility check (within tolerance), so the solver must not call it infeasible or stall."""
+    returns = make_returns(5, 11)
+    model = build_model(
+        returns, periods_per_year=52, returns_model="mean_historical",
+        risk_model="ledoit_wolf", rf=0.02, include_cash=False,
+    )  # fmt: skip
+    classes = {"a0": "th_equity", "a1": "th_equity", "a2": "th_equity"}
+    c = Constraints(
+        {**classes, "a3": "us_equity", "a4": "us_equity"},
+        {"a1": (1e-6, 1.0)},
+        {"th_equity": (0.0, 0.0)},
+    )
+    w = dict(zip(model.ids, solve(model, c, "min_volatility", rf=0.02), strict=True))
+    assert_respects(w, c)
+
+
+def test_cash_pinned_at_zero_still_gets_a_max_sharpe_answer() -> None:
+    """Found by the property test: a zero-variance cash column fixed at 0% made Clarabel report
+    the homogenised max-Sharpe problem infeasible; the fallback solver answers it."""
+    returns = make_returns(2, 404)
+    model = build_model(
+        returns, periods_per_year=52, returns_model="mean_historical",
+        risk_model="ledoit_wolf", rf=0.02, include_cash=True,
+    )  # fmt: skip
+    c = Constraints({"a0": "us_equity", "a1": "us_equity", CASH_ID: "cash"}, {}, {"cash": (0, 0)})
+    w = solve(model, c, "max_sharpe", rf=0.02)
+    assert w.tolist() == pytest.approx([0.0, 1.0, 0.0], abs=1e-6)

@@ -12,6 +12,7 @@ import {
   averageCost,
   computeHoldings,
   marketValueThb,
+  unitsOf,
   unrealizedThb,
   type EngineAsset,
   type EngineTxn,
@@ -217,5 +218,66 @@ describe("gold units", () => {
     expect(ozToBahtGold(goldQuantityToOz("2", "baht")).toDecimalPlaces(6).toString()).toBe("2");
     expect(perOzToPerBahtGold(goldPriceToPerOz("40000", "baht")).toDecimalPlaces(4).toString()).toBe("40000");
     expect(goldQuantityToOz("1.5", "oz").toString()).toBe("1.5");
+  });
+});
+
+describe("stock splits", () => {
+  // Same numbers as supabase/tests/database/stock_splits.test.sql
+  const NVDA: EngineAsset = {
+    id: "nvda",
+    assetClass: "us_equity",
+    currency: "USD",
+    splits: [{ exDate: "2026-06-10", numerator: 10, denominator: 1 }],
+  };
+  const MSFT: EngineAsset = {
+    id: "msft",
+    assetClass: "us_equity",
+    currency: "USD",
+    splits: [{ exDate: "2026-07-01", numerator: 1, denominator: 3 }],
+  };
+
+  it("converts trades before the ex-date to today's units, not those on or after it", () => {
+    expect(unitsOf(txn("buy", NVDA, "2026-06-03", { quantity: "10" })).toString()).toBe("100");
+    expect(unitsOf(txn("buy", NVDA, "2026-06-10", { quantity: "5" })).toString()).toBe("5");
+    expect(unitsOf(txn("buy", MSFT, "2026-06-03", { quantity: "30" })).toString()).toBe("10");
+    expect(unitsOf(txn("buy", PTT, "2026-06-03", { quantity: "7" })).toString()).toBe("7");
+  });
+
+  it("keeps cost and cash as entered while the share count follows the split", () => {
+    const r = computeHoldings([
+      txn("deposit", CASH_USD, "2026-06-01", { quantity: "30000", fxRateToThb: "34" }),
+      txn("buy", NVDA, "2026-06-03", { quantity: "10", price: "1000", fxRateToThb: "34" }),
+      txn("buy", NVDA, "2026-06-10", { quantity: "5", price: "110", fxRateToThb: "34" }),
+      txn("buy", MSFT, "2026-06-03", { quantity: "30", price: "300", fxRateToThb: "34" }),
+    ]);
+    const nvda = r.positions.get("nvda")!;
+    expect(nvda.quantity.toString()).toBe("105");
+    expect(nvda.costNative.toString()).toBe("10550");
+    expect(averageCost(nvda)!.toFixed(4)).toBe("100.4762"); // 10,550 / 105
+    expect(r.positions.get("msft")!.quantity.toString()).toBe("10");
+    expect(averageCost(r.positions.get("msft")!)!.toString()).toBe("900");
+    expect(r.positions.get("cash-usd")!.quantity.toString()).toBe("10450"); // 30,000 − 10,000 − 550 − 9,000
+  });
+
+  it("checks a sale against the post-split position and realizes against the whole cost", () => {
+    const buy = txn("buy", NVDA, "2026-06-03", { quantity: "10", price: "1000", fxRateToThb: "34" });
+    const sell = txn("sell", NVDA, "2026-10-01", { quantity: "100", price: "120", fxRateToThb: "34" });
+    const r = computeHoldings([
+      txn("deposit", CASH_USD, "2026-06-01", { quantity: "10000", fxRateToThb: "34" }),
+      buy,
+      sell,
+    ]);
+    expect(r.oversells).toEqual([]);
+    expect(r.positions.get("nvda")!.quantity.isZero()).toBe(true);
+    // 100 × 120 = 12,000 USD for a 10,000 USD cost: 2,000 × 34
+    expect(r.realizedThb.toString()).toBe("68000");
+    const over = computeHoldings([buy, txn("sell", NVDA, "2026-10-01", { quantity: "101", price: "120" })]);
+    expect(over.oversells[0]?.held.toString()).toBe("100");
+    expect(over.oversells[0]?.sold.toString()).toBe("101");
+  });
+
+  it("rounds a reverse split like the database (10 decimals)", () => {
+    const seven = txn("buy", MSFT, "2026-06-03", { quantity: "7" });
+    expect(unitsOf(seven).toString()).toBe("2.3333333333");
   });
 });

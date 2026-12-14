@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import type { PickedAsset } from "@/components/transactions/AssetPicker";
 import type { EditableTransaction } from "@/components/transactions/TransactionForm";
 import { goldPriceToPerOz, goldQuantityToOz, ozToBahtGold, perOzToPerBahtGold } from "@/lib/portfolio/gold";
+import { unitsOf } from "@/lib/portfolio/holdings";
 
 import type { TransactionRow } from "./data";
 import { isCashType } from "./schema";
@@ -30,6 +31,16 @@ export function cashEffect(t: TransactionRow): Decimal {
     default:
       return q.neg(); // withdraw, fee
   }
+}
+
+/**
+ * A buy or sell entered before a stock split: its share count in today's units (as holdings count
+ * it), or null when no split applies.
+ */
+export function splitUnits(t: TransactionRow): string | null {
+  if (t.type !== "buy" && t.type !== "sell") return null;
+  const units = unitsOf(t);
+  return units.eq(t.quantity) ? null : units.toString();
 }
 
 /** Quantity and unit price as shown: gold in baht-weight, everything else as stored. */

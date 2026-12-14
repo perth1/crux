@@ -164,7 +164,7 @@ export function AssetPicker({
           aria-describedby={describedBy}
           autoComplete="off"
           spellCheck={false}
-          placeholder="ชื่อหรือสัญลักษณ์ เช่น PTT, AAPL, BTC"
+          placeholder="Name or symbol, e.g. PTT, AAPL, BTC"
           className="pl-8"
           value={query}
           onChange={(e) => {
@@ -179,7 +179,7 @@ export function AssetPicker({
         {status === "loading" && (
           <LoaderCircle
             className="absolute top-1/2 right-2.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none"
-            aria-label="กำลังค้นหา"
+            aria-label="Searching"
           />
         )}
       </div>
@@ -188,7 +188,7 @@ export function AssetPicker({
         <p className="mt-1 flex items-center gap-1.5 type-caption text-muted-foreground">
           <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[value.assetClass])} aria-hidden />
           <span className="truncate">
-            {value.name}, {ASSET_CLASS_LABEL[value.assetClass]}, ราคาเป็น{value.currency === "THB" ? "บาท" : "ดอลลาร์"}
+            {value.name}, {ASSET_CLASS_LABEL[value.assetClass]}, priced in {value.currency}
           </span>
         </p>
       )}
@@ -199,10 +199,10 @@ export function AssetPicker({
           role="listbox"
           className="absolute inset-x-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border bg-surface-raised py-1 shadow-overlay"
         >
-          {status === "error" && <li className="px-2.5 py-2 type-caption text-danger">ค้นหาไม่สำเร็จ ลองใหม่อีกครั้ง</li>}
+          {status === "error" && <li className="px-2.5 py-2 type-caption text-danger">Search failed. Please try again.</li>}
           {status === "done" && results.length === 0 && !searchingMore && !moreFailed && (
             <li className="px-2.5 py-2 type-caption text-muted-foreground">
-              ไม่พบสินทรัพย์ที่รองรับ (หุ้นไทย หุ้นสหรัฐ คริปโตที่ซื้อขายเป็นดอลลาร์ และทองคำ)
+              No supported assets found (Thai stocks, US stocks, USD-traded crypto and gold)
             </li>
           )}
           {results.map((r, i) => (
@@ -222,18 +222,18 @@ export function AssetPicker({
               <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[r.assetClass])} aria-hidden />
               <span className="w-20 shrink-0 font-medium">{r.displaySymbol}</span>
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.name}</span>
-              {r.assetId === null && <span className="shrink-0 type-caption text-brand">เพิ่มใหม่</span>}
+              {r.assetId === null && <span className="shrink-0 type-caption text-brand">New</span>}
             </li>
           ))}
           {moreFailed && !searchingMore && (
             <li className="px-2.5 py-2 type-caption text-muted-foreground">
-              ค้นหาเพิ่มเติมจาก Yahoo Finance ไม่สำเร็จ ลองพิมพ์ใหม่อีกครั้งในอีกสักครู่
+              Couldn’t search Yahoo Finance for more. Try typing again in a moment.
             </li>
           )}
           {searchingMore && (
             <li className="flex items-center gap-2 px-2.5 py-1.5 type-caption text-muted-foreground" aria-live="polite">
               <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              กำลังค้นหาเพิ่มเติมจาก Yahoo Finance…
+              Searching Yahoo Finance for more…
             </li>
           )}
         </ul>

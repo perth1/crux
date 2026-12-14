@@ -37,10 +37,10 @@ export async function updateProfile(
       risk_free_rate: Number(parsed.data.riskFreeRate),
     })
     .eq("id", user.id);
-  if (error) return { status: "error", message: "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", values };
+  if (error) return { status: "error", message: "Couldn't save. Please try again.", values };
 
   revalidatePath("/", "layout");
-  return { status: "success", message: "บันทึกการตั้งค่าแล้ว" };
+  return { status: "success", message: "Settings saved" };
 }
 
 export interface DeleteAccountState {
@@ -54,13 +54,13 @@ export async function deleteAccount(
   formData: FormData,
 ): Promise<DeleteAccountState> {
   const user = await getCurrentUser();
-  const expected = (user.email ?? "ลบบัญชี").toLowerCase();
+  const expected = (user.email ?? "delete account").toLowerCase();
   if (String(formData.get("confirm") ?? "").trim().toLowerCase() !== expected) {
-    return { status: "error", message: "ข้อความยืนยันไม่ตรง" };
+    return { status: "error", message: "The confirmation text doesn't match" };
   }
 
   const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
-  if (error) return { status: "error", message: "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error) return { status: "error", message: "The account couldn't be deleted. Please try again." };
 
   // The user no longer exists — just clear this browser's session cookies.
   const supabase = await createClient();

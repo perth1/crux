@@ -12,7 +12,7 @@ export function NewPortfolioButton(props: React.ComponentProps<typeof Button>) {
   return (
     <>
       <Button onClick={() => setOpen(true)} {...props}>
-        <Plus aria-hidden /> สร้างพอร์ต
+        <Plus aria-hidden /> New portfolio
       </Button>
       <CreatePortfolioDialog open={open} onOpenChange={setOpen} />
     </>

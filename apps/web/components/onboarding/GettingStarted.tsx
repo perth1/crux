@@ -9,14 +9,14 @@ export function GettingStarted({ portfolioId }: { portfolioId: string }) {
   const steps = [
     {
       icon: FileUp,
-      title: "บันทึกเงินฝากและรายการซื้อ",
-      body: "ทีละรายการ หรือนำเข้าประวัติทั้งหมดจากไฟล์ CSV ระบบคำนวณยอดถือ ต้นทุนเฉลี่ย และมูลค่าเป็นเงินบาทให้ เงินปันผลบันทึกอัตโนมัติ",
+      title: "Record deposits and purchases",
+      body: "One at a time, or import your whole history from a CSV file. Crux works out holdings, average cost and value in THB, and books dividends automatically.",
       actions: (
         <>
           <AddTransactionButton portfolioId={portfolioId} />
           <Button variant="outline" asChild>
             <Link href={`/p/${portfolioId}/transactions/import`}>
-              <FileUp aria-hidden /> นำเข้า CSV
+              <FileUp aria-hidden /> Import CSV
             </Link>
           </Button>
         </>
@@ -24,24 +24,24 @@ export function GettingStarted({ portfolioId }: { portfolioId: string }) {
     },
     {
       icon: Target,
-      title: "ตั้งสัดส่วนเป้าหมาย",
-      body: "กำหนดสัดส่วนหุ้นไทย หุ้นสหรัฐ ทองคำ คริปโต และเงินสด แล้วดูว่าพอร์ตเบี่ยงไปเท่าไร พร้อมตัวคำนวณการปรับสัดส่วน",
+      title: "Set a target allocation",
+      body: "Choose weights for Thai stocks, US stocks, gold, crypto and cash, see how far the portfolio has drifted, and size a rebalance.",
       actions: (
         <Button variant="outline" asChild>
           <Link href={`/p/${portfolioId}/allocation`}>
-            ไปที่สัดส่วนการลงทุน <ArrowRight aria-hidden />
+            Go to allocation <ArrowRight aria-hidden />
           </Link>
         </Button>
       ),
     },
     {
       icon: Wand2,
-      title: "วิเคราะห์ด้วยเครื่องมือ",
-      body: "Optimizer หาสัดส่วนตามเป้าหมาย, ความเสี่ยงและ Monte Carlo, Backtest วิธีปรับสัดส่วน และผู้ช่วย AI ที่ตอบจากตัวเลขของพอร์ต",
+      title: "Analyse with the tools",
+      body: "The optimizer for weights by objective, risk and Monte Carlo, backtests of rebalancing rules, and an AI assistant that answers from your portfolio's figures.",
       actions: (
         <Button variant="outline" asChild>
           <Link href={`/p/${portfolioId}/risk`}>
-            ดูความเสี่ยงของพอร์ต <ArrowRight aria-hidden />
+            View portfolio risk <ArrowRight aria-hidden />
           </Link>
         </Button>
       ),
@@ -52,9 +52,9 @@ export function GettingStarted({ portfolioId }: { portfolioId: string }) {
     <section aria-labelledby="getting-started" className="flex max-w-3xl flex-col gap-4 py-4">
       <div className="flex flex-col gap-1">
         <h2 id="getting-started" className="type-h2">
-          เริ่มต้นใช้งานพอร์ตนี้
+          Get started with this portfolio
         </h2>
-        <p className="text-muted-foreground">ยังไม่มีรายการ ทำตามสามขั้นนี้ แล้วหน้านี้จะแสดงมูลค่า สัดส่วน และกราฟของพอร์ต</p>
+        <p className="text-muted-foreground">No transactions yet. Follow these three steps and this page will show the portfolio&apos;s value, allocation and chart.</p>
       </div>
       <ol className="flex flex-col gap-3">
         {steps.map((s, i) => (

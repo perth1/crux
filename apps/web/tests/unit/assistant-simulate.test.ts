@@ -17,7 +17,7 @@ const ASSETS = [
   asset("cpall", "CPALL", "th_equity", 0.2),
   asset("aapl", "AAPL", "us_equity", 0.3),
   asset("btc", "BTC", "crypto", 0.2),
-  asset("cash", "เงินสด", "cash", 0.1),
+  asset("cash", "Cash", "cash", 0.1),
 ];
 
 const weights = (r: ReturnType<typeof reweight>) => {
@@ -62,11 +62,11 @@ describe("reweight", () => {
   });
 
   it.each([
-    [[{ symbol: "SCB", weightPercent: 10 }], "พอร์ตไม่มี SCB"],
-    [[{ assetClass: "gold" as const, weightPercent: 10 }], "พอร์ตไม่มี ทองคำ"],
-    [[{ assetClass: "crypto" as const, weightPercent: 70 }, { symbol: "AAPL", weightPercent: 40 }], "เกิน 100%"],
-    [[{ assetClass: "crypto" as const, weightPercent: 5 }, { symbol: "BTC", weightPercent: 5 }], "ระบุซ้ำ"],
-    [[], "ยังไม่ได้ระบุ"],
+    [[{ symbol: "SCB", weightPercent: 10 }], "does not hold SCB"],
+    [[{ assetClass: "gold" as const, weightPercent: 10 }], "does not hold Gold"],
+    [[{ assetClass: "crypto" as const, weightPercent: 70 }, { symbol: "AAPL", weightPercent: 40 }], "more than 100%"],
+    [[{ assetClass: "crypto" as const, weightPercent: 5 }, { symbol: "BTC", weightPercent: 5 }], "more than one change"],
+    [[], "No weight change"],
   ])("refuses %j", (changes, message) => {
     const r = reweight(ASSETS, changes);
     expect(r.ok).toBe(false);
@@ -84,7 +84,10 @@ describe("lookupTerm", () => {
     ["Sharpe", "Sharpe ratio"],
     ["sharpe ratio คืออะไร", "Sharpe ratio"],
     ["VaR", "VaR (Value at Risk)"],
-    ["max drawdown", "การลดลงสูงสุด (Maximum Drawdown)"],
+    ["max drawdown", "Maximum drawdown"],
+    ["การลดลงสูงสุด", "Maximum drawdown"],
+    ["ความผันผวน", "Volatility"],
+    ["ค่าสหสัมพันธ์คืออะไร", "Correlation"],
     ["drift", "Drift"],
     ["การ backtest", "Backtest"],
     ["HRP", "HRP (Hierarchical Risk Parity)"],

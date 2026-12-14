@@ -14,17 +14,18 @@ import { checkQuota, quotaMessage } from "@/lib/usage/quota";
 export const maxDuration = 120;
 
 const LLM_ERROR: Record<string, string> = {
-  rate_limited: "ผู้ช่วย AI มีผู้ใช้งานมากในขณะนี้ (เกินโควตาของผู้ให้บริการ) กรุณาลองใหม่ในอีกสักครู่",
-  unavailable: "ผู้ช่วย AI ไม่ตอบสนอง กรุณาลองใหม่อีกครั้ง",
-  blocked: "ไม่สามารถตอบคำถามนี้ได้ ลองเปลี่ยนคำถาม",
-  not_configured: "ผู้ช่วย AI ยังไม่พร้อมใช้งาน",
+  rate_limited: "The AI assistant is busy right now (the provider's quota is used up). Please try again in a moment.",
+  unavailable: "The AI assistant is not responding. Please try again.",
+  blocked: "The assistant cannot answer this question. Try rephrasing it.",
+  not_configured: "The AI assistant is not available yet.",
 };
 
 const fail = (status: number, message: string) =>
   NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 
+/** "14 December 2026" in Bangkok time (the prompt is English; the model replies in the user's language). */
 const today = () =>
-  new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeZone: "Asia/Bangkok" }).format(new Date());
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Asia/Bangkok" }).format(new Date());
 
 /**
  * The assistant (PLAN.md §7.1): checks the session, the portfolio and the daily quota, runs the
@@ -35,14 +36,14 @@ export async function POST(request: Request) {
   await connection();
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
-  if (!auth?.claims?.sub) return fail(401, "กรุณาเข้าสู่ระบบ");
+  if (!auth?.claims?.sub) return fail(401, "Please sign in.");
 
   const parsed = AssistantRequest.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? "คำขอไม่ถูกต้อง");
+  if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? "Invalid request.");
   const { portfolioId, conversationId, message } = parsed.data;
 
   const { data: portfolio } = await supabase.from("portfolios").select("id").eq("id", portfolioId).maybeSingle();
-  if (!portfolio) return fail(404, "ไม่พบพอร์ตนี้");
+  if (!portfolio) return fail(404, "Portfolio not found.");
   if (conversationId) {
     const { data: conv } = await supabase
       .from("ai_conversations")
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
       .eq("id", conversationId)
       .eq("portfolio_id", portfolioId)
       .maybeSingle();
-    if (!conv) return fail(404, "ไม่พบบทสนทนานี้");
+    if (!conv) return fail(404, "Conversation not found.");
   }
 
   let llm: Llm;
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
 
   // The quota guards the provider's free-tier limits, so without a counter there is no answer.
   const quota = await checkQuota(supabase, "assistant");
-  if (!quota) return fail(503, "ระบบไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่อีกครั้ง");
+  if (!quota) return fail(503, "The service is temporarily unavailable. Please try again.");
   if (!quota.allowed) return fail(429, quotaMessage("assistant", quota));
 
   let convId = conversationId ?? null;
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       .in("role", ["user", "assistant"])
       .order("created_at", { ascending: false })
       .limit(HISTORY_MESSAGES);
-    if (error) return fail(500, "โหลดบทสนทนาไม่สำเร็จ");
+    if (error) return fail(500, "Could not load the conversation.");
     history = rows.reverse();
   } else {
     const { data: created, error } = await supabase
@@ -84,13 +85,13 @@ export async function POST(request: Request) {
       .insert({ portfolio_id: portfolioId, title: message.slice(0, 60) })
       .select("id")
       .single();
-    if (error) return fail(500, "เริ่มบทสนทนาไม่สำเร็จ");
+    if (error) return fail(500, "Could not start the conversation.");
     convId = created.id;
   }
   const userInsert = await supabase
     .from("ai_messages")
     .insert({ conversation_id: convId, role: "user", content: { text: message } });
-  if (userInsert.error) return fail(500, "บันทึกข้อความไม่สำเร็จ");
+  if (userInsert.error) return fail(500, "Could not save the message.");
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

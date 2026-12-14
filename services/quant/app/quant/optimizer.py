@@ -394,7 +394,7 @@ def optimize(
         weights = {i: float(x) for i, x in zip(model.ids, w, strict=True)}
         perf = model.performance(w, rf)
         if objective == "hrp" and include_cash:
-            notes.append("HRP จัดสรรเฉพาะสินทรัพย์ที่มีความเสี่ยง น้ำหนักเงินสดเป็น 0")
+            notes.append("HRP allocates only risky assets; cash is set to 0")
 
     current = None
     if current_weights:
@@ -403,7 +403,9 @@ def optimize(
         if total > TOL:
             current = model.performance(cw / total, rf)
             if abs(total - 1) > 1e-4:
-                notes.append("สัดส่วนปัจจุบันคิดเฉพาะสินทรัพย์ที่มีข้อมูลพอ (ปรับรวมเป็น 100%)")
+                notes.append(
+                    "Current weights cover only the assets with enough history (rescaled to 100%)"
+                )
 
     assets = {
         i: (float(model.mu[k]), float(np.sqrt(max(model.cov[k, k], 0.0))))

@@ -42,10 +42,10 @@ const failed = (message: string): ImportResult => ({
 export async function importTransactions(portfolioId: string, csv: string, commit: boolean): Promise<ImportResult> {
   await getCurrentUser();
   const pid = PortfolioId.safeParse(portfolioId);
-  if (!pid.success) return failed("ไม่พบพอร์ต");
+  if (!pid.success) return failed("Portfolio not found");
   const supabase = await createClient();
   const { data: portfolio } = await supabase.from("portfolios").select("id").eq("id", pid.data).maybeSingle();
-  if (!portfolio) return failed("ไม่พบพอร์ต");
+  if (!portfolio) return failed("Portfolio not found");
 
   const parsed = readTransactionsCsv(csv);
   if (!parsed.ok) return failed(parsed.message);
@@ -75,23 +75,23 @@ export async function importTransactions(portfolioId: string, csv: string, commi
     }
     const asset = check.symbol ? assets.get(check.symbol) : cash.find((a) => a.currency === check.currency);
     if (!asset || "error" in asset) {
-      Object.assign(row, { status: "error", message: asset?.error ?? "ไม่พบสินทรัพย์" });
+      Object.assign(row, { status: "error", message: asset?.error ?? "Asset not found" });
       continue;
     }
-    row.label = asset.assetClass === "cash" ? `เงินสด ${asset.currency}` : asset.displaySymbol;
+    row.label = asset.assetClass === "cash" ? `Cash ${asset.currency}` : asset.displaySymbol;
     row.date = check.date;
     row.type = TXN_TYPE_LABEL[check.type];
     const input = TransactionInput.safeParse(toFormValues(record.values, check, asset.id));
     if (!input.success) {
       const errors = Object.values(transactionFieldErrors(input.error));
-      Object.assign(row, { status: "error", message: errors.join(" · ") || "ข้อมูลไม่ครบถ้วน" });
+      Object.assign(row, { status: "error", message: errors.join(" · ") || "Incomplete data" });
       continue;
     }
     let rate = "1";
     if (asset.currency !== "THB") {
       const found = input.data.fx ?? rateOn(fx, input.data.date);
       if (!found) {
-        Object.assign(row, { status: "error", message: "ไม่พบอัตราแลกเปลี่ยนของวันนั้น กรุณากรอก fx_rate (บาทต่อ 1 ดอลลาร์)" });
+        Object.assign(row, { status: "error", message: "No exchange rate for that day. Fill in fx_rate (THB per 1 USD)." });
         continue;
       }
       rate = found;
@@ -108,7 +108,7 @@ export async function importTransactions(portfolioId: string, csv: string, commi
       createdAt: new Date(base + index).toISOString(),
     };
     if (isDuplicate(txn, existing)) {
-      Object.assign(row, { status: "duplicate", message: "ตรงกับรายการที่มีอยู่แล้ว จะข้ามแถวนี้" });
+      Object.assign(row, { status: "duplicate", message: "Matches an existing transaction; this row will be skipped" });
       continue;
     }
     txn.quantity = closeGoldPosition([...existing, ...candidates.map((c) => c.txn)], txn);
@@ -132,8 +132,8 @@ export async function importTransactions(portfolioId: string, csv: string, commi
     duplicate: rows.filter((r) => r.status === "duplicate").length,
   };
   const preview = (message?: string): ImportResult => ({ status: "preview", message, rows, counts });
-  if (counts.error > 0) return preview(`มี ${formatNumber(counts.error, 0)} แถวที่ต้องแก้ก่อนนำเข้า`);
-  if (counts.ok === 0) return preview("ไม่มีรายการใหม่ให้นำเข้า");
+  if (counts.error > 0) return preview(`${formatNumber(counts.error, 0)} ${counts.error === 1 ? "row needs" : "rows need"} fixing before import`);
+  if (counts.ok === 0) return preview("No new transactions to import");
   if (!commit) return preview();
 
   const notes = new Map(rows.map((r) => [r.line, r.note ?? null]));
@@ -154,11 +154,11 @@ export async function importTransactions(portfolioId: string, csv: string, commi
   const { error } = await supabase.from("transactions").insert(insert);
   if (error) {
     console.error("importTransactions insert failed", error.message);
-    return { ...preview("นำเข้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"), status: "error" };
+    return { ...preview("Import failed. Please try again."), status: "error" };
   }
   const from = candidates.map((c) => c.txn.tradedAt.slice(0, 10)).reduce((a, b) => (a < b ? a : b));
   const warning = await refreshAfterWrite(supabase, pid.data, from);
-  return { status: "imported", message: `นำเข้า ${formatNumber(counts.ok, 0)} รายการแล้ว`, warning, rows, counts };
+  return { status: "imported", message: `Imported ${formatNumber(counts.ok, 0)} ${counts.ok === 1 ? "transaction" : "transactions"}`, warning, rows, counts };
 }
 
 /**
@@ -250,21 +250,21 @@ async function resolveSymbols(supabase: Supabase, symbols: string[]): Promise<Ma
     } else if (shown.length === 1 && shown[0]!.asset_class !== "cash") {
       out.set(s, toAssetRef(shown[0]!));
     } else if (shown.length > 1) {
-      out.set(s, { error: `สัญลักษณ์ ${s} ตรงกับหลายสินทรัพย์ กรุณาใช้สัญลักษณ์เต็ม เช่น ${shown[0]!.provider_symbol}` });
+      out.set(s, { error: `Symbol ${s} matches several assets. Use the full symbol, e.g. ${shown[0]!.provider_symbol}` });
     } else if (!SYMBOL.test(s)) {
-      out.set(s, { error: `สัญลักษณ์ "${s}" ไม่ถูกต้อง` });
+      out.set(s, { error: `Invalid symbol "${s}"` });
     } else if (added >= MAX_NEW_SYMBOLS) {
-      out.set(s, { error: `ไม่พบ ${s} ในระบบ: เพิ่มสินทรัพย์ใหม่ได้ครั้งละ ${MAX_NEW_SYMBOLS} ตัว กรุณานำเข้าไฟล์นี้อีกรอบ` });
+      out.set(s, { error: `${s} is not in the catalog. Up to ${MAX_NEW_SYMBOLS} new assets can be added per import; import this file again.` });
     } else {
       added += 1;
       const ensured = await ensureAsset(s);
       if (!ensured.ok) {
-        const hint = /^[A-Z]+$/.test(s) ? ` (หุ้นไทยใส่ .BK ต่อท้าย เช่น ${s}.BK)` : "";
+        const hint = /^[A-Z]+$/.test(s) ? ` (for Thai stocks add .BK, e.g. ${s}.BK)` : "";
         out.set(s, { error: `${ensured.message}${hint}` });
         continue;
       }
       const { data } = await supabase.from("assets").select(ASSET_COLUMNS).eq("id", ensured.assetId).maybeSingle();
-      out.set(s, data && data.asset_class !== "cash" ? toAssetRef(data) : { error: `ไม่พบสัญลักษณ์ ${s}` });
+      out.set(s, data && data.asset_class !== "cash" ? toAssetRef(data) : { error: `Symbol ${s} not found` });
     }
   }
   return out;

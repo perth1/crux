@@ -70,14 +70,14 @@ describe("TransactionInput", () => {
   it("dividends and fees cannot be entered by hand (dividends are booked automatically)", () => {
     for (const type of ["dividend", "fee"]) {
       const r = TransactionInput.safeParse(form({ type, amount: "120" }));
-      expect(transactionFieldErrors(r.error!).type).toBe("เลือกประเภทรายการ");
+      expect(transactionFieldErrors(r.error!).type).toBe("Choose a transaction type");
     }
   });
 
   it("rejects a future date and an invalid number", () => {
     const r = TransactionInput.safeParse(form({ date: "2999-01-01", price: "3,5x" }));
     const errors = transactionFieldErrors(r.error!);
-    expect(errors.date).toBe("วันที่ต้องไม่อยู่ในอนาคต");
+    expect(errors.date).toBe("The date can't be in the future");
     expect(errors.price).toBeDefined();
   });
 

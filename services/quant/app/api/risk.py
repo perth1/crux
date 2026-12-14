@@ -31,7 +31,7 @@ from app.quant.risk import portfolio_returns, risk_metrics, with_cash
 router = APIRouter(prefix="/v1", tags=["risk"], dependencies=[Depends(require_internal_key)])
 
 Weight = Annotated[float, Field(ge=0, le=1)]
-REWEIGHTED = "สัดส่วนคิดเฉพาะสินทรัพย์ที่มีข้อมูลพอ (ปรับรวมเป็น 100%)"
+REWEIGHTED = "Weights cover only the assets with enough history (rescaled to 100%)"
 
 
 class PortfolioIn(BaseModel):
@@ -262,7 +262,7 @@ def _garch(
         rp = portfolio_returns(frame[[c for c in frame.columns if c in weights]], weights)
         g = fit_garch(rp.to_numpy())
     except (ApiError, ValueError) as exc:
-        return {"garch": None, "garch_note": f"พยากรณ์ GARCH ไม่ได้: {exc}"}
+        return {"garch": None, "garch_note": f"GARCH forecast unavailable: {exc}"}
     dates = [pd.Timestamp(d).date() for d in rp.index]
     tail = slice(-GARCH_HISTORY_DAYS, None)
     return {

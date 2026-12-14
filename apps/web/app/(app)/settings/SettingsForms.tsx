@@ -45,11 +45,11 @@ export function ProfileForm({
   return (
     <form action={action} className="flex max-w-md flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">อีเมล</Label>
-        <Input id="email" value={email ?? "ไม่มีอีเมล"} readOnly disabled />
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" value={email ?? "No email"} readOnly disabled />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="displayName">ชื่อที่แสดง</Label>
+        <Label htmlFor="displayName">Display name</Label>
         <Input
           id="displayName"
           name="displayName"
@@ -60,7 +60,7 @@ export function ProfileForm({
         {nameError && <p className="type-caption text-danger">{nameError}</p>}
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="riskFreeRate">อัตราผลตอบแทนไร้ความเสี่ยง (Risk-free rate)</Label>
+        <Label htmlFor="riskFreeRate">Risk-free rate</Label>
         <div className="relative w-40">
           <Input
             id="riskFreeRate"
@@ -76,19 +76,19 @@ export function ProfileForm({
           </span>
         </div>
         <p id="riskFreeRate-hint" className="type-caption text-muted-foreground">
-          ต่อปี ตั้งแต่ 0.00% ถึง {RISK_FREE_MAX_PERCENT}.00% เช่น อัตราผลตอบแทนพันธบัตรรัฐบาลระยะสั้น
+          a year, from 0.00% to {RISK_FREE_MAX_PERCENT}.00%, e.g. the yield on short-term government bonds
         </p>
         {rateError && <p className="type-caption text-danger">{rateError}</p>}
       </div>
-      <FormSubmit className="self-start">บันทึก</FormSubmit>
+      <FormSubmit className="self-start">Save</FormSubmit>
     </form>
   );
 }
 
 const THEMES = [
-  { value: "light", label: "สว่าง", icon: Sun },
-  { value: "dark", label: "มืด", icon: Moon },
-  { value: "system", label: "ตามระบบ", icon: Monitor },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
 ] as const;
 
 const subscribeNoop = () => () => {};
@@ -99,7 +99,7 @@ export function ThemeSetting() {
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   return (
-    <div role="radiogroup" aria-label="ธีม" className="inline-flex rounded-md border p-0.5">
+    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-md border p-0.5">
       {THEMES.map(({ value, label, icon: Icon }) => {
         const selected = mounted && theme === value;
         return (
@@ -129,7 +129,7 @@ export function DeleteAccountSection({ email }: { email: string | null }) {
   const [open, setOpen] = useState(false);
   const [state, action] = useActionState<DeleteAccountState, FormData>(deleteAccount, { status: "idle" });
   const [confirm, setConfirm] = useState("");
-  const phrase = email ?? "ลบบัญชี";
+  const phrase = email ?? "delete account";
   const matches = confirm.trim().toLowerCase() === phrase.toLowerCase();
 
   return (
@@ -145,20 +145,20 @@ export function DeleteAccountSection({ email }: { email: string | null }) {
           variant="outline"
           className="border-danger-border text-danger hover:border-danger hover:bg-danger-subtle"
         >
-          ลบบัญชีและข้อมูลทั้งหมด
+          Delete account and all data
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <form action={action} className="flex flex-col gap-4">
           <AlertDialogHeader>
-            <AlertDialogTitle>ลบบัญชีถาวร?</AlertDialogTitle>
+            <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              บัญชี พอร์ต รายการซื้อขาย และผลวิเคราะห์ทั้งหมดจะถูกลบทันทีและกู้คืนไม่ได้
+              Your account, portfolios, transactions and analyses are deleted immediately and cannot be recovered.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="confirm-account">
-              พิมพ์ <span className="font-semibold">{phrase}</span> เพื่อยืนยัน
+              Type <span className="font-semibold">{phrase}</span> to confirm
             </Label>
             <Input
               id="confirm-account"
@@ -174,9 +174,9 @@ export function DeleteAccountSection({ email }: { email: string | null }) {
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel type="button">ยกเลิก</AlertDialogCancel>
-            <FormSubmit variant="destructive" disabled={!matches} pendingText="กำลังลบ…">
-              ลบบัญชีถาวร
+            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+            <FormSubmit variant="destructive" disabled={!matches} pendingText="Deleting…">
+              Delete permanently
             </FormSubmit>
           </AlertDialogFooter>
         </form>

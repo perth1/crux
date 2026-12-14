@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function ErrorState({
-  title = "เกิดข้อผิดพลาด",
-  description = "ไม่สามารถโหลดข้อมูลได้ กรุณาลองใหม่อีกครั้ง",
+  title = "Something went wrong",
+  description = "The data couldn't be loaded. Please try again.",
   action,
   className,
 }: {

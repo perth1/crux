@@ -38,16 +38,16 @@ async function Backtest({ params }: Pick<PageProps<"/p/[id]/backtest">, "params"
         title="Backtest"
         description={
           <p>
-            ทดสอบย้อนหลังว่าการปรับพอร์ตกลับสู่สัดส่วนเดิมแต่ละแบบ (ไม่ปรับ, ตามรอบเวลา, เมื่อเบี่ยงเกินกรอบ)
-            ให้ผลตอบแทน ความเสี่ยง และค่าธรรมเนียมต่างกันอย่างไร
+            Backtest how each way of rebalancing to fixed weights (never, on a calendar, or when drift exceeds a band)
+            differs in return, risk and costs
           </p>
         }
       />
       {initial === null ? (
         <EmptyState
           icon={History}
-          title="ยังไม่มีสินทรัพย์ที่มีราคาให้ทดสอบ"
-          description="บันทึกรายการซื้อสินทรัพย์อย่างน้อยหนึ่งรายการ แล้วกลับมาที่หน้านี้"
+          title="No priced assets to backtest yet"
+          description="Record at least one buy, then come back to this page."
         />
       ) : (
         <BacktestWorkbench

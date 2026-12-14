@@ -21,10 +21,10 @@ export interface ValuePoint {
 }
 
 const RANGES = [
-  { key: "1M", label: "1 เดือน", months: 1 },
-  { key: "3M", label: "3 เดือน", months: 3 },
-  { key: "1Y", label: "1 ปี", months: 12 },
-  { key: "ALL", label: "ทั้งหมด", months: null },
+  { key: "1M", label: "1M", months: 1 },
+  { key: "3M", label: "3M", months: 3 },
+  { key: "1Y", label: "1Y", months: 12 },
+  { key: "ALL", label: "All", months: null },
 ] as const;
 type RangeKey = (typeof RANGES)[number]["key"];
 
@@ -94,7 +94,7 @@ export function PortfolioValueChart({ points, header }: { points: ValuePoint[]; 
       series: [
         {
           type: "line",
-          name: "มูลค่าพอร์ต",
+          name: "Portfolio value",
           showSymbol: visible.length < 3,
           symbolSize: 6,
           lineStyle: { width: 2, color: tokens.series },
@@ -111,14 +111,14 @@ export function PortfolioValueChart({ points, header }: { points: ValuePoint[]; 
   const last = visible.at(-1);
   const label =
     first && last
-      ? `กราฟมูลค่าพอร์ต ${formatDate(first.date)} ถึง ${formatDate(last.date)} ล่าสุด ${formatTHB(last.valueThb)}`
-      : "กราฟมูลค่าพอร์ต";
+      ? `Portfolio value from ${formatDate(first.date)} to ${formatDate(last.date)}, latest ${formatTHB(last.valueThb)}`
+      : "Portfolio value chart";
 
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         {header}
-      <div role="group" aria-label="ช่วงเวลา" className="flex gap-0.5 rounded-lg bg-surface p-0.5">
+      <div role="group" aria-label="Period" className="flex gap-0.5 rounded-lg bg-surface p-0.5">
         {RANGES.map((r) => (
           <button
             key={r.key}

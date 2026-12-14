@@ -129,6 +129,6 @@ export async function getCashWarning(portfolioId: string): Promise<string | null
   );
   if (negative.length === 0) return null;
   return negative
-    .map((p) => `เงินสด ${p.currency} ติดลบ ${formatQuantity(p.quantity.abs().toString(), 2)}`)
-    .join(" และ ");
+    .map((p) => `${p.currency} cash is negative by ${formatQuantity(p.quantity.abs().toString(), 2)}`)
+    .join(" and ");
 }

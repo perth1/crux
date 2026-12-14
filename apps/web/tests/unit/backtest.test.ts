@@ -12,7 +12,7 @@ const assets: OptimizeAsset[] = [
   { id: PTT, symbol: "PTT", name: "PTT", assetClass: "th_equity", currentWeight: 0.3 },
   { id: KBANK, symbol: "KBANK", name: "KBANK", assetClass: "th_equity", currentWeight: 0.1 },
   { id: VOO, symbol: "VOO", name: "VOO", assetClass: "us_equity", currentWeight: 0.4 },
-  { id: "cash", symbol: "เงินสด", name: "cash", assetClass: "cash", currentWeight: 0.2 },
+  { id: "cash", symbol: "Cash", name: "cash", assetClass: "cash", currentWeight: 0.2 },
 ];
 
 const PARAMS: BacktestParams = {
@@ -94,9 +94,9 @@ describe("BacktestParams", () => {
 
 describe("policies", () => {
   it("labels", () => {
-    expect(policyLabel({ kind: "none", frequency: null, band: null })).toBe("ซื้อแล้วถือ (ไม่ปรับ)");
-    expect(policyLabel({ kind: "calendar", frequency: "quarterly", band: null })).toBe("ปรับทุกไตรมาส");
-    expect(policyLabel({ kind: "threshold", frequency: null, band: 0.05 })).toBe("ปรับเมื่อเบี่ยงเกิน ±5.00 จุด");
+    expect(policyLabel({ kind: "none", frequency: null, band: null })).toBe("Buy and hold (no rebalancing)");
+    expect(policyLabel({ kind: "calendar", frequency: "quarterly", band: null })).toBe("Rebalance quarterly");
+    expect(policyLabel({ kind: "threshold", frequency: null, band: 0.05 })).toBe("When drift exceeds ±5.00 pts");
   });
 
   it("parses a /v1/backtest reply", () => {

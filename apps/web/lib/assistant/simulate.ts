@@ -23,14 +23,14 @@ const CASH_NAMES = new Set(["cash", "เงินสด", "cash-thb", "cash-usd"
  * Only holdings already in the portfolio can be weighted (there is no price history for others).
  */
 export function reweight(assets: readonly OptimizeAsset[], changes: readonly WeightChange[]): ReweightResult {
-  if (changes.length === 0) return { ok: false, message: "ยังไม่ได้ระบุสัดส่วนที่ต้องการเปลี่ยน" };
+  if (changes.length === 0) return { ok: false, message: "No weight change given" };
   const claimed = new Map<string, Decimal>();
   let fixedTotal = ZERO;
 
   for (const c of changes) {
     const target = new Decimal(c.weightPercent).div(100);
     if (!target.isFinite() || target.lt(0) || target.gt(1)) {
-      return { ok: false, message: "สัดส่วนต้องอยู่ระหว่าง 0–100%" };
+      return { ok: false, message: "Weights must be between 0% and 100%" };
     }
     let group: OptimizeAsset[];
     let label: string;
@@ -44,14 +44,14 @@ export function reweight(assets: readonly OptimizeAsset[], changes: readonly Wei
       group = assets.filter((a) => a.assetClass === c.assetClass);
       label = ASSET_CLASS_LABEL[c.assetClass];
     } else {
-      return { ok: false, message: "ระบุกลุ่มสินทรัพย์หรือชื่อย่อหลักทรัพย์" };
+      return { ok: false, message: "Give an asset class or a symbol" };
     }
     if (group.length === 0) {
       const held = assets.map((a) => a.symbol).join(", ");
-      return { ok: false, message: `พอร์ตไม่มี ${label} (จำลองได้เฉพาะสินทรัพย์ที่ถืออยู่: ${held})` };
+      return { ok: false, message: `The portfolio does not hold ${label} (only holdings can be simulated: ${held})` };
     }
     if (group.some((a) => claimed.has(a.id))) {
-      return { ok: false, message: `${label} ถูกระบุซ้ำในการเปลี่ยนแปลงมากกว่าหนึ่งรายการ` };
+      return { ok: false, message: `${label} appears in more than one change` };
     }
     const held = group.reduce((s, a) => s.add(Decimal.max(a.currentWeight, 0)), ZERO);
     for (const a of group) {
@@ -61,19 +61,19 @@ export function reweight(assets: readonly OptimizeAsset[], changes: readonly Wei
     fixedTotal = fixedTotal.add(target);
   }
 
-  if (fixedTotal.gt(1.0001)) return { ok: false, message: "สัดส่วนที่ระบุรวมกันเกิน 100%" };
+  if (fixedTotal.gt(1.0001)) return { ok: false, message: "The weights given add up to more than 100%" };
   const rest = assets.filter((a) => !claimed.has(a.id));
   const restHeld = rest.reduce((s, a) => s.add(Decimal.max(a.currentWeight, 0)), ZERO);
   const room = Decimal.max(new Decimal(1).sub(fixedTotal), 0);
   if (room.gt(0.0001) && restHeld.lte(0)) {
-    return { ok: false, message: "สัดส่วนที่ระบุรวมกันไม่ถึง 100% และไม่มีสินทรัพย์อื่นให้รับส่วนที่เหลือ" };
+    return { ok: false, message: "The weights given add up to less than 100% and no other asset is left to take the rest" };
   }
 
   const weight = (a: OptimizeAsset): Decimal =>
     claimed.get(a.id) ?? (restHeld.gt(0) ? Decimal.max(a.currentWeight, 0).mul(room).div(restHeld) : ZERO);
   const raw = assets.map(weight);
   const total = raw.reduce((s, w) => s.add(w), ZERO);
-  if (total.lte(0)) return { ok: false, message: "สัดส่วนรวมต้องมากกว่า 0%" };
+  if (total.lte(0)) return { ok: false, message: "The total weight must be more than 0%" };
   return {
     ok: true,
     assets: assets.map((a, i) => ({ ...a, currentWeight: raw[i]!.div(total).toDecimalPlaces(8).toNumber() })),

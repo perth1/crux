@@ -13,14 +13,14 @@ import { getPortfolioValues } from "@/lib/portfolio/data";
 import { listPortfolios, type PortfolioSummary } from "@/lib/portfolios/data";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "ภาพรวมทุกพอร์ต" };
+export const metadata: Metadata = { title: "All portfolios" };
 
 export default function DashboardPage() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <PageHeader
-        title="ภาพรวมทุกพอร์ต"
-        description="พอร์ตทั้งหมดของคุณ มูลค่าเป็นเงินบาทที่ราคาปิดล่าสุด"
+        title="All portfolios"
+        description="All your portfolios, valued in THB at the latest close"
         actions={<NewPortfolioButton />}
       />
       <Suspense fallback={<CardsSkeleton />}>
@@ -48,30 +48,30 @@ async function Portfolios() {
   return (
     <>
       <section
-        aria-label="มูลค่ารวม"
+        aria-label="Total value"
         className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 rounded-xl border bg-surface-card px-5 py-4 shadow-card"
       >
         <div className="flex flex-col gap-1">
-          <p className="type-label text-muted-foreground">มูลค่ารวมทุกพอร์ต (บาท)</p>
+          <p className="type-label text-muted-foreground">Total value, all portfolios (THB)</p>
           <p className="type-kpi">
-            {total === null ? <span className="text-muted-foreground">รอราคา</span> : formatNumber(total)}
+            {total === null ? <span className="text-muted-foreground">Awaiting prices</span> : formatNumber(total)}
           </p>
         </div>
         <p className="type-caption text-muted-foreground">
-          พอร์ตที่ใช้งานอยู่ <span className="num font-medium text-foreground">{active.length}</span> พอร์ต
+          Active portfolios: <span className="num font-medium text-foreground">{active.length}</span>
           {archived.length > 0 && (
             <>
-              , เก็บถาวร <span className="num">{archived.length}</span> พอร์ต
+              , archived: <span className="num">{archived.length}</span>
             </>
           )}
         </p>
       </section>
 
       {active.length > 0 ? (
-        <CardGrid portfolios={active} values={values} total={total} label="พอร์ตที่ใช้งานอยู่" withNew />
+        <CardGrid portfolios={active} values={values} total={total} label="Active portfolios" withNew />
       ) : (
         <p className="rounded-xl border border-dashed px-5 py-6 text-muted-foreground">
-          ไม่มีพอร์ตที่ใช้งานอยู่ สร้างพอร์ตใหม่ หรือนำพอร์ตที่เก็บถาวรกลับมาใช้งาน
+          No active portfolios. Create a new one or restore an archived one.
         </p>
       )}
 
@@ -79,9 +79,9 @@ async function Portfolios() {
         <details className="group">
           <summary className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm py-1 type-label text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground">
             <Archive className="size-3.5" aria-hidden />
-            พอร์ตที่เก็บถาวร <span className="num">({archived.length})</span>
+            Archived portfolios <span className="num">({archived.length})</span>
           </summary>
-          <CardGrid portfolios={archived} values={values} total={null} label="พอร์ตที่เก็บถาวร" className="mt-3" />
+          <CardGrid portfolios={archived} values={values} total={null} label="Archived portfolios" className="mt-3" />
         </details>
       )}
     </>
@@ -133,7 +133,7 @@ function CardGrid({
                     {p.name}
                   </span>
                   <span className="line-clamp-1 type-caption text-muted-foreground">
-                    {p.description ?? "ไม่มีคำอธิบาย"}
+                    {p.description ?? "No description"}
                   </span>
                 </span>
                 <ChevronRight
@@ -143,12 +143,12 @@ function CardGrid({
               </div>
 
               <div className="mt-auto flex flex-col gap-1">
-                <span className="type-label text-muted-foreground">มูลค่า (บาท)</span>
+                <span className="type-label text-muted-foreground">Value (THB)</span>
                 <span className="type-kpi-sm">
                   {value === undefined ? (
-                    <span className="text-base font-normal text-muted-foreground">ยังไม่มีรายการ</span>
+                    <span className="text-base font-normal text-muted-foreground">No transactions yet</span>
                   ) : value === null ? (
-                    <span className="text-base font-normal text-muted-foreground">รอราคา</span>
+                    <span className="text-base font-normal text-muted-foreground">Awaiting prices</span>
                   ) : (
                     formatNumber(value)
                   )}
@@ -168,12 +168,12 @@ function CardGrid({
                   <span>
                     {share !== null && (
                       <>
-                        <span className="num">{formatPercent(share)}</span> ของทุกพอร์ต
+                        <span className="num">{formatPercent(share)}</span> of all portfolios
                       </>
                     )}
                   </span>
                   <span>
-                    สร้างเมื่อ <span className="num">{formatDate(p.createdAt)}</span>
+                    Created <span className="num">{formatDate(p.createdAt)}</span>
                   </span>
                 </div>
               </div>

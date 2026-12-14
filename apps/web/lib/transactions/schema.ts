@@ -13,19 +13,19 @@ export type FormTxnType = (typeof TXN_TYPES)[number];
 
 /** One-line explanation under each choice in the type dropdown. */
 export const TXN_TYPE_HINT: Record<FormTxnType, string> = {
-  buy: "ซื้อสินทรัพย์ด้วยเงินสดในพอร์ต",
-  sell: "ขายสินทรัพย์ เงินที่ได้เข้าเงินสดในพอร์ต",
-  deposit: "เพิ่มเงินสดเข้าพอร์ต",
-  withdraw: "นำเงินสดออกจากพอร์ต",
+  buy: "Buy an asset with the portfolio's cash",
+  sell: "Sell an asset; the proceeds go to the portfolio's cash",
+  deposit: "Add cash to the portfolio",
+  withdraw: "Take cash out of the portfolio",
 };
 
 export const TXN_TYPE_LABEL: Record<TxnType, string> = {
-  buy: "ซื้อ",
-  sell: "ขาย",
-  dividend: "เงินปันผล",
-  deposit: "ฝากเงิน",
-  withdraw: "ถอนเงิน",
-  fee: "ค่าธรรมเนียม",
+  buy: "Buy",
+  sell: "Sell",
+  dividend: "Dividend",
+  deposit: "Deposit",
+  withdraw: "Withdraw",
+  fee: "Fee",
 };
 
 /** Types recorded against a cash asset (CASH-THB / CASH-USD) rather than a security ("fee": old data). */
@@ -61,7 +61,7 @@ const isPositive = (v: string | null | undefined): v is string => !!v && /[1-9]/
 const decimalField = z.unknown().transform((raw, ctx) => {
   const v = parseDecimal(raw);
   if (v === undefined) {
-    ctx.addIssue({ code: "custom", message: "กรอกตัวเลขให้ถูกต้อง (ไม่เกินทศนิยม 10 ตำแหน่ง)" });
+    ctx.addIssue({ code: "custom", message: "Enter a valid number (up to 10 decimal places)" });
     return z.NEVER;
   }
   return v;
@@ -69,7 +69,7 @@ const decimalField = z.unknown().transform((raw, ctx) => {
 
 export const TransactionInput = z
   .object({
-    type: z.enum(TXN_TYPES, { error: "เลือกประเภทรายการ" }),
+    type: z.enum(TXN_TYPES, { error: "Choose a transaction type" }),
     /** Catalog asset id, for buy / sell. */
     assetId: z.uuid().optional().or(z.literal("").transform(() => undefined)),
     /** Provider symbol of a search hit that is not in the catalog yet. */
@@ -83,10 +83,10 @@ export const TransactionInput = z
     /** Currency of a deposit / withdraw. */
     currency: z.enum(["THB", "USD"]).optional().or(z.literal("").transform(() => undefined)),
     date: z
-      .string({ error: "เลือกวันที่" })
-      .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "เลือกวันที่" })
-      .refine((d) => d >= "1990-01-01", { error: "วันที่ต้องไม่ก่อนปี 1990" })
-      .refine((d) => d <= bangkokToday(), { error: "วันที่ต้องไม่อยู่ในอนาคต" }),
+      .string({ error: "Choose a date" })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose a date" })
+      .refine((d) => d >= "1990-01-01", { error: "The date can't be before 1990" })
+      .refine((d) => d <= bangkokToday(), { error: "The date can't be in the future" }),
     quantity: decimalField,
     price: decimalField,
     fee: decimalField,
@@ -99,7 +99,7 @@ export const TransactionInput = z
     note: z
       .string()
       .trim()
-      .max(NOTE_MAX, { error: `บันทึกยาวได้ไม่เกิน ${NOTE_MAX} ตัวอักษร` })
+      .max(NOTE_MAX, { error: `Notes can be up to ${NOTE_MAX} characters` })
       .optional()
       .transform((v) => (v ? v : null)),
   })
@@ -107,14 +107,14 @@ export const TransactionInput = z
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
 
     if (isCashType(v.type)) {
-      if (!v.currency) issue("currency", "เลือกสกุลเงิน");
-      if (!isPositive(v.amount)) issue("amount", "กรอกจำนวนเงินมากกว่า 0");
+      if (!v.currency) issue("currency", "Choose a currency");
+      if (!isPositive(v.amount)) issue("amount", "Enter an amount greater than 0");
     } else {
-      if (!v.assetId && !v.symbol) issue("asset", "เลือกสินทรัพย์");
-      if (!isPositive(v.quantity)) issue("quantity", "กรอกจำนวนมากกว่า 0");
-      if (!isPositive(v.price)) issue("price", "กรอกราคามากกว่า 0");
+      if (!v.assetId && !v.symbol) issue("asset", "Choose an asset");
+      if (!isPositive(v.quantity)) issue("quantity", "Enter a quantity greater than 0");
+      if (!isPositive(v.price)) issue("price", "Enter a price greater than 0");
     }
-    if (v.fx !== null && !isPositive(v.fx)) issue("fx", "อัตราแลกเปลี่ยนต้องมากกว่า 0");
+    if (v.fx !== null && !isPositive(v.fx)) issue("fx", "The exchange rate must be greater than 0");
   });
 
 export type TransactionInput = z.output<typeof TransactionInput>;
@@ -169,4 +169,4 @@ export interface TransactionFormState {
   values?: TransactionFormValues;
 }
 
-export const TransactionId = z.uuid({ error: "ไม่พบรายการ" });
+export const TransactionId = z.uuid({ error: "Transaction not found" });

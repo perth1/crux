@@ -95,7 +95,7 @@ export function EquityCurveChart({ quant }: { quant: QuantBacktestOut }) {
   return (
     <div
       role="img"
-      aria-label={`กราฟมูลค่าพอร์ตตามนโยบาย ${formatDate(dates[0])} ถึง ${formatDate(dates.at(-1))}: ${summary}`}
+      aria-label={`Portfolio value by policy, ${formatDate(dates[0])} to ${formatDate(dates.at(-1))}: ${summary}`}
       className="h-96 w-full"
     >
       {option ? (

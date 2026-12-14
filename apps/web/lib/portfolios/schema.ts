@@ -6,22 +6,22 @@ export const PORTFOLIO_DESCRIPTION_MAX = 280;
 
 export const PortfolioInput = z.object({
   name: z
-    .string({ error: "กรุณาตั้งชื่อพอร์ต" })
+    .string({ error: "Name the portfolio" })
     .trim()
-    .min(1, { error: "กรุณาตั้งชื่อพอร์ต" })
-    .max(PORTFOLIO_NAME_MAX, { error: `ชื่อพอร์ตยาวได้ไม่เกิน ${PORTFOLIO_NAME_MAX} ตัวอักษร` }),
+    .min(1, { error: "Name the portfolio" })
+    .max(PORTFOLIO_NAME_MAX, { error: `Portfolio names can be up to ${PORTFOLIO_NAME_MAX} characters` }),
   description: z
     .string()
     .trim()
     .max(PORTFOLIO_DESCRIPTION_MAX, {
-      error: `คำอธิบายยาวได้ไม่เกิน ${PORTFOLIO_DESCRIPTION_MAX} ตัวอักษร`,
+      error: `Descriptions can be up to ${PORTFOLIO_DESCRIPTION_MAX} characters`,
     })
     .optional()
     .transform((v) => (v ? v : null)),
 });
 export type PortfolioInput = z.output<typeof PortfolioInput>;
 
-export const PortfolioId = z.uuid({ error: "ไม่พบพอร์ต" });
+export const PortfolioId = z.uuid({ error: "Portfolio not found" });
 
 export type PortfolioField = keyof PortfolioInput;
 

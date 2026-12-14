@@ -38,7 +38,7 @@ const holding = (f: Partial<HoldingView> & Pick<HoldingView, "assetId" | "assetC
 const assets: OptimizeAsset[] = [
   { id: PTT, symbol: "PTT", name: "PTT", assetClass: "th_equity", currentWeight: 0.6 },
   { id: VOO, symbol: "VOO", name: "VOO", assetClass: "bond", currentWeight: 0 },
-  { id: "cash", symbol: "เงินสด", name: "cash", assetClass: "cash", currentWeight: 0.4 },
+  { id: "cash", symbol: "Cash", name: "cash", assetClass: "cash", currentWeight: 0.4 },
 ];
 
 describe("buildUniverse total", () => {
@@ -165,7 +165,7 @@ describe("quant responses", () => {
       observations: 1250,
     };
     expect(QuantRiskOut.safeParse({ ...reply, garch, garch_note: null }).success).toBe(true);
-    expect(QuantRiskOut.safeParse({ ...reply, garch: null, garch_note: "พยากรณ์ GARCH ไม่ได้: x" }).success).toBe(true);
+    expect(QuantRiskOut.safeParse({ ...reply, garch: null, garch_note: "GARCH forecast unavailable: x" }).success).toBe(true);
     expect(QuantRiskOut.safeParse({ ...reply, garch: { ...garch, path: Array(300).fill(0.2) } }).success).toBe(false);
   });
 

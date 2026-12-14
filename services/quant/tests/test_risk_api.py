@@ -55,7 +55,7 @@ def test_risk_reweights_without_short_history(api: TestClient) -> None:
     out = res.json()
     assert NEW in out["excluded"]
     assert out["weights"] == {PTT: pytest.approx(4 / 7), AAPL: pytest.approx(3 / 7)}
-    assert any("ปรับรวมเป็น 100%" in w for w in out["warnings"])
+    assert any("rescaled to 100%" in w for w in out["warnings"])
 
 
 def test_risk_daily(api: TestClient) -> None:
@@ -135,5 +135,5 @@ def test_risk_reports_why_garch_is_missing(
     monkeypatch.setattr("app.api.risk.fit_garch", fail)
     body = api.post("/v1/risk", json=portfolio(), headers=AUTH).json()
     assert body["garch"] is None
-    assert body["garch_note"] == "พยากรณ์ GARCH ไม่ได้: GARCH fit did not converge"
+    assert body["garch_note"] == "GARCH forecast unavailable: GARCH fit did not converge"
     assert body["metrics"]["volatility"] > 0  # the rest of the report is unaffected

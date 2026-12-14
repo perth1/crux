@@ -1,4 +1,4 @@
-import { DISCLAIMER, guardAnswer, ungroundedNumbers } from "./guard";
+import { detectLanguage, DISCLAIMER, guardAnswer, ungroundedNumbers, type Lang } from "./guard";
 import type { Content, Llm, LlmUsage, Part } from "./llm";
 import { ANALYSIS_TOOLS, TOOL_LABEL, type ToolOutcome, type ToolSet } from "./tools";
 
@@ -31,6 +31,8 @@ export interface AgentResult {
   disclaimerAdded: boolean;
   /** Figures in the answer found in no tool result or user message (should be empty). */
   ungrounded: string[];
+  /** The question's language, which the refusal and the disclaimer used. */
+  lang: Lang;
 }
 
 export interface AgentInput {
@@ -46,7 +48,11 @@ export interface AgentInput {
   signal?: AbortSignal;
 }
 
-export const EMPTY_ANSWER = "ขออภัย ไม่สามารถตอบคำถามนี้ได้ กรุณาลองถามใหม่อีกครั้ง";
+/** Shown when the model returns no text, in the question's language. */
+export const EMPTY_ANSWER: Record<Lang, string> = {
+  th: "ขออภัย ไม่สามารถตอบคำถามนี้ได้ กรุณาลองถามใหม่อีกครั้ง",
+  en: "Sorry, the assistant could not answer this question. Please try asking again.",
+};
 
 export async function runAgent({
   llm,
@@ -115,9 +121,11 @@ export async function runAgent({
   }
 
   const analysed = toolCalls.some((c) => c.outcome.ok && ANALYSIS_TOOLS.has(c.name));
-  const guarded = guardAnswer(raw.trim() ? raw : EMPTY_ANSWER, analysed);
+  // The refusal and the disclaimer follow the language of the question, as the answer should.
+  const lang = detectLanguage(message);
+  const guarded = guardAnswer(raw.trim() ? raw : EMPTY_ANSWER[lang], analysed, lang);
   if (!raw.trim() || guarded.replaced) emit({ type: "replace", text: guarded.text });
-  else if (guarded.disclaimerAdded) emit({ type: "text", delta: `\n\n${DISCLAIMER}` });
+  else if (guarded.disclaimerAdded) emit({ type: "text", delta: `\n\n${DISCLAIMER[lang]}` });
 
   const sources = [
     message,
@@ -132,5 +140,6 @@ export async function runAgent({
     replaced: guarded.replaced,
     disclaimerAdded: guarded.disclaimerAdded,
     ungrounded: guarded.replaced ? [] : ungroundedNumbers(guarded.text, sources),
+    lang,
   };
 }

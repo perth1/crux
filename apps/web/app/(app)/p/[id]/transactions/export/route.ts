@@ -11,17 +11,17 @@ export async function GET(request: Request, { params }: RouteContext<"/p/[id]/tr
   await connection();
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
-  if (!auth?.claims?.sub) return new NextResponse("กรุณาเข้าสู่ระบบ", { status: 401 });
+  if (!auth?.claims?.sub) return new NextResponse("Please sign in", { status: 401 });
 
   const { id } = await params;
   const template = new URL(request.url).searchParams.get("template") === "1";
   if (template) return csvResponse(CSV_TEMPLATE, "crux-transactions-template.csv");
 
   const pid = PortfolioId.safeParse(id);
-  if (!pid.success) return new NextResponse("ไม่พบพอร์ต", { status: 404 });
+  if (!pid.success) return new NextResponse("Portfolio not found", { status: 404 });
   // RLS: another user's portfolio is simply not found.
   const { data: portfolio } = await supabase.from("portfolios").select("id").eq("id", pid.data).maybeSingle();
-  if (!portfolio) return new NextResponse("ไม่พบพอร์ต", { status: 404 });
+  if (!portfolio) return new NextResponse("Portfolio not found", { status: 404 });
 
   const rows = await listTransactions(pid.data);
   return csvResponse(toTransactionsCsv(rows), `crux-transactions-${bangkokToday()}.csv`);

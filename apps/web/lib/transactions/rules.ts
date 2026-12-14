@@ -96,8 +96,8 @@ export function oversellMessage(o: Oversell, symbol: string, assetClass?: AssetC
         `(${exact(o.held)} ${GOLD_UNIT_LABEL.oz})`
       : exact(o.held);
   return (
-    `ขาย ${symbol} เกินจำนวนที่ถืออยู่ ณ วันที่ ${formatDate(o.tradedAt)} ` +
-    `(ถืออยู่ ${held}, เกินไป ${assetClass === "gold" ? `${exact(excess)} ${GOLD_UNIT_LABEL.oz}` : exact(excess)})`
+    `Sells more ${symbol} than held on ${formatDate(o.tradedAt)} ` +
+    `(held ${held}, over by ${assetClass === "gold" ? `${exact(excess)} ${GOLD_UNIT_LABEL.oz}` : exact(excess)})`
   );
 }
 
@@ -120,8 +120,8 @@ export function closeGoldPosition(rows: readonly LedgerTxn[], sell: LedgerTxn): 
 export function cashShortfallMessage(s: CashShortfall): string {
   const unit = CURRENCY_LABEL[s.currency];
   return (
-    `เงินสด${unit}ในพอร์ตไม่พอ ณ วันที่ ${formatDate(tradedAtOf(s.date))}: ` +
-    `ขาดอีก ${formatNumber(s.balance.abs().toString())} ${unit} กรุณาบันทึกฝากเงิน${unit}ก่อน`
+    `Not enough ${unit} cash in the portfolio on ${formatDate(tradedAtOf(s.date))}: ` +
+    `short by ${formatNumber(s.balance.abs().toString())} ${unit}. Record a ${unit} deposit first.`
   );
 }
 

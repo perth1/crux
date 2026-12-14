@@ -60,13 +60,13 @@ export interface ToolSet {
 }
 
 export const TOOL_LABEL: Record<string, string> = {
-  get_portfolio_summary: "อ่านข้อมูลพอร์ต",
-  get_risk_metrics: "คำนวณความเสี่ยง",
-  simulate_allocation_change: "จำลองการเปลี่ยนสัดส่วน",
-  run_optimizer: "คำนวณ Optimizer",
-  run_monte_carlo: "จำลอง Monte Carlo",
-  run_backtest: "ทดสอบย้อนหลัง",
-  explain_term: "ค้นคำอธิบายศัพท์",
+  get_portfolio_summary: "Reading the portfolio",
+  get_risk_metrics: "Calculating risk",
+  simulate_allocation_change: "Simulating an allocation change",
+  run_optimizer: "Running the optimizer",
+  run_monte_carlo: "Running Monte Carlo",
+  run_backtest: "Running a backtest",
+  explain_term: "Looking up a term",
 };
 
 /** Tools that analyse the portfolio; an answer that used one ends with the disclaimer. */
@@ -116,24 +116,24 @@ const BacktestArgs = z.object({
 });
 const ExplainArgs = z.object({ term: z.string().trim().min(1).max(80) });
 
-const lookbackSchema = { type: "integer", enum: [3, 5, 10], description: "ช่วงข้อมูลย้อนหลัง (ปี) ค่าเริ่มต้น 5" };
+const lookbackSchema = { type: "integer", enum: [3, 5, 10], description: "Lookback period in years; default 5" };
 const frequencySchema = {
   type: "string",
   enum: ["weekly", "daily"],
-  description: "ความถี่ของผลตอบแทนที่ใช้คำนวณ ค่าเริ่มต้น weekly",
+  description: "Return frequency used for the calculation; default weekly",
 };
 
 export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: "get_portfolio_summary",
     description:
-      "ข้อมูลพอร์ตปัจจุบัน: มูลค่ารวม ผลตอบแทน กำไรขาดทุน สินทรัพย์ที่ถือพร้อมน้ำหนัก สัดส่วนรายกลุ่มเทียบเป้าหมายที่ผู้ใช้ตั้ง และ drift",
+      "The portfolio now: total value, return, P/L, holdings with weights, weights by asset class against the user's targets, and drift",
     parametersJsonSchema: { type: "object", properties: {} },
   },
   {
     name: "get_risk_metrics",
     description:
-      "ตัวชี้วัดความเสี่ยงของพอร์ตตามสัดส่วนที่ถืออยู่จากข้อมูลในอดีต: ผลตอบแทนต่อปี ความผันผวน Sharpe Sortino การลดลงสูงสุด VaR/CVaR 95% และที่มาของความเสี่ยงรายสินทรัพย์",
+      "Historical risk metrics of the portfolio at its current weights: annual return, volatility, Sharpe, Sortino, max drawdown, VaR/CVaR 95% and each asset's share of the risk",
     parametersJsonSchema: {
       type: "object",
       properties: { frequency: frequencySchema, lookback_years: lookbackSchema },
@@ -142,23 +142,23 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: "simulate_allocation_change",
     description:
-      "What-if: เปลี่ยนสัดส่วนของกลุ่มสินทรัพย์หรือสินทรัพย์รายตัวที่ถืออยู่ (สินทรัพย์ที่ไม่ได้ระบุถูกปรับตามสัดส่วนเดิมให้รวมเป็น 100%) แล้วเทียบตัวชี้วัดความเสี่ยงก่อน/หลัง",
+      "What-if: change the weight of asset classes or individual holdings (the rest are rescaled in proportion to sum to 100%) and compare risk metrics before and after",
     parametersJsonSchema: {
       type: "object",
       properties: {
         changes: {
           type: "array",
-          description: "รายการที่ต้องการกำหนดสัดส่วนใหม่ ระบุ asset_class หรือ symbol อย่างใดอย่างหนึ่งต่อรายการ",
+          description: "The new weights; give either asset_class or symbol in each item",
           items: {
             type: "object",
             properties: {
               asset_class: {
                 type: "string",
                 enum: [...GROUPABLE_CLASSES],
-                description: "th_equity=หุ้นไทย us_equity=หุ้นสหรัฐ bond=ตราสารหนี้ gold=ทองคำ crypto=คริปโต cash=เงินสด",
+                description: "th_equity=Thai stocks us_equity=US stocks bond=bonds gold=gold crypto=crypto cash=cash",
               },
-              symbol: { type: "string", description: "ชื่อย่อสินทรัพย์ที่ถืออยู่ เช่น PTT หรือ BTC" },
-              weight_percent: { type: "number", description: "สัดส่วนใหม่เป็น % ของทั้งพอร์ต (0–100)" },
+              symbol: { type: "string", description: "Symbol of a holding, e.g. PTT or BTC" },
+              weight_percent: { type: "number", description: "New weight as % of the whole portfolio (0–100)" },
             },
             required: ["weight_percent"],
           },
@@ -172,36 +172,36 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: "run_optimizer",
     description:
-      "หาสัดส่วนแบบจำลองด้วย Optimizer จากสินทรัพย์ที่ถืออยู่ เทียบกับสัดส่วนปัจจุบัน (ผลเป็นแบบจำลองจากข้อมูลในอดีต)",
+      "Optimizer model weights over the assets held, compared with the current weights (a model based on past data)",
     parametersJsonSchema: {
       type: "object",
       properties: {
         objective: {
           type: "string",
           enum: ["max_sharpe", "min_volatility", "efficient_risk", "efficient_return", "hrp"],
-          description: "เป้าหมาย ค่าเริ่มต้น max_sharpe; efficient_risk/efficient_return ต้องมี target_percent",
+          description: "Objective; default max_sharpe. efficient_risk/efficient_return need target_percent",
         },
-        target_percent: { type: "number", description: "ความผันผวน (efficient_risk) หรือผลตอบแทน (efficient_return) เป้าหมาย % ต่อปี" },
+        target_percent: { type: "number", description: "Target volatility (efficient_risk) or return (efficient_return), % a year" },
         lookback_years: lookbackSchema,
-        max_weight_percent: { type: "number", description: "น้ำหนักสูงสุดต่อสินทรัพย์ (%) ไม่ใช้กับ hrp" },
-        include_cash: { type: "boolean", description: "รวมเงินสดในการคำนวณ ค่าเริ่มต้น true" },
+        max_weight_percent: { type: "number", description: "Maximum weight per asset (%); not used by hrp" },
+        include_cash: { type: "boolean", description: "Include cash; default true" },
       },
     },
   },
   {
     name: "run_monte_carlo",
     description:
-      "จำลองมูลค่าพอร์ตในอนาคตด้วย Monte Carlo ตามสัดส่วนที่ถืออยู่: ค่ากลาง ช่วง P5–P95 VaR/CVaR 95% และโอกาสขาดทุน เทียบเงินลงทุนรวม",
+      "Monte Carlo simulation of the future portfolio value at the current weights: median, P5–P95 range, VaR/CVaR 95% and probability of a loss against the total invested",
     parametersJsonSchema: {
       type: "object",
       properties: {
-        horizon_years: { type: "integer", enum: [1, 3, 5, 10, 20], description: "ระยะเวลา (ปี) ค่าเริ่มต้น 1" },
+        horizon_years: { type: "integer", enum: [1, 3, 5, 10, 20], description: "Horizon in years; default 1" },
         method: {
           type: "string",
           enum: ["gbm_correlated", "bootstrap"],
-          description: "gbm_correlated (ค่าเริ่มต้น) หรือ bootstrap",
+          description: "gbm_correlated (default) or bootstrap",
         },
-        monthly_contribution: { type: "number", description: "เงินลงทุนเพิ่มต่อเดือน (บาท) ค่าเริ่มต้น 0" },
+        monthly_contribution: { type: "number", description: "Monthly contribution (THB); default 0" },
         lookback_years: lookbackSchema,
       },
     },
@@ -209,32 +209,32 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: "run_backtest",
     description:
-      "ทดสอบย้อนหลังนโยบายการปรับพอร์ต (ซื้อแล้วถือ, ตามรอบเวลา, เมื่อเบี่ยงเกินกรอบ) พร้อมค่าธรรมเนียม จากข้อมูลในอดีต",
+      "Backtest of rebalancing policies (buy and hold, calendar, drift band) with transaction costs, on past data",
     parametersJsonSchema: {
       type: "object",
       properties: {
         weight_source: {
           type: "string",
           enum: ["target", "current"],
-          description: "target = สัดส่วนเป้าหมายที่ผู้ใช้ตั้ง (ค่าเริ่มต้นถ้าตั้งไว้), current = สัดส่วนที่ถืออยู่",
+          description: "target = the user's target weights (default when set), current = the weights held now",
         },
         policies: {
           type: "array",
           items: { type: "string", enum: [...POLICIES] },
-          description: "นโยบายที่เปรียบเทียบ ค่าเริ่มต้น buy_and_hold, quarterly, yearly, threshold",
+          description: "Policies to compare; default buy_and_hold, quarterly, yearly, threshold",
         },
         lookback_years: lookbackSchema,
-        cost_percent: { type: "number", description: "ค่าธรรมเนียม % ของมูลค่าที่ซื้อขาย ค่าเริ่มต้น 0.15" },
-        band_percent: { type: "number", description: "กรอบของนโยบาย threshold (จุด %) ค่าเริ่มต้นตามพอร์ต" },
+        cost_percent: { type: "number", description: "Cost as % of the value traded; default 0.15" },
+        band_percent: { type: "number", description: "Band for the threshold policy (percentage points); default from the portfolio" },
       },
     },
   },
   {
     name: "explain_term",
-    description: "คำอธิบายศัพท์การเงิน/การวิเคราะห์จาก glossary ของระบบ เช่น Sharpe, VaR, Drift, HRP",
+    description: "Definition of a finance or analysis term from the app's glossary, e.g. Sharpe, VaR, Drift, HRP",
     parametersJsonSchema: {
       type: "object",
-      properties: { term: { type: "string", description: "คำศัพท์ที่ต้องการอธิบาย" } },
+      properties: { term: { type: "string", description: "The term to explain (English or Thai)" } },
       required: ["term"],
     },
   },
@@ -242,15 +242,15 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
 
 // ---------- formatting helpers ----------
 
-const pct = (v: number | string | null | undefined) => (v === null || v === undefined ? "ไม่มีข้อมูล" : formatPercent(v));
+const pct = (v: number | string | null | undefined) => (v === null || v === undefined ? "n/a" : formatPercent(v));
 const signedPct = (v: number | string) => formatSignedChange(v, "percent").text;
 const signedThb = (v: number | string) => formatSignedChange(v, "thb").text;
-const ratio = (v: number | null) => (v === null ? "ไม่มีข้อมูล (ความผันผวนเป็น 0)" : formatRatio(v));
+const ratio = (v: number | null) => (v === null ? "n/a (zero volatility)" : formatRatio(v));
 const thb = (v: number | string) => formatTHB(v);
 const date = (iso: string) => formatDate(iso);
 
 function symbols(assets: readonly OptimizeAsset[]) {
-  const map = new Map(assets.map((a) => [a.id, a.id === CASH_KEY ? "เงินสด" : a.symbol]));
+  const map = new Map(assets.map((a) => [a.id, a.id === CASH_KEY ? "Cash" : a.symbol]));
   return (id: string) => map.get(id) ?? id;
 }
 
@@ -265,7 +265,7 @@ function dataNotes(universe: Universe, quant: { excluded: Record<string, string>
   };
 }
 
-const ERR_NOTHING_HELD = "ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ";
+const ERR_NOTHING_HELD = "No priced assets to calculate yet";
 const fail = (error: string): ToolOutcome => ({ ok: false, error });
 const done = (output: Record<string, unknown>): ToolOutcome => ({ ok: true, output });
 
@@ -276,11 +276,11 @@ function riskParams(args: { frequency?: RiskParams["frequency"]; lookback_years?
 function presentRisk(quant: QuantRiskOut, universe: Universe, valueThb: string, params: RiskParams) {
   const symbolOf = symbols(universe.assets);
   const m = quant.metrics;
-  const unit = quant.frequency === "weekly" ? "สัปดาห์" : "วัน";
+  const unit = quant.frequency === "weekly" ? "week" : "day";
   const baht = (loss: number) => thb(new Decimal(valueThb).mul(loss).toDecimalPlaces(2).toString());
   return {
     data_as_of: date(quant.data_as_of),
-    period: `${date(quant.start)} ถึง ${date(quant.data_as_of)} (${FREQUENCY_LABEL[quant.frequency]}, ย้อนหลัง ${params.lookbackYears} ปี)`,
+    period: `${date(quant.start)} to ${date(quant.data_as_of)} (${FREQUENCY_LABEL[quant.frequency]}, ${params.lookbackYears}-year lookback)`,
     annual_return_cagr: pct(m.annual_return),
     volatility_annual: pct(m.volatility),
     sharpe: ratio(m.sharpe),
@@ -289,12 +289,12 @@ function presentRisk(quant: QuantRiskOut, universe: Universe, valueThb: string, 
       depth: pct(m.max_drawdown.depth),
       peak: date(m.max_drawdown.peak),
       trough: date(m.max_drawdown.trough),
-      recovery: m.max_drawdown.recovery ? date(m.max_drawdown.recovery) : "ยังไม่ฟื้นกลับถึงระดับเดิม",
+      recovery: m.max_drawdown.recovery ? date(m.max_drawdown.recovery) : "not yet recovered",
     },
-    [`var95_per_${quant.frequency === "weekly" ? "week" : "day"}`]: `${pct(m.var95)} (ประมาณ ${baht(m.var95)} ของมูลค่าพอร์ต ${thb(valueThb)}) ต่อ 1 ${unit}`,
-    [`cvar95_per_${quant.frequency === "weekly" ? "week" : "day"}`]: `${pct(m.cvar95)} (ประมาณ ${baht(m.cvar95)}) ต่อ 1 ${unit}`,
-    best_period: `${signedPct(m.best_period)} ต่อ 1 ${unit}`,
-    worst_period: `${signedPct(m.worst_period)} ต่อ 1 ${unit}`,
+    [`var95_per_${quant.frequency === "weekly" ? "week" : "day"}`]: `${pct(m.var95)} per ${unit} (about ${baht(m.var95)} of the ${thb(valueThb)} portfolio)`,
+    [`cvar95_per_${quant.frequency === "weekly" ? "week" : "day"}`]: `${pct(m.cvar95)} per ${unit} (about ${baht(m.cvar95)})`,
+    best_period: `${signedPct(m.best_period)} in one ${unit}`,
+    worst_period: `${signedPct(m.worst_period)} in one ${unit}`,
     risk_contribution: Object.entries(quant.assets)
       .sort(([, a], [, b]) => b.share - a.share)
       .map(([id, a]) => ({
@@ -310,7 +310,7 @@ function presentRisk(quant: QuantRiskOut, universe: Universe, valueThb: string, 
 function holdingValues(summary: PortfolioSummary): HoldingValue[] {
   return summary.holdings.map((h) => ({
     assetId: h.assetId,
-    displaySymbol: h.assetClass === "cash" ? `เงินสด ${h.currency}` : h.displaySymbol,
+    displaySymbol: h.assetClass === "cash" ? `Cash ${h.currency}` : h.displaySymbol,
     name: h.name,
     assetClass: h.allocationClass,
     catalogClass: h.assetClass,
@@ -341,15 +341,15 @@ export function createTools(backend: AssistantBackend): ToolSet {
         .sort((a, b) => new Decimal(b.valueThb ?? 0).cmp(a.valueThb ?? 0))
         .slice(0, 30)
         .map((h) => ({
-          symbol: h.assetClass === "cash" ? `เงินสด ${h.currency}` : h.displaySymbol,
+          symbol: h.assetClass === "cash" ? `Cash ${h.currency}` : h.displaySymbol,
           name: h.name,
           asset_class: ASSET_CLASS_LABEL[h.allocationClass],
-          value: h.valueThb === null ? "ยังไม่มีราคา" : thb(h.valueThb),
+          value: h.valueThb === null ? "no price yet" : thb(h.valueThb),
           weight: pct(h.weight),
           ...(h.unrealizedPct === null ? {} : { unrealized_pl_pct: signedPct(h.unrealizedPct) }),
         }));
       return done({
-        data_as_of: s.dataAsOf ? date(s.dataAsOf) : "ยังไม่มีราคา",
+        data_as_of: s.dataAsOf ? date(s.dataAsOf) : "no price yet",
         total_value: thb(s.valueThb),
         net_invested: thb(s.netInvestedThb),
         total_return: signedThb(s.totalReturnThb),
@@ -372,7 +372,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async get_risk_metrics(raw) {
       const args = RiskArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("พารามิเตอร์ไม่ถูกต้อง");
+      if (!args.success) return fail("Invalid parameters");
       const { ctx, universe } = await held();
       if (!hasWeight(universe.assets)) return fail(ERR_NOTHING_HELD);
       const params = riskParams(args.data);
@@ -386,7 +386,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async simulate_allocation_change(raw) {
       const args = SimulateArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("พารามิเตอร์ไม่ถูกต้อง: ต้องมี changes อย่างน้อย 1 รายการ และ weight_percent 0–100");
+      if (!args.success) return fail("Invalid parameters: give at least one change, with weight_percent 0–100");
       const { ctx, universe } = await held();
       if (!hasWeight(universe.assets)) return fail(ERR_NOTHING_HELD);
       const changed = reweight(
@@ -413,20 +413,20 @@ export function createTools(backend: AssistantBackend): ToolSet {
       const m1 = after.data.metrics;
       const pp = (x: number, y: number) => signedPct(new Decimal(y).sub(x).toNumber());
       const diff = (x: number | null, y: number | null) =>
-        x === null || y === null ? "ไม่มีข้อมูล" : formatSignedChange(new Decimal(formatRatio(y)).sub(formatRatio(x)).toNumber()).text;
+        x === null || y === null ? "n/a" : formatSignedChange(new Decimal(formatRatio(y)).sub(formatRatio(x)).toNumber()).text;
       // Every row carries its change, so the answer never has to subtract.
       const row = (label: string, x: string, y: string, change: string) => ({ metric: label, before: x, after: y, change });
       return done({
-        note: "สินทรัพย์ที่ไม่ได้ระบุถูกปรับตามสัดส่วนเดิมให้รวมเป็น 100% และถือสัดส่วนคงที่ตลอดช่วงข้อมูล",
-        period: `${date(after.data.start)} ถึง ${date(after.data.data_as_of)} (${FREQUENCY_LABEL[after.data.frequency]}, ย้อนหลัง ${params.lookbackYears} ปี)`,
+        note: "Assets not named were rescaled in proportion to sum to 100%; weights are held fixed over the whole period",
+        period: `${date(after.data.start)} to ${date(after.data.data_as_of)} (${FREQUENCY_LABEL[after.data.frequency]}, ${params.lookbackYears}-year lookback)`,
         data_as_of: date(after.data.data_as_of),
         comparison: [
-          row("ผลตอบแทนต่อปี (CAGR)", pct(m0.annual_return), pct(m1.annual_return), pp(m0.annual_return, m1.annual_return)),
-          row("ความผันผวนต่อปี", pct(m0.volatility), pct(m1.volatility), pp(m0.volatility, m1.volatility)),
+          row("Annual return (CAGR)", pct(m0.annual_return), pct(m1.annual_return), pp(m0.annual_return, m1.annual_return)),
+          row("Annual volatility", pct(m0.volatility), pct(m1.volatility), pp(m0.volatility, m1.volatility)),
           row("Sharpe ratio", ratio(m0.sharpe), ratio(m1.sharpe), diff(m0.sharpe, m1.sharpe)),
           row("Sortino ratio", ratio(m0.sortino), ratio(m1.sortino), diff(m0.sortino, m1.sortino)),
-          row("การลดลงสูงสุด", pct(m0.max_drawdown.depth), pct(m1.max_drawdown.depth), pp(m0.max_drawdown.depth, m1.max_drawdown.depth)),
-          row(`VaR 95% ต่อ 1 ${after.data.frequency === "weekly" ? "สัปดาห์" : "วัน"}`, pct(m0.var95), pct(m1.var95), pp(m0.var95, m1.var95)),
+          row("Max drawdown", pct(m0.max_drawdown.depth), pct(m1.max_drawdown.depth), pp(m0.max_drawdown.depth, m1.max_drawdown.depth)),
+          row(`VaR 95% per ${after.data.frequency === "weekly" ? "week" : "day"}`, pct(m0.var95), pct(m1.var95), pp(m0.var95, m1.var95)),
         ],
         weights_by_class: [...new Set([...b.keys(), ...a.keys()])].map((cls) => ({
           asset_class: ASSET_CLASS_LABEL[cls],
@@ -435,7 +435,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
           change: pp((b.get(cls) ?? new Decimal(0)).toNumber(), (a.get(cls) ?? new Decimal(0)).toNumber()),
         })),
         weights_by_asset: changed.assets.map((x, i) => ({
-          symbol: x.id === CASH_KEY ? "เงินสด" : x.symbol,
+          symbol: x.id === CASH_KEY ? "Cash" : x.symbol,
           before: pct(universe.assets[i]!.currentWeight),
           after: pct(x.currentWeight),
         })),
@@ -445,7 +445,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async run_optimizer(raw) {
       const args = OptimizerArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("พารามิเตอร์ไม่ถูกต้อง");
+      if (!args.success) return fail("Invalid parameters");
       const objective = args.data.objective ?? "max_sharpe";
       const parsed = OptimizeParams.safeParse({
         ...DEFAULT_PARAMS,
@@ -458,7 +458,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
             ? ""
             : new Decimal(args.data.max_weight_percent).toDecimalPlaces(2).toString(),
       });
-      if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "พารามิเตอร์ไม่ถูกต้อง");
+      if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid parameters");
       const { ctx, universe } = await held();
       const body = toQuantRequest(universe.assets, parsed.data, ctx.riskFreeRate);
       if (body.assets.length === 0) return fail(ERR_NOTHING_HELD);
@@ -473,10 +473,10 @@ export function createTools(backend: AssistantBackend): ToolSet {
       });
       const used = universe.assets.filter((a) => body.assets.some((b) => b.asset_id === a.id));
       return done({
-        note: "สัดส่วนแบบจำลองจากข้อมูลในอดีต ค่าคาดหวังคลาดเคลื่อนได้สูง ไม่ใช่คำแนะนำการลงทุน",
+        note: "Model weights from past data; expected returns are highly uncertain. Not investment advice",
         objective: OBJECTIVE_LABEL[objective],
         data_as_of: date(q.data_as_of),
-        period: `${date(q.start)} ถึง ${date(q.data_as_of)} (${FREQUENCY_LABEL[q.frequency]}, ย้อนหลัง ${parsed.data.lookbackYears} ปี)`,
+        period: `${date(q.start)} to ${date(q.data_as_of)} (${FREQUENCY_LABEL[q.frequency]}, ${parsed.data.lookbackYears}-year lookback)`,
         model_portfolio: perf(q.performance),
         ...(q.current ? { current_portfolio: perf(q.current) } : {}),
         weights: used
@@ -494,7 +494,7 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async run_monte_carlo(raw) {
       const args = MonteCarloArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("พารามิเตอร์ไม่ถูกต้อง");
+      if (!args.success) return fail("Invalid parameters");
       const { ctx, universe } = await held();
       if (!hasWeight(universe.assets)) return fail(ERR_NOTHING_HELD);
       const monthly = args.data.monthly_contribution ?? 0;
@@ -513,12 +513,12 @@ export function createTools(backend: AssistantBackend): ToolSet {
       const s = q.stats;
       const money = (v: number) => thb(new Decimal(v).toDecimalPlaces(2).toString());
       return done({
-        note: "การจำลองจากลักษณะผลตอบแทนในอดีต ถือสัดส่วนปัจจุบันคงที่ ไม่ใช่การพยากรณ์",
+        note: "A simulation from the behaviour of past returns, holding today's weights fixed. Not a forecast",
         method: MC_METHOD_LABEL[q.method],
         paths: formatNumber(q.n_paths, 0),
         horizon_years: q.horizon_years,
         seed: String(q.seed),
-        data_period: `${date(q.start)} ถึง ${date(q.data_as_of)}`,
+        data_period: `${date(q.start)} to ${date(q.data_as_of)}`,
         initial_value: thb(universe.totalValueThb),
         monthly_contribution: thb(monthly),
         total_contributions: thb(new Decimal(monthly).mul(12).mul(q.horizon_years).toDecimalPlaces(2).toString()),
@@ -527,8 +527,8 @@ export function createTools(backend: AssistantBackend): ToolSet {
         mean_final_value: money(s.mean),
         p5_final_value: money(s.p5),
         p95_final_value: money(s.p95),
-        var95: `${money(s.var95)} (ผลขาดทุนเทียบเงินลงทุนรวมที่ 95% ของกรณีไม่แย่กว่านี้)`,
-        cvar95: `${money(s.cvar95)} (ผลขาดทุนเฉลี่ยใน 5% ของกรณีที่แย่ที่สุด)`,
+        var95: `${money(s.var95)} (loss against the total invested that 95% of paths do not exceed)`,
+        cvar95: `${money(s.cvar95)} (average loss in the worst 5% of paths)`,
         probability_of_loss: pct(s.prob_loss),
         ...dataNotes(universe, q, symbols(universe.assets)),
       });
@@ -536,14 +536,14 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async run_backtest(raw) {
       const args = BacktestArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("พารามิเตอร์ไม่ถูกต้อง");
+      if (!args.success) return fail("Invalid parameters");
       const { ctx, universe } = await held();
       const split = hasTargets(ctx.targets.weights) ? splitTargets(universe.assets, ctx.targets.weights) : null;
       const source = args.data.weight_source ?? (split ? "target" : "current");
-      if (source === "target" && !split) return fail("ยังไม่ได้ตั้งสัดส่วนเป้าหมาย หรือไม่มีสินทรัพย์ในกลุ่มที่ตั้งไว้ ลองใช้ weight_source = current");
+      if (source === "target" && !split) return fail("No target allocation is set, or no assets are held in the target classes. Try weight_source = current");
       const weights = source === "target" ? split!.weights : currentWeights(universe.assets);
       if (!universe.assets.some((a) => a.id !== CASH_KEY && (weights[a.id] ?? 0) > 0)) {
-        return fail("ต้องมีสินทรัพย์ที่มีความเสี่ยงอย่างน้อย 1 รายการในสัดส่วนที่ใช้");
+        return fail("The weights need at least one risky asset");
       }
       const policies = new Set(args.data.policies ?? ["buy_and_hold", "quarterly", "yearly", "threshold"]);
       const capital = new Decimal(universe.totalValueThb);
@@ -560,19 +560,19 @@ export function createTools(backend: AssistantBackend): ToolSet {
           .toDecimalPlaces(2)
           .toString(),
       });
-      if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "พารามิเตอร์ไม่ถูกต้อง");
+      if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid parameters");
       const body = toBacktestRequest(universe.assets, weights, parsed.data, ctx.riskFreeRate);
       const quant = await backend.quant("/v1/backtest", body, QuantBacktestOut);
       if (!quant.ok) return fail(quant.message);
       const q = quant.data;
       const symbolOf = symbols(universe.assets);
       return done({
-        note: "ผลจำลองจากข้อมูลในอดีต ไม่ได้รับประกันผลในอนาคต",
-        weights_used: source === "target" ? "สัดส่วนเป้าหมายที่ผู้ใช้ตั้ง" : "สัดส่วนที่ถืออยู่ตอนนี้",
+        note: "Simulated on past data; no guarantee of future results",
+        weights_used: source === "target" ? "the user's target allocation" : "the weights held now",
         data_as_of: date(q.data_as_of),
-        period: `${date(q.start)} ถึง ${date(q.data_as_of)} (${FREQUENCY_LABEL[q.frequency]})`,
+        period: `${date(q.start)} to ${date(q.data_as_of)} (${FREQUENCY_LABEL[q.frequency]})`,
         initial_capital: thb(parsed.data.initialCapital),
-        cost: `${formatNumber(parsed.data.costPercent)}% ของมูลค่าที่ซื้อขาย`,
+        cost: `${formatNumber(parsed.data.costPercent)}% of the value traded`,
         weights: Object.entries(q.weights)
           .sort(([, x], [, y]) => y - x)
           .map(([id, w]) => ({ symbol: symbolOf(id), weight: pct(w) })),
@@ -597,10 +597,10 @@ export function createTools(backend: AssistantBackend): ToolSet {
 
     async explain_term(raw) {
       const args = ExplainArgs.safeParse(raw ?? {});
-      if (!args.success) return fail("ระบุคำศัพท์");
+      if (!args.success) return fail("Give a term");
       const entry = lookupTerm(args.data.term);
       if (!entry) {
-        return fail(`ไม่พบคำนี้ใน glossary คำที่มี: ${GLOSSARY.map((e) => e.term).join(", ")}`);
+        return fail(`Not in the glossary. Terms available: ${GLOSSARY.map((e) => e.term).join(", ")}`);
       }
       return done({ term: entry.term, definition: entry.definition });
     },
@@ -610,12 +610,12 @@ export function createTools(backend: AssistantBackend): ToolSet {
     declarations: TOOL_DECLARATIONS,
     async run(name, args) {
       const handler = handlers[name];
-      if (!handler) return fail(`ไม่มีเครื่องมือชื่อ ${name}`);
+      if (!handler) return fail(`No tool named ${name}`);
       try {
         return await handler(args);
       } catch (err) {
         console.error(`assistant tool ${name} failed`, err);
-        return fail("ดึงข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+        return fail("Could not load the data. Please try again.");
       }
     },
   };

@@ -67,7 +67,7 @@ function TargetForm({ portfolioId, targets, onDone }: { portfolioId: string; tar
 
   useEffect(() => {
     if (state.status === "success") {
-      toast.success("บันทึกเป้าหมายแล้ว");
+      toast.success("Targets saved");
       onDone();
     }
   }, [state, onDone]);
@@ -81,12 +81,12 @@ function TargetForm({ portfolioId, targets, onDone }: { portfolioId: string; tar
   return (
     <form action={action} onKeyDown={enterToNextField} className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>เป้าหมายสัดส่วน</DialogTitle>
-        <DialogDescription>ตั้งสัดส่วนของแต่ละกลุ่มสินทรัพย์ รวมกันต้องได้ 100% กลุ่มที่เว้นว่างถือเป็น 0%</DialogDescription>
+        <DialogTitle>Target allocation</DialogTitle>
+        <DialogDescription>Set a weight for each asset class. They must add up to 100%; a blank class counts as 0%.</DialogDescription>
       </DialogHeader>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">สัดส่วนเป้าหมายแต่ละกลุ่ม</legend>
+        <legend className="sr-only">Target weight per asset class</legend>
         {ASSET_CLASS_ORDER.map((c, i) => (
           <div key={c} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3">
             <Label htmlFor={`target-${c}`} className="flex items-center gap-2 font-normal">
@@ -107,7 +107,7 @@ function TargetForm({ portfolioId, targets, onDone }: { portfolioId: string; tar
           </div>
         ))}
         <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 border-t pt-2">
-          <span className="font-medium">รวม</span>
+          <span className="font-medium">Total</span>
           <span
             className={cn("num pr-8 text-right font-medium", balanced ? "text-foreground" : "text-warning")}
             aria-live="polite"
@@ -124,8 +124,8 @@ function TargetForm({ portfolioId, targets, onDone }: { portfolioId: string; tar
 
       <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-start gap-3">
         <div className="flex flex-col gap-0.5">
-          <Label htmlFor="target-band">กรอบเบี่ยงเบนที่ยอมรับได้</Label>
-          <p className="type-caption text-muted-foreground">สัดส่วนจริงห่างจากเป้าหมายเกินค่านี้จะแสดงป้ายเตือน</p>
+          <Label htmlFor="target-band">Rebalance band</Label>
+          <p className="type-caption text-muted-foreground">A class further than this from its target is flagged.</p>
         </div>
         <div className="flex flex-col gap-1">
           <PercentInput
@@ -149,10 +149,10 @@ function TargetForm({ portfolioId, targets, onDone }: { portfolioId: string; tar
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            ยกเลิก
+            Cancel
           </Button>
         </DialogClose>
-        <FormSubmit>บันทึกเป้าหมาย</FormSubmit>
+        <FormSubmit>Save targets</FormSubmit>
       </DialogFooter>
     </form>
   );

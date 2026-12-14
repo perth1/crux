@@ -33,7 +33,7 @@ import { isCashType, TXN_TYPE_LABEL } from "@/lib/transactions/schema";
 import { cashEffect } from "@/lib/transactions/view";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "ภาพรวมพอร์ต" };
+export const metadata: Metadata = { title: "Portfolio overview" };
 
 export default function PortfolioPage({ params }: PageProps<"/p/[id]">) {
   return (
@@ -58,15 +58,15 @@ async function PortfolioHeader({ params }: Pick<PageProps<"/p/[id]">, "params">)
       title={portfolio.name}
       badge={
         <>
-          {portfolio.isDemo && <Badge variant="info">ตัวอย่าง</Badge>}
-          {portfolio.isArchived && <Badge variant="secondary">เก็บถาวร</Badge>}
+          {portfolio.isDemo && <Badge variant="info">Sample</Badge>}
+          {portfolio.isArchived && <Badge variant="secondary">Archived</Badge>}
         </>
       }
       description={
         <>
           {portfolio.description && <p className="max-w-[65ch]">{portfolio.description}</p>}
           <p>
-            สร้างเมื่อ <span className="num">{formatDate(portfolio.createdAt)}</span>
+            Created <span className="num">{formatDate(portfolio.createdAt)}</span>
           </p>
         </>
       }
@@ -93,7 +93,7 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
 
   const top = summary.holdings.filter((h) => h.assetClass !== "cash").slice(0, 5);
   const recent = transactions.slice(0, 5);
-  const asOf = summary.dataAsOf ? `ราคาปิด ณ ${formatDate(summary.dataAsOf)}` : "ยังไม่มีราคาตลาด";
+  const asOf = summary.dataAsOf ? `Closing prices as of ${formatDate(summary.dataAsOf)}` : "No market prices yet";
   const base = `/p/${portfolio.id}`;
 
   return (
@@ -101,7 +101,7 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
       <KpiRow summary={summary} />
       {summary.unpriced.length > 0 && (
         <p role="status" className="type-caption text-warning">
-          ยังไม่มีราคาหรืออัตราแลกเปลี่ยนของ {summary.unpriced.join(", ")} มูลค่าพอร์ตจึงยังไม่รวมรายการเหล่านี้
+          No price or exchange rate yet for {summary.unpriced.join(", ")}, so the portfolio value leaves them out.
         </p>
       )}
 
@@ -114,7 +114,7 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
               <div className="flex flex-col gap-3">
                 <ValueTitle asOf={asOf} />
                 <p className="flex h-64 items-center justify-center rounded-lg border border-dashed text-center type-caption text-muted-foreground">
-                  กราฟจะแสดงเมื่อมีข้อมูลอย่างน้อย 2 วัน บันทึกรายการย้อนหลังเพื่อดูมูลค่าในอดีต
+                  The chart appears once there are at least 2 days of data. Record past transactions to see historical value.
                 </p>
               </div>
             )}
@@ -123,10 +123,10 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
 
         <Card aria-labelledby="allocation-title">
           <CardHeader
-            title="สัดส่วนสินทรัพย์"
+            title="Allocation"
             titleId="allocation-title"
-            description="ตามประเภทสินทรัพย์ คิดเป็นเงินบาท"
-            action={<CardLink href={`${base}/allocation`}>เทียบเป้าหมาย</CardLink>}
+            description="By asset class, in THB"
+            action={<CardLink href={`${base}/allocation`}>Compare with targets</CardLink>}
           />
           <CardBody>
             <AllocationDonut slices={summary.allocation} totalThb={summary.valueThb} />
@@ -138,26 +138,26 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
         {top.length > 0 && (
           <Card aria-labelledby="top-title">
             <CardHeader
-              title="สินทรัพย์มูลค่าสูงสุด"
+              title="Largest holdings"
               titleId="top-title"
-              description={`${top.length} อันดับแรกตามมูลค่า`}
-              action={<CardLink href={`${base}/holdings`}>ดูทั้งหมด</CardLink>}
+              description={`Top ${top.length} by value`}
+              action={<CardLink href={`${base}/holdings`}>View all</CardLink>}
             />
             <table className="w-full border-collapse text-sm">
-              <caption className="sr-only">สินทรัพย์ 5 อันดับแรกตามมูลค่า</caption>
+              <caption className="sr-only">Top 5 holdings by value</caption>
               <thead>
                 <tr className="border-y border-divider bg-surface text-left type-label text-muted-foreground">
                   <th scope="col" className="h-row pr-4 pl-5 font-medium">
-                    สินทรัพย์
+                    Asset
                   </th>
                   <th scope="col" className="h-row pr-4 pl-6 text-right font-medium whitespace-nowrap">
-                    มูลค่า (บาท)
+                    Value (THB)
                   </th>
                   <th scope="col" className="hidden h-row pr-4 pl-6 text-right font-medium whitespace-nowrap sm:table-cell">
-                    กำไร/ขาดทุน (บาท)
+                    P/L (THB)
                   </th>
                   <th scope="col" className="h-row pr-5 pl-6 text-right font-medium whitespace-nowrap">
-                    สัดส่วน
+                    Weight
                   </th>
                 </tr>
               </thead>
@@ -197,10 +197,10 @@ async function Overview({ params }: Pick<PageProps<"/p/[id]">, "params">) {
 
         <Card aria-labelledby="recent-title" className={cn(top.length === 0 && "lg:col-span-2")}>
           <CardHeader
-            title="รายการล่าสุด"
+            title="Recent transactions"
             titleId="recent-title"
-            description="ความเคลื่อนไหวของเงินสดในพอร์ต"
-            action={<CardLink href={`${base}/transactions`}>ดูทั้งหมด</CardLink>}
+            description="Cash movements in the portfolio"
+            action={<CardLink href={`${base}/transactions`}>View all</CardLink>}
           />
           <ul className="flex flex-col border-t border-divider">
             {recent.map((t) => {
@@ -235,7 +235,7 @@ function ValueTitle({ asOf }: { asOf: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <h2 id="value-title" className="type-h3">
-        มูลค่าพอร์ต <span className="type-caption font-normal text-muted-foreground">(บาท)</span>
+        Portfolio value <span className="type-caption font-normal text-muted-foreground">(THB)</span>
       </h2>
       <p className="type-caption text-muted-foreground num">{asOf}</p>
     </div>

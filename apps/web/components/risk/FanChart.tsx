@@ -17,9 +17,9 @@ echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRen
 type Fan = QuantMonteCarloOut["fan"];
 
 const when = (years: number) => {
-  if (years === 0) return "วันนี้";
+  if (years === 0) return "Today";
   const weeks = Math.round(years * 52);
-  return weeks % 52 === 0 ? `ปีที่ ${weeks / 52}` : `สัปดาห์ที่ ${weeks}`;
+  return weeks % 52 === 0 ? `Year ${weeks / 52}` : `Week ${weeks}`;
 };
 
 /**
@@ -57,7 +57,7 @@ export function FanChart({ fan }: { fan: Fan }) {
         itemWidth: 14,
         itemHeight: 10,
         textStyle: label,
-        data: ["P5–P95", "P25–P75", "ค่ากลาง (P50)", "เงินลงทุนสะสม"],
+        data: ["P5–P95", "P25–P75", "Median (P50)", "Cumulative invested"],
       },
       xAxis: {
         type: "value" as const,
@@ -66,7 +66,7 @@ export function FanChart({ fan }: { fan: Fan }) {
         axisLine: { lineStyle: { color: tokens.axis } },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { ...label, formatter: (v: number) => (v === 0 ? "0" : `${formatNumber(v, v % 1 ? 1 : 0)} ปี`) },
+        axisLabel: { ...label, formatter: (v: number) => (v === 0 ? "0" : `${formatNumber(v, v % 1 ? 1 : 0)}y`) },
       },
       yAxis: {
         type: "value" as const,
@@ -93,7 +93,7 @@ export function FanChart({ fan }: { fan: Fan }) {
             row("P50", f.p50),
             row("P25", f.p25),
             row("P5", f.p5),
-            row("เงินลงทุนสะสม", f.invested),
+            row("Cumulative invested", f.invested),
           ].join("<br/>");
         },
       },
@@ -104,7 +104,7 @@ export function FanChart({ fan }: { fan: Fan }) {
         band("P5–P95", fan.map((f) => f.p95 - f.p75), outer, 0.45),
         {
           type: "line" as const,
-          name: "ค่ากลาง (P50)",
+          name: "Median (P50)",
           symbol: "none",
           lineStyle: { width: 2, color: tokens.series },
           itemStyle: { color: tokens.series },
@@ -113,7 +113,7 @@ export function FanChart({ fan }: { fan: Fan }) {
         },
         {
           type: "line" as const,
-          name: "เงินลงทุนสะสม",
+          name: "Cumulative invested",
           symbol: "none",
           lineStyle: { width: 1.5, type: "dashed" as const, color: tokens.benchmark },
           itemStyle: { color: tokens.benchmark },
@@ -126,8 +126,8 @@ export function FanChart({ fan }: { fan: Fan }) {
 
   const last = fan.at(-1);
   const label = last
-    ? `กราฟมูลค่าพอร์ตจำลองถึง${when(last.years)} ค่ากลาง ${formatTHB(last.p50)} ช่วง P5 ถึง P95 ${formatTHB(last.p5)} ถึง ${formatTHB(last.p95)}`
-    : "กราฟมูลค่าพอร์ตจำลอง";
+    ? `Simulated portfolio value to ${when(last.years).toLowerCase()}: median ${formatTHB(last.p50)}, P5 to P95 ${formatTHB(last.p5)} to ${formatTHB(last.p95)}`
+    : "Simulated portfolio value chart";
 
   return (
     <div role="img" aria-label={label} className="h-80 w-full">

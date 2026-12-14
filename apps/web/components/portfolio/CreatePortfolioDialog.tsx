@@ -43,17 +43,17 @@ function CreateForm() {
   return (
     <form action={action} className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>สร้างพอร์ตใหม่</DialogTitle>
-        <DialogDescription>แยกพอร์ตตามเป้าหมาย เช่น เกษียณ เทรด หรือเงินสำรอง</DialogDescription>
+        <DialogTitle>New portfolio</DialogTitle>
+        <DialogDescription>Keep separate portfolios for separate goals, such as retirement, trading or an emergency fund</DialogDescription>
       </DialogHeader>
       <PortfolioFields state={state} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            ยกเลิก
+            Cancel
           </Button>
         </DialogClose>
-        <FormSubmit pendingText="กำลังสร้าง…">สร้างพอร์ต</FormSubmit>
+        <FormSubmit pendingText="Creating…">Create portfolio</FormSubmit>
       </DialogFooter>
     </form>
   );

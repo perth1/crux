@@ -27,13 +27,13 @@ export function PortfolioFields({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="portfolio-name">ชื่อพอร์ต</Label>
+        <Label htmlFor="portfolio-name">Portfolio name</Label>
         <Input
           id="portfolio-name"
           name="name"
           required
           maxLength={PORTFOLIO_NAME_MAX}
-          placeholder="เช่น พอร์ตเกษียณ"
+          placeholder="e.g. Retirement"
           defaultValue={values?.name}
           aria-invalid={nameError ? true : undefined}
           aria-describedby={nameError ? "portfolio-name-error" : undefined}
@@ -47,14 +47,14 @@ export function PortfolioFields({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="portfolio-description">
-          คำอธิบาย <span className="font-normal text-muted-foreground">(ไม่บังคับ)</span>
+          Description <span className="font-normal text-muted-foreground">(optional)</span>
         </Label>
         <Textarea
           id="portfolio-description"
           name="description"
           rows={2}
           maxLength={PORTFOLIO_DESCRIPTION_MAX}
-          placeholder="เป้าหมายหรือกลยุทธ์ของพอร์ตนี้"
+          placeholder="This portfolio's goal or strategy"
           defaultValue={values?.description ?? undefined}
           aria-invalid={descriptionError ? true : undefined}
         />
@@ -71,7 +71,7 @@ export function PortfolioFields({
 
 export function FormSubmit({
   children,
-  pendingText = "กำลังบันทึก…",
+  pendingText = "Saving…",
   ...props
 }: React.ComponentProps<typeof Button> & { pendingText?: string }) {
   const { pending } = useFormStatus();

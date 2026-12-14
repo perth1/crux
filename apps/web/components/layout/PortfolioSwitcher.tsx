@@ -34,15 +34,15 @@ export function PortfolioSwitcher({ portfolios }: { portfolios: SwitcherPortfoli
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="w-56 justify-between" aria-label="เลือกพอร์ต">
+          <Button variant="outline" className="w-56 justify-between" aria-label="Choose portfolio">
             <span className={current ? "truncate" : "truncate text-muted-foreground"}>
-              {current?.name ?? (portfolios.length ? "เลือกพอร์ต" : "ยังไม่มีพอร์ต")}
+              {current?.name ?? (portfolios.length ? "Choose portfolio" : "No portfolios yet")}
             </span>
             <ChevronsUpDown className="opacity-60" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
-          <DropdownMenuLabel className="type-label text-muted-foreground">พอร์ตของฉัน</DropdownMenuLabel>
+          <DropdownMenuLabel className="type-label text-muted-foreground">My portfolios</DropdownMenuLabel>
           {portfolios.map((p) => (
             <DropdownMenuItem key={p.id} asChild>
               <Link href={`/p/${p.id}`} aria-current={p.id === currentId ? "page" : undefined}>
@@ -54,11 +54,11 @@ export function PortfolioSwitcher({ portfolios }: { portfolios: SwitcherPortfoli
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/dashboard">
-              <LayoutGrid aria-hidden /> ดูทุกพอร์ต
+              <LayoutGrid aria-hidden /> All portfolios
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setCreating(true)}>
-            <Plus aria-hidden /> สร้างพอร์ตใหม่
+            <Plus aria-hidden /> New portfolio
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

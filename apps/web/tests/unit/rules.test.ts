@@ -49,7 +49,7 @@ describe("cash check", () => {
     expect(s?.currency).toBe("THB");
     expect(s?.balance.toString()).toBe("-3500");
     expect(cashShortfallMessage(s!)).toBe(
-      "เงินสดบาทในพอร์ตไม่พอ ณ วันที่ 1 ธ.ค. 2569: ขาดอีก 3,500.00 บาท กรุณาบันทึกฝากเงินบาทก่อน",
+      "Not enough THB cash in the portfolio on 1 Dec 2026: short by 3,500.00 THB. Record a THB deposit first.",
     );
   });
 
@@ -165,7 +165,7 @@ describe("oversell message and same-day order", () => {
     const b = buy("23.65185958", "10", "2026-12-01");
     const o = newOversell([b], [b, sell("23.6518596", "11", "2026-12-02")]);
     expect(oversellMessage(o!, "SOFI")).toBe(
-      "ขาย SOFI เกินจำนวนที่ถืออยู่ ณ วันที่ 2 ธ.ค. 2569 (ถืออยู่ 23.65185958, เกินไป 0.00000002)",
+      "Sells more SOFI than held on 2 Dec 2026 (held 23.65185958, over by 0.00000002)",
     );
   });
 
@@ -206,6 +206,6 @@ describe("closing a gold position", () => {
     const over = goldTxn("sell", "1.01", "2026-12-02");
     expect(closeGoldPosition(rows, over)).toBe(over.quantity);
     const o = newOversell(rows, [...rows, over]);
-    expect(oversellMessage(o!, "GOLD", "gold")).toMatch(/ถืออยู่ 1\.00 บาททองคำ \(0\.4729519186 ทรอยออนซ์\), เกินไป 0\.0047295192 ทรอยออนซ์\)$/);
+    expect(oversellMessage(o!, "GOLD", "gold")).toMatch(/held 1\.00 baht-weight \(0\.4729519186 troy oz\), over by 0\.0047295192 troy oz\)$/);
   });
 });

@@ -36,14 +36,14 @@ export function LoginForm({
       <div role="status" className="flex flex-col gap-3 rounded-md border border-success-border bg-success-subtle p-3">
         <div className="flex gap-2 text-success">
           <MailCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p className="font-medium">ส่งลิงก์เข้าสู่ระบบแล้ว</p>
+          <p className="font-medium">Sign-in link sent</p>
         </div>
         <p>
-          ตรวจสอบอีเมล <span className="font-medium">{state.email}</span> แล้วกดลิงก์
-          <span className="text-muted-foreground"> (เปิดในเบราว์เซอร์นี้ ลิงก์ใช้ได้ภายใน 1 ชั่วโมง)</span>
+          Check <span className="font-medium">{state.email}</span> and open the link
+          <span className="text-muted-foreground"> (in this browser; it expires in 1 hour)</span>
         </p>
         <Button variant="link" className="self-start" onClick={() => setDismissedSent(true)}>
-          ใช้อีเมลอื่น
+          Use another email
         </Button>
       </div>
     );
@@ -66,23 +66,23 @@ export function LoginForm({
 
       <form action={signInWithGoogle}>
         {next && <input type="hidden" name="next" value={next} />}
-        <SubmitButton variant="outline" size="lg" className="w-full" pendingText="กำลังไปที่ Google…">
+        <SubmitButton variant="outline" size="lg" className="w-full" pendingText="Opening Google…">
           {/* eslint-disable-next-line @next/next/no-img-element -- brand mark, static SVG */}
           <img src="/google.svg" alt="" className="size-4" />
-          ดำเนินการต่อด้วย Google
+          Continue with Google
         </SubmitButton>
       </form>
 
       <div className="flex items-center gap-3 type-caption text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
-        หรือรับลิงก์ทางอีเมล
+        or get a sign-in link by email
         <span className="h-px flex-1 bg-border" />
       </div>
 
       <form action={formAction} className="flex flex-col gap-3" onSubmit={() => setDismissedSent(false)}>
         {next && <input type="hidden" name="next" value={next} />}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">อีเมล</Label>
+          <Label htmlFor="email">Email</Label>
           <Input
             id="email"
             name="email"
@@ -95,8 +95,8 @@ export function LoginForm({
             aria-invalid={state.status === "error" || undefined}
           />
         </div>
-        <SubmitButton size="lg" pendingText="กำลังส่งลิงก์…">
-          ส่งลิงก์เข้าสู่ระบบ
+        <SubmitButton size="lg" pendingText="Sending link…">
+          Send sign-in link
         </SubmitButton>
       </form>
     </div>

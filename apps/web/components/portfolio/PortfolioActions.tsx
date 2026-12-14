@@ -48,35 +48,35 @@ export function PortfolioActions({ portfolio }: { portfolio: PortfolioSummary })
     startArchive(async () => {
       const result = await setPortfolioArchived(portfolio.id, !portfolio.isArchived);
       if (result.status === "success") toast.success(result.message);
-      else toast.error(result.message ?? "บันทึกไม่สำเร็จ");
+      else toast.error(result.message ?? "Couldn't save");
     });
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="จัดการพอร์ต" disabled={archiving}>
+          <Button variant="outline" size="icon" aria-label="Portfolio actions" disabled={archiving}>
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onSelect={() => setDialog("edit")}>
-            <Pencil aria-hidden /> แก้ไขชื่อและคำอธิบาย
+            <Pencil aria-hidden /> Edit name and description
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={toggleArchive}>
             {portfolio.isArchived ? (
               <>
-                <ArchiveRestore aria-hidden /> นำกลับมาใช้งาน
+                <ArchiveRestore aria-hidden /> Restore
               </>
             ) : (
               <>
-                <Archive aria-hidden /> เก็บถาวร
+                <Archive aria-hidden /> Archive
               </>
             )}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setDialog("delete")}>
-            <Trash2 aria-hidden /> ลบพอร์ต
+            <Trash2 aria-hidden /> Delete portfolio
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -109,17 +109,17 @@ function EditForm({ portfolio, onDone }: { portfolio: PortfolioSummary; onDone: 
   return (
     <form action={action} className="flex flex-col gap-4">
       <DialogHeader>
-        <DialogTitle>แก้ไขพอร์ต</DialogTitle>
+        <DialogTitle>Edit portfolio</DialogTitle>
       </DialogHeader>
       <input type="hidden" name="id" value={portfolio.id} />
       <PortfolioFields state={state} defaults={portfolio} />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            ยกเลิก
+            Cancel
           </Button>
         </DialogClose>
-        <FormSubmit>บันทึก</FormSubmit>
+        <FormSubmit>Save</FormSubmit>
       </DialogFooter>
     </form>
   );
@@ -133,15 +133,15 @@ function DeleteForm({ portfolio }: { portfolio: PortfolioSummary }) {
   return (
     <form action={action} className="flex flex-col gap-4">
       <AlertDialogHeader>
-        <AlertDialogTitle>ลบพอร์ต “{portfolio.name}”?</AlertDialogTitle>
+        <AlertDialogTitle>Delete “{portfolio.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
-          ข้อมูลทั้งหมดของพอร์ตนี้จะถูกลบถาวรและกู้คืนไม่ได้ หากต้องการเก็บไว้ดูภายหลัง ให้ใช้ “เก็บถาวร” แทน
+          Everything in this portfolio will be deleted permanently and cannot be recovered. To keep it for later, use “Archive” instead.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <input type="hidden" name="id" value={portfolio.id} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="confirm-delete">
-          พิมพ์ <span className="font-semibold">{portfolio.name}</span> เพื่อยืนยัน
+          Type <span className="font-semibold">{portfolio.name}</span> to confirm
         </Label>
         <Input
           id="confirm-delete"
@@ -157,9 +157,9 @@ function DeleteForm({ portfolio }: { portfolio: PortfolioSummary }) {
         </p>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel type="button">ยกเลิก</AlertDialogCancel>
-        <FormSubmit variant="destructive" disabled={!matches} pendingText="กำลังลบ…">
-          ลบพอร์ตถาวร
+        <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+        <FormSubmit variant="destructive" disabled={!matches} pendingText="Deleting…">
+          Delete permanently
         </FormSubmit>
       </AlertDialogFooter>
     </form>

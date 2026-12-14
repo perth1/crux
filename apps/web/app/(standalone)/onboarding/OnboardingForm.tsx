@@ -12,9 +12,9 @@ export function OnboardingForm() {
   const [state, action] = useActionState(createPortfolio, IDLE);
   return (
     <form action={action} className="flex flex-col gap-4">
-      <PortfolioFields state={state} defaults={{ name: "พอร์ตหลัก" }} />
-      <FormSubmit size="lg" pendingText="กำลังสร้าง…">
-        สร้างพอร์ตและเริ่มใช้งาน
+      <PortfolioFields state={state} defaults={{ name: "Main portfolio" }} />
+      <FormSubmit size="lg" pendingText="Creating…">
+        Create portfolio and get started
       </FormSubmit>
     </form>
   );

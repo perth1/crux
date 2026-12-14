@@ -24,32 +24,32 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
     // here it escapes the scroller and widens the whole page on phones.
     <div className="relative overflow-x-auto rounded-xl border bg-surface-card shadow-card [&_tbody>tr:last-child]:border-b-0">
       <table className="w-full min-w-[760px] border-collapse text-sm">
-        <caption className="sr-only">รายการซื้อขาย เงินปันผล และเงินสด เรียงจากล่าสุด</caption>
+        <caption className="sr-only">Trades, dividends and cash, newest first</caption>
         <thead>
           <tr className="border-b bg-surface text-left type-label text-muted-foreground">
             <th scope="col" className={TH}>
-              วันที่
+              Date
             </th>
             <th scope="col" className={TH}>
-              ประเภท
+              Type
             </th>
             <th scope="col" className={TH}>
-              สินทรัพย์
+              Asset
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              จำนวน
+              Quantity
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              ราคา
+              Price
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              ค่าธรรมเนียม
+              Fee
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              เงินสดเปลี่ยน
+              Cash change
             </th>
             <th scope="col" className={cn(TH, "w-10")}>
-              <span className="sr-only">จัดการ</span>
+              <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
@@ -65,7 +65,7 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
             const units = splitUnits(t);
             const effect = formatSignedChange(cashEffect(t).toString());
             const currency = CURRENCY_LABEL[t.asset.currency];
-            const unit = t.asset.assetClass === "gold" ? " บาททองคำ" : "";
+            const unit = t.asset.assetClass === "gold" ? " baht-weight" : "";
             const summary = `${TXN_TYPE_LABEL[t.type]} ${cash ? t.asset.currency : t.asset.displaySymbol} ${formatDate(t.tradedAt)}`;
             return (
               <tr key={t.id} className="border-b border-divider align-middle hover:bg-surface-hover">
@@ -74,8 +74,8 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
                   <span className="flex items-center gap-1.5">
                     {TXN_TYPE_LABEL[t.type]}
                     {t.isAuto && (
-                      <Badge variant="info" title="บันทึกโดยระบบจากวันขึ้นเครื่องหมาย XD">
-                        อัตโนมัติ
+                      <Badge variant="info" title="Recorded by the system from the ex-dividend date">
+                        Auto
                       </Badge>
                     )}
                   </span>
@@ -83,17 +83,17 @@ export function TransactionTable({ portfolioId, rows }: { portfolioId: string; r
                 <td className={cn(TD, "max-w-64")}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[t.asset.assetClass])} aria-hidden />
-                    <span className="shrink-0 font-medium">{cash ? `เงินสด ${t.asset.currency}` : t.asset.displaySymbol}</span>
+                    <span className="shrink-0 font-medium">{cash ? `Cash ${t.asset.currency}` : t.asset.displaySymbol}</span>
                     {perShare ? (
                       <span className="truncate text-muted-foreground">
-                        หักภาษี ณ ที่จ่าย <span className="num">{formatNumber(taxOf(t).toString())}</span> {currency}
+                        Withholding tax <span className="num">{formatNumber(taxOf(t).toString())}</span> {currency}
                       </span>
                     ) : (
                       (units || t.note) && (
                         <span className="truncate text-muted-foreground">
                           {units && (
-                            <span title="หุ้นแตกพาร์หลังวันที่ซื้อขาย: ยอดถือนับเป็นหน่วยปัจจุบัน ส่วนเงินที่จ่ายหรือได้รับไม่เปลี่ยน">
-                              หลังแตกพาร์ <span className="num">{formatQuantity(units, quantityDecimals(t.asset.assetClass))}</span> หุ้น
+                            <span title="The stock split after this trade: holdings count in today's shares; the money paid or received is unchanged">
+                              <span className="num">{formatQuantity(units, quantityDecimals(t.asset.assetClass))}</span> shares after split
                             </span>
                           )}
                           {units && t.note && " · "}

@@ -19,15 +19,15 @@ export const ProfileInput = z.object({
   displayName: z
     .string()
     .trim()
-    .max(60, { error: "ชื่อที่แสดงยาวได้ไม่เกิน 60 ตัวอักษร" })
+    .max(60, { error: "Display name can be up to 60 characters" })
     .transform((v) => (v ? v : null)),
   riskFreeRate: z
     .string()
     .trim()
-    .regex(PERCENT_PATTERN, { error: "กรอกเป็นตัวเลข ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น 2.25" })
+    .regex(PERCENT_PATTERN, { error: "Enter a number with up to 2 decimal places, e.g. 2.25" })
     // Zod 4 still runs refinements after a failed regex — only compare well-formed input.
     .refine((v) => !PERCENT_PATTERN.test(v) || new Decimal(v).lte(RISK_FREE_MAX_PERCENT), {
-      error: `อัตราผลตอบแทนไร้ความเสี่ยงต้องอยู่ระหว่าง 0.00% ถึง ${RISK_FREE_MAX_PERCENT}.00%`,
+      error: `The risk-free rate must be between 0.00% and ${RISK_FREE_MAX_PERCENT}.00%`,
     })
     .transform(percentToRatio),
 });

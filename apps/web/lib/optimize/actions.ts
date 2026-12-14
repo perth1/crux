@@ -20,7 +20,7 @@ import {
   type RunResult,
 } from "./schema";
 
-const GENERIC = "คำนวณไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const GENERIC = "Couldn't run the calculation. Please try again.";
 
 /**
  * Runs the optimizer on the portfolio as it stands now. The asset list and current weights are
@@ -37,7 +37,7 @@ export async function runOptimizer(portfolioId: string, input: unknown): Promise
   const { assets } = buildUniverse(summary.holdings);
   const body = toQuantRequest(assets, params.data, profile.riskFreeRate);
   if (body.assets.length === 0) {
-    return { status: "error", message: "ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ" };
+    return { status: "error", message: "No priced assets to optimize yet" };
   }
 
   const quant = await callQuant("/v1/optimize", body, QuantOptimizeOut);
@@ -53,11 +53,11 @@ export type ScenarioResult = { status: "success"; id: string } | { status: "erro
 /** Saves a result the user is looking at, so it can be reopened as it was (PLAN.md §4.4). */
 export async function saveScenario(portfolioId: string, name: string, view: unknown): Promise<ScenarioResult> {
   await getCurrentUser();
-  if (!PortfolioId.safeParse(portfolioId).success) return { status: "error", message: "บันทึกไม่สำเร็จ" };
+  if (!PortfolioId.safeParse(portfolioId).success) return { status: "error", message: "Couldn't save" };
   const parsedName = ScenarioName.safeParse(name);
   if (!parsedName.success) return { status: "error", message: parsedName.error.issues[0]!.message };
   const parsed = OptimizeView.safeParse(view);
-  if (!parsed.success) return { status: "error", message: "บันทึกไม่สำเร็จ ผลลัพธ์ไม่ถูกต้อง" };
+  if (!parsed.success) return { status: "error", message: "Couldn't save: the result is invalid" };
 
   const { params, ...result } = parsed.data;
   const supabase = await createClient();
@@ -75,7 +75,7 @@ export async function saveScenario(portfolioId: string, name: string, view: unkn
     .single();
   if (error) {
     const full = error.code === "23514" && error.message.includes("at most 50");
-    return { status: "error", message: full ? "บันทึกได้สูงสุด 50 รายการต่อพอร์ต ลบรายการเก่าก่อน" : "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+    return { status: "error", message: full ? "Up to 50 scenarios per portfolio. Delete an old one first." : "Couldn't save. Please try again." };
   }
   revalidatePath(`/p/${portfolioId}/optimize`);
   return { status: "success", id: data.id };
@@ -84,7 +84,7 @@ export async function saveScenario(portfolioId: string, name: string, view: unkn
 export async function deleteScenario(portfolioId: string, id: string): Promise<ScenarioResult> {
   await getCurrentUser();
   if (!PortfolioId.safeParse(portfolioId).success || !z.uuid().safeParse(id).success) {
-    return { status: "error", message: "ลบไม่สำเร็จ" };
+    return { status: "error", message: "Couldn't delete" };
   }
   const supabase = await createClient();
   const { error, count } = await supabase
@@ -92,7 +92,7 @@ export async function deleteScenario(portfolioId: string, id: string): Promise<S
     .delete({ count: "exact" })
     .eq("id", id)
     .eq("portfolio_id", portfolioId);
-  if (error || count === 0) return { status: "error", message: "ลบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error || count === 0) return { status: "error", message: "Couldn't delete. Please try again." };
   revalidatePath(`/p/${portfolioId}/optimize`);
   return { status: "success", id };
 }

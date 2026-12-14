@@ -77,9 +77,9 @@ export function FrontierChart({ view, modelLabel }: { view: OptimizeView; modelL
         itemHeight: 10,
         textStyle: { color: tokens.textMuted, fontFamily: tokens.font, fontSize: 11 },
       },
-      xAxis: { ...axis("ความผันผวน"), nameLocation: "middle" as const, nameGap: 24 },
+      xAxis: { ...axis("Volatility"), nameLocation: "middle" as const, nameGap: 24 },
       yAxis: {
-        ...axis("ผลตอบแทนคาดหวัง"),
+        ...axis("Expected return"),
         nameLocation: "end" as const,
         nameGap: 12,
         nameTextStyle: { ...axisLabel, align: "left" as const },
@@ -91,13 +91,13 @@ export function FrontierChart({ view, modelLabel }: { view: OptimizeView; modelL
         textStyle: { color: tokens.text, fontFamily: tokens.font, fontSize: 12 },
         formatter: (p: { seriesName: string; data: Datum | [number, number] }) => {
           const d = Array.isArray(p.data) ? { value: p.data, label: p.seriesName } : p.data;
-          return `<b>${d.label}</b><br/>ผลตอบแทนคาดหวัง <span style="font-variant-numeric: tabular-nums">${pct(d.value[1])}</span><br/>ความผันผวน <span style="font-variant-numeric: tabular-nums">${pct(d.value[0])}</span>`;
+          return `<b>${d.label}</b><br/>Expected return <span style="font-variant-numeric: tabular-nums">${pct(d.value[1])}</span><br/>Volatility <span style="font-variant-numeric: tabular-nums">${pct(d.value[0])}</span>`;
         },
       },
       series: [
         {
           type: "line" as const,
-          name: "เส้น Efficient Frontier",
+          name: "Efficient frontier",
           showSymbol: false,
           smooth: false,
           lineStyle: { width: 2, color: tokens.series },
@@ -110,8 +110,8 @@ export function FrontierChart({ view, modelLabel }: { view: OptimizeView; modelL
         ),
         ...(now
           ? [
-              point("พอร์ตปัจจุบัน", tokens.benchmark, [
-                { value: [now.volatility, now.exp_return], label: "พอร์ตปัจจุบัน" },
+              point("Current portfolio", tokens.benchmark, [
+                { value: [now.volatility, now.exp_return], label: "Current portfolio" },
               ], "diamond", 16),
             ]
           : []),
@@ -124,9 +124,9 @@ export function FrontierChart({ view, modelLabel }: { view: OptimizeView; modelL
 
   const cur = now;
   const label =
-    `กราฟ Efficient Frontier ${quant.frontier.length} จุด ` +
-    `${modelLabel} ผลตอบแทนคาดหวัง ${pct(quant.performance.exp_return)} ความผันผวน ${pct(quant.performance.volatility)}` +
-    (cur ? ` พอร์ตปัจจุบัน ผลตอบแทนคาดหวัง ${pct(cur.exp_return)} ความผันผวน ${pct(cur.volatility)}` : "");
+    `Efficient frontier chart, ${quant.frontier.length} points. ` +
+    `${modelLabel}: expected return ${pct(quant.performance.exp_return)}, volatility ${pct(quant.performance.volatility)}.` +
+    (cur ? ` Current portfolio: expected return ${pct(cur.exp_return)}, volatility ${pct(cur.volatility)}.` : "");
 
   return (
     <div role="img" aria-label={label} className="h-80 w-full">

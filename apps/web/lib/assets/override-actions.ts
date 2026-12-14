@@ -22,7 +22,7 @@ export type RegroupResult = { status: "success"; message: string } | { status: "
 export async function setAllocationClass(assetId: string, assetClass: string): Promise<RegroupResult> {
   const user = await getCurrentUser();
   const parsed = Input.safeParse({ assetId, assetClass });
-  if (!parsed.success) return { status: "error", message: "ข้อมูลไม่ถูกต้อง" };
+  if (!parsed.success) return { status: "error", message: "Invalid data" };
 
   const supabase = await createClient();
   const { data: asset } = await supabase
@@ -30,7 +30,7 @@ export async function setAllocationClass(assetId: string, assetClass: string): P
     .select("display_symbol, asset_class")
     .eq("id", parsed.data.assetId)
     .maybeSingle();
-  if (!asset || asset.asset_class === "cash") return { status: "error", message: "ไม่พบสินทรัพย์" };
+  if (!asset || asset.asset_class === "cash") return { status: "error", message: "Asset not found" };
 
   // Delete, then insert unless the catalog class was chosen. (An upsert would also rewrite user_id
   // and asset_id on conflict, and authenticated users may update asset_class only.)
@@ -41,11 +41,11 @@ export async function setAllocationClass(assetId: string, assetClass: string): P
       .from("asset_class_overrides")
       .insert({ user_id: user.id, asset_id: parsed.data.assetId, asset_class: parsed.data.assetClass }));
   }
-  if (error) return { status: "error", message: "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error) return { status: "error", message: "Couldn't save. Please try again." };
 
   revalidatePath("/", "layout");
   return {
     status: "success",
-    message: `นับ ${asset.display_symbol} เป็น${ASSET_CLASS_LABEL[parsed.data.assetClass]}แล้ว`,
+    message: `${asset.display_symbol} now counts as ${ASSET_CLASS_LABEL[parsed.data.assetClass]}`,
   };
 }

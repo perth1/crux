@@ -7,10 +7,10 @@ export default function TransactionsError({ retry }: { error: Error; retry: () =
   return (
     <div className="mx-auto max-w-6xl">
       <ErrorState
-        description="โหลดรายการซื้อขายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+        description="Couldn't load transactions. Please try again."
         action={
           <Button variant="outline" onClick={retry}>
-            ลองใหม่
+            Try again
           </Button>
         }
       />

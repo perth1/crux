@@ -13,7 +13,7 @@ export type DeleteResult = { status: "success" } | { status: "error"; message: s
 export async function deleteConversation(portfolioId: string, conversationId: string): Promise<DeleteResult> {
   await getCurrentUser();
   if (!PortfolioId.safeParse(portfolioId).success || !z.uuid().safeParse(conversationId).success) {
-    return { status: "error", message: "ลบไม่สำเร็จ" };
+    return { status: "error", message: "Could not delete the conversation" };
   }
   const supabase = await createClient();
   const { error, count } = await supabase
@@ -21,7 +21,7 @@ export async function deleteConversation(portfolioId: string, conversationId: st
     .delete({ count: "exact" })
     .eq("id", conversationId)
     .eq("portfolio_id", portfolioId);
-  if (error || count === 0) return { status: "error", message: "ลบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error || count === 0) return { status: "error", message: "Could not delete the conversation. Please try again." };
   revalidatePath(`/p/${portfolioId}/assistant`);
   return { status: "success" };
 }

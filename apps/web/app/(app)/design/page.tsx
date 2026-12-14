@@ -46,22 +46,22 @@ const INTERACTION: Swatch[] = [
 ];
 
 const ASSET_CLASSES = [
-  ["bg-ac-th-equity", "หุ้นไทย", "--ac-th-equity", 0.4],
-  ["bg-ac-us-equity", "หุ้นสหรัฐ", "--ac-us-equity", 0.25],
-  ["bg-ac-gold", "ทองคำ", "--ac-gold", 0.15],
-  ["bg-ac-crypto", "คริปโต", "--ac-crypto", 0.1],
-  ["bg-ac-cash", "เงินสด", "--ac-cash", 0.1],
+  ["bg-ac-th-equity", "Thai stocks", "--ac-th-equity", 0.4],
+  ["bg-ac-us-equity", "US stocks", "--ac-us-equity", 0.25],
+  ["bg-ac-gold", "Gold", "--ac-gold", 0.15],
+  ["bg-ac-crypto", "Crypto", "--ac-crypto", 0.1],
+  ["bg-ac-cash", "Cash", "--ac-cash", 0.1],
 ] as const;
 
 const TYPE_ROLES = [
-  ["type-h1", "23 / 32", "600", "หัวข้อหน้า Page title"],
-  ["type-h2", "19 / 28", "600", "หัวข้อส่วน Section title"],
-  ["type-h3", "15 / 24", "600", "หัวข้อย่อย Item title"],
-  ["type-body", "15 / 24", "400", "เนื้อหาหลัก Body ข้อความทั่วไป"],
-  ["text-sm", "14 / 22", "400", "ตาราง เมนู ปุ่ม Controls and cells"],
-  ["type-label", "13 / 20", "500", "ป้ายฟอร์ม หัวตาราง Label"],
-  ["type-caption", "13 / 20", "400", "คำอธิบายประกอบ Caption"],
-  ["type-micro", "12 / 16", "400", "1,234.56 ตัวเลขและอังกฤษเท่านั้น (แกนกราฟ)"],
+  ["type-h1", "23 / 32", "600", "Page title"],
+  ["type-h2", "19 / 28", "600", "Section title"],
+  ["type-h3", "15 / 24", "600", "Item title"],
+  ["type-body", "15 / 24", "400", "Body text for paragraphs"],
+  ["text-sm", "14 / 22", "400", "Tables, menus, buttons: controls and cells"],
+  ["type-label", "13 / 20", "500", "Form labels, table headers"],
+  ["type-caption", "13 / 20", "400", "Captions and helper text"],
+  ["type-micro", "12 / 16", "400", "1,234.56 numbers and short labels only (chart axes)"],
 ] as const;
 
 const BRAND_SCALE = [
@@ -79,18 +79,18 @@ const BRAND_SCALE = [
 ] as const;
 
 const ALERTS: Array<[string, LucideIcon, string, string]> = [
-  ["border-success-border bg-success-subtle text-success", CircleCheck, "สำเร็จ", "บันทึกรายการเรียบร้อย"],
-  ["border-warning-border bg-warning-subtle text-warning", TriangleAlert, "คำเตือน", "สัดส่วนทองคำเกิน band ±5.00%"],
-  ["border-danger-border bg-danger-subtle text-danger", OctagonAlert, "ผิดพลาด", "ไม่สามารถดึงราคาได้ ลองใหม่อีกครั้ง"],
-  ["border-info-border bg-info-subtle text-info", Info, "ข้อมูล", "ราคา ณ วันที่ 10/12/2026 (ข้อมูลสมมติ)"],
+  ["border-success-border bg-success-subtle text-success", CircleCheck, "Success", "Transaction saved"],
+  ["border-warning-border bg-warning-subtle text-warning", TriangleAlert, "Warning", "Gold is outside its ±5.00% band"],
+  ["border-danger-border bg-danger-subtle text-danger", OctagonAlert, "Error", "Prices couldn't be loaded. Try again."],
+  ["border-info-border bg-info-subtle text-info", Info, "Info", "Prices as of 10 Dec 2026 (sample data)"],
 ];
 
 const SAMPLE_ROWS = [
-  ["AAA", "หุ้นไทย", "bg-ac-th-equity", 12_500, 45.25, 0.0412],
-  ["BBB", "หุ้นสหรัฐ", "bg-ac-us-equity", 40, 312.8, -0.0187],
-  ["GOLD-A", "ทองคำ", "bg-ac-gold", 2, 41_250, 0.0065],
-  ["CCC", "คริปโต", "bg-ac-crypto", 0.15, 2_150_000, -0.0731],
-  ["CASH-THB", "เงินสด", "bg-ac-cash", 85_000, 1, 0],
+  ["AAA", "Thai stocks", "bg-ac-th-equity", 12_500, 45.25, 0.0412],
+  ["BBB", "US stocks", "bg-ac-us-equity", 40, 312.8, -0.0187],
+  ["GOLD-A", "Gold", "bg-ac-gold", 2, 41_250, 0.0065],
+  ["CCC", "Crypto", "bg-ac-crypto", 0.15, 2_150_000, -0.0731],
+  ["CASH-THB", "Cash", "bg-ac-cash", 85_000, 1, 0],
 ] as const;
 
 function Section({
@@ -153,7 +153,7 @@ function ChartPreview() {
     ["stroke-ac-gold", "0,80 40,78 80,72 120,70 160,64 200,60 240,56"],
   ] as const;
   return (
-    <svg viewBox="0 0 260 110" className="h-36 w-full" role="img" aria-label="ตัวอย่างกราฟเส้น">
+    <svg viewBox="0 0 260 110" className="h-36 w-full" role="img" aria-label="Sample line chart">
       {[10, 35, 60, 85].map((y) => (
         <line key={y} x1="0" x2="250" y1={y} y2={y} className="stroke-chart-grid" strokeWidth="1" />
       ))}
@@ -169,7 +169,7 @@ function ChartPreview() {
         <polyline key={cls} points={pts} className={cls} strokeWidth="2" fill="none" />
       ))}
       <line x1="160" x2="160" y1="5" y2="95" className="stroke-chart-crosshair" strokeWidth="1" />
-      {["ม.ค.", "เม.ย.", "ก.ค.", "ต.ค."].map((m, i) => (
+      {["Jan", "Apr", "Jul", "Oct"].map((m, i) => (
         <text key={m} x={i * 75 + 2} y="108" className="fill-muted-foreground type-micro">
           {m}
         </text>
@@ -184,12 +184,12 @@ export default function DesignPage() {
       <div className="flex flex-col gap-1">
         <h1 className="type-h1">Design System</h1>
         <p className="text-muted-foreground">
-          Tokens, typography, density และ data viz (PLAN.md §8) ชื่อและตัวเลขทั้งหมดในหน้านี้เป็นข้อมูลสมมติ
+          Tokens, typography, density and data viz (PLAN.md §8). All names and figures on this page are sample data.
         </p>
       </div>
 
       {/* ── Brand ── */}
-      <Section title="Brand scale" note="primary-25 ถึง 900 ใช้ผ่านคลาส เช่น bg-primary-50, border-primary-300">
+      <Section title="Brand scale" note="primary-25 to 900, used through classes such as bg-primary-50, border-primary-300">
         <div className="grid grid-cols-11 gap-1">
           {BRAND_SCALE.map(([cls, step]) => (
             <div key={step} className="flex flex-col gap-1">
@@ -203,7 +203,7 @@ export default function DesignPage() {
       {/* ── Typography ── */}
       <Section
         title="Typography (Roboto + Noto Sans Thai)"
-        note="Body 15px, line-height ≥ 1.45 สำหรับข้อความที่มีภาษาไทย (สระและวรรณยุกต์บนล่าง)"
+        note="Body 15px, line-height ≥ 1.45 so Thai text (in assistant answers) keeps room for stacked vowels and tone marks"
       >
         <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-[8rem_5rem_3rem_1fr]">
           {TYPE_ROLES.map(([cls, size, weight, sample]) => (
@@ -220,20 +220,20 @@ export default function DesignPage() {
           <p className="type-kpi">{formatTHB(1234567.89)}</p>
         </div>
         <p className="type-body text-muted-foreground">
-          ผสมภาษา: พอร์ต Growth มี Sharpe Ratio {formatRatio(0.8512)} และ Max Drawdown{" "}
-          <span className="num">{formatPercent(-0.1834)}</span> (ทดสอบสระล่าง: ฤดูกาล ฎีกา ปฏิทิน ญาติ)
+          Mixed figures: the Growth portfolio has a Sharpe ratio of {formatRatio(0.8512)} and a max drawdown of{" "}
+          <span className="num">{formatPercent(-0.1834)}</span>.
         </p>
       </Section>
 
       {/* ── Colors ── */}
       <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-4">
-        <Section title="Neutrals" note="เทาอมฟ้า (OKLCH h 255) ตามโทนแบรนด์">
+        <Section title="Neutrals" note="Blue-grey (OKLCH h 255), matching the brand">
           <SwatchList items={NEUTRALS} />
         </Section>
-        <Section title="Interaction" note="fill primary-600, ลิงก์ primary-600 และ 300 ในโหมดมืด">
+        <Section title="Interaction" note="fill primary-600; links primary-600, and 300 in dark mode">
           <SwatchList items={INTERACTION} />
         </Section>
-        <Section title="Alert" note="fg, subtle และ border ทุกคู่ ≥ 4.5:1">
+        <Section title="Alert" note="fg, subtle and border: every pair ≥ 4.5:1">
           <div className="flex flex-col gap-2">
             {ALERTS.map(([cls, Icon, title, body]) => (
               <div key={title} role="status" className={cn("flex gap-2 rounded-md border px-2.5 py-2", cls)}>
@@ -245,22 +245,22 @@ export default function DesignPage() {
               </div>
             ))}
             <div className="flex flex-wrap gap-1.5 pt-1">
-              <Badge variant="success">สำเร็จ</Badge>
-              <Badge variant="warning">เกิน band</Badge>
-              <Badge variant="destructive">ผิดพลาด</Badge>
-              <Badge variant="info">ข้อมูล</Badge>
-              <Badge variant="brand">ใหม่</Badge>
-              <Badge variant="secondary">ร่าง</Badge>
+              <Badge variant="success">Success</Badge>
+              <Badge variant="warning">Outside band</Badge>
+              <Badge variant="destructive">Error</Badge>
+              <Badge variant="info">Info</Badge>
+              <Badge variant="brand">New</Badge>
+              <Badge variant="secondary">Draft</Badge>
             </div>
           </div>
         </Section>
-        <Section title="Market direction" note="สีคู่กับ ▲▼ และ +/− เสมอ">
+        <Section title="Market direction" note="Colour always paired with ▲▼ and +/−">
           <div className="grid grid-cols-2 gap-y-1.5">
-            <span className="text-muted-foreground">กำไร (บาท)</span>
+            <span className="text-muted-foreground">Gain (THB)</span>
             <Change value={15234.5} kind="thb" />
-            <span className="text-muted-foreground">ขาดทุน (%)</span>
+            <span className="text-muted-foreground">Loss (%)</span>
             <Change value={-0.0325} kind="percent" />
-            <span className="text-muted-foreground">ไม่เปลี่ยน</span>
+            <span className="text-muted-foreground">Unchanged</span>
             <Change value={0} kind="percent" />
           </div>
           <div className="grid grid-cols-2 gap-1.5 pt-1">
@@ -274,9 +274,9 @@ export default function DesignPage() {
       <div className="grid gap-x-6 gap-y-10 lg:grid-cols-3">
         <Section
           title="Asset class"
-          note="ลำดับคงที่ทุกกราฟ ผ่าน contrast ≥ 3:1 และแยกได้เมื่อจำลองตาบอดสี (protan, deutan)"
+          note="Fixed order in every chart, contrast ≥ 3:1, distinguishable under simulated colour blindness (protan, deutan)"
         >
-          <div className="flex h-6 overflow-hidden rounded-sm" role="img" aria-label="แถบสัดส่วนตัวอย่าง">
+          <div className="flex h-6 overflow-hidden rounded-sm" role="img" aria-label="Sample allocation bar">
             {ASSET_CLASSES.map(([cls, label, , w]) => (
               <div key={label} className={cls} style={{ width: `${w * 100}%` }} />
             ))}
@@ -291,10 +291,10 @@ export default function DesignPage() {
             ))}
           </div>
         </Section>
-        <Section title="Chart chrome" note="grid, axis, crosshair และ benchmark (เส้นประ)">
+        <Section title="Chart chrome" note="grid, axis, crosshair and benchmark (dashed)">
           <ChartPreview />
         </Section>
-        <Section title="Scales" note="sequential (ขนาด) และ diverging (correlation −1 … +1)">
+        <Section title="Scales" note="sequential (magnitude) and diverging (correlation −1 … +1)">
           <div className="flex flex-col gap-2">
             <div className="flex h-6 overflow-hidden rounded-sm">
               {["bg-seq-1", "bg-seq-2", "bg-seq-3", "bg-seq-4", "bg-seq-5"].map((c) => (
@@ -318,18 +318,18 @@ export default function DesignPage() {
       {/* ── Density ── */}
       <Section
         title="Density (compact table)"
-        note="แถว 32px, ตัวอักษร 14px, ตัวเลขชิดขวา tabular-nums, เส้นคั่น divider, แถวที่เลือก surface-selected"
+        note="32px rows, 14px text, right-aligned tabular-nums, divider lines, selected row surface-selected"
       >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="h-row border-b text-left type-label text-muted-foreground">
-                <th className="px-2.5 font-medium">สินทรัพย์</th>
-                <th className="px-2.5 font-medium">ประเภท</th>
-                <th className="px-2.5 text-right font-medium">จำนวน</th>
-                <th className="px-2.5 text-right font-medium">ราคา (บาท)</th>
-                <th className="px-2.5 text-right font-medium">มูลค่า (บาท)</th>
-                <th className="px-2.5 text-right font-medium">เปลี่ยนแปลง</th>
+                <th className="px-2.5 font-medium">Asset</th>
+                <th className="px-2.5 font-medium">Class</th>
+                <th className="px-2.5 text-right font-medium">Quantity</th>
+                <th className="px-2.5 text-right font-medium">Price (THB)</th>
+                <th className="px-2.5 text-right font-medium">Value (THB)</th>
+                <th className="px-2.5 text-right font-medium">Change</th>
               </tr>
             </thead>
             <tbody>
@@ -360,20 +360,20 @@ export default function DesignPage() {
           </table>
         </div>
         <p className="type-caption text-muted-foreground">
-          มูลค่ารวม <span className="num">{formatCompact(1_116_406)}</span> บาท (แกนกราฟใช้แบบย่อ, tooltip ใช้ค่าเต็ม)
+          Total value <span className="num">{formatCompact(1_116_406)}</span> THB (chart axes use the compact form, tooltips the full value)
         </p>
       </Section>
 
       {/* ── Components ── */}
       <div className="grid gap-x-6 gap-y-10 lg:grid-cols-2">
-        <Section title="Buttons" note="default 32px, sm 28px, lg 40px, focus ring ทึบ (กด Tab เพื่อดู)">
+        <Section title="Buttons" note="default 32px, sm 28px, lg 40px, solid focus ring (press Tab to see)">
           <div className="flex flex-wrap items-center gap-2">
             <Button>Primary</Button>
             <Button variant="outline">Outline</Button>
             <Button variant="secondary">Secondary</Button>
             <Button variant="ghost">Ghost</Button>
-            <Button variant="destructive">ยืนยันการลบ</Button>
-            <Button variant="link">ลิงก์</Button>
+            <Button variant="destructive">Confirm delete</Button>
+            <Button variant="link">Link</Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm">Small</Button>
@@ -382,7 +382,7 @@ export default function DesignPage() {
             <Button disabled>Disabled</Button>
           </div>
         </Section>
-        <Section title="Radius และ Elevation" note="radius 4, 6, 8, 12 และ shadow ใช้เฉพาะ layer ที่ลอย">
+        <Section title="Radius and elevation" note="radius 4, 6, 8, 12; shadows only on floating layers">
           <div className="flex flex-wrap items-end gap-3">
             {["rounded-sm", "rounded-md", "rounded-lg", "rounded-xl"].map((r) => (
               <div key={r} className={cn("grid size-14 place-items-center border bg-surface type-micro", r)}>

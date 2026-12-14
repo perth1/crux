@@ -8,13 +8,13 @@ import { checkQuota, quotaMessage } from "@/lib/usage/quota";
 
 import { quantFetch } from "./index";
 
-const GENERIC = "คำนวณไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const GENERIC = "The calculation failed. Please try again.";
 
 export type QuantResult<T> = { ok: true; data: T } | { ok: false; message: string };
 
 /**
  * POSTs to a quant endpoint for the signed-in user and validates the reply; failures come back as
- * a Thai message. Each call counts against the user's hourly quant quota (PLAN.md §10); when the
+ * a message for the user. Each call counts against the user's hourly quant quota (PLAN.md §10); when the
  * counter cannot be reached the call goes ahead, so a database hiccup does not block analysis.
  */
 export async function callQuant<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<QuantResult<T>> {
@@ -26,7 +26,7 @@ export async function callQuant<T>(path: string, body: unknown, schema: z.ZodTyp
     res = await quantFetch(path, { method: "POST", body: JSON.stringify(body) });
   } catch (err) {
     console.error(`${path}: quant unreachable`, err);
-    return { ok: false, message: "บริการคำนวณไม่ตอบสนอง กรุณาลองใหม่อีกครั้ง" };
+    return { ok: false, message: "The calculation service is not responding. Please try again." };
   }
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {

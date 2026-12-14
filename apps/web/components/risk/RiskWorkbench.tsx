@@ -53,12 +53,13 @@ export function RiskWorkbench({ portfolioId, initial, initialParams, totalValueT
       <MonteCarloSection portfolioId={portfolioId} totalValueThb={totalValueThb} />
       {skipped.length > 0 && (
         <p className="type-caption text-muted-foreground">
-          ไม่ได้นำมาคำนวณ: {skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
+          Left out: {skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
         </p>
       )}
       <p className="max-w-[80ch] type-caption text-muted-foreground">
-        ตัวเลขในหน้านี้เป็นสถานการณ์จำลองจากราคาในอดีต (แปลงเป็นบาท) โดยถือสัดส่วนปัจจุบันคงที่และปรับกลับทุกช่วง
-        ไม่ได้บอกผลตอบแทนหรือความเสี่ยงในอนาคต และยังไม่รวมค่าธรรมเนียมและภาษี
+        Figures on this page are simulations on past prices (converted to THB), holding today&rsquo;s weights and rebalancing
+        back each period. They are not a guarantee of future returns or risk, exclude fees and taxes, and are not
+        investment advice.
       </p>
     </>
   );
@@ -92,8 +93,8 @@ function RiskSection({
       <Card aria-labelledby="risk-title">
         <CardHeader
           titleId="risk-title"
-          title="ความเสี่ยงจากข้อมูลในอดีต"
-          description={view ? <DataRange view={view} /> : "พอร์ตตามสัดส่วนที่ถืออยู่ตอนนี้"}
+          title="Historical risk"
+          description={view ? <DataRange view={view} /> : "The portfolio at its current weights"}
         />
         <form
           className="flex flex-wrap items-end gap-3 px-5 pb-4"
@@ -102,7 +103,7 @@ function RiskSection({
             run();
           }}
         >
-          <Field id="risk-frequency" label="ความถี่ข้อมูล">
+          <Field id="risk-frequency" label="Data frequency">
             <NativeSelect
               id="risk-frequency"
               value={params.frequency}
@@ -115,7 +116,7 @@ function RiskSection({
               ))}
             </NativeSelect>
           </Field>
-          <Field id="risk-lookback" label="ข้อมูลย้อนหลัง">
+          <Field id="risk-lookback" label="Lookback">
             <LookbackSelect
               id="risk-lookback"
               value={params.lookbackYears}
@@ -123,7 +124,7 @@ function RiskSection({
             />
           </Field>
           <Button type="submit" variant="outline" disabled={running}>
-            {running ? "กำลังคำนวณ…" : "คำนวณใหม่"}
+            {running ? "Calculating…" : "Recalculate"}
           </Button>
           {result.status === "error" && (
             <p role="alert" className="type-body text-danger">
@@ -146,59 +147,59 @@ function DataRange({ view }: { view: RiskView }) {
   const q = view.quant;
   return (
     <>
-      ข้อมูล{FREQUENCY_LABEL[q.frequency].split(" ")[0]} <span className="num">{formatDate(q.start)}</span> ถึง{" "}
+      {FREQUENCY_LABEL[q.frequency].split(" ")[0]} data, <span className="num">{formatDate(q.start)}</span> to{" "}
       <span className="num">{formatDate(q.data_as_of)}</span> (<span className="num">{formatNumber(q.observations, 0)}</span>{" "}
-      ช่วง) อัตราผลตอบแทนไร้ความเสี่ยง <span className="num">{formatPercent(view.riskFreeRate)}</span> ต่อปี
+      periods). Risk-free rate <span className="num">{formatPercent(view.riskFreeRate)}</span> a year
     </>
   );
 }
 
 function RiskKpis({ view }: { view: RiskView }) {
   const m = view.quant.metrics;
-  const period = view.quant.frequency === "weekly" ? "สัปดาห์" : "วัน";
+  const period = view.quant.frequency === "weekly" ? "week" : "day";
   const baht = (ratio: number) => formatTHB(new Decimal(view.totalValueThb).mul(ratio).toFixed(2));
   const dd = m.max_drawdown;
   return (
     <dl className="grid grid-cols-1 gap-px border-t bg-divider sm:grid-cols-2 lg:grid-cols-4">
-      <Kpi label="ผลตอบแทนต่อปี (CAGR)" value={formatPercent(m.annual_return)} />
-      <Kpi label="ความผันผวนต่อปี" value={formatPercent(m.volatility)} />
+      <Kpi label="Annual return (CAGR)" value={formatPercent(m.annual_return)} />
+      <Kpi label="Annual volatility" value={formatPercent(m.volatility)} />
       <Kpi
         label="Sharpe / Sortino"
         value={`${formatRatio(m.sharpe)} / ${formatRatio(m.sortino)}`}
-        note="ผลตอบแทนส่วนเกินต่อความผันผวนทั้งหมด / ต่อความผันผวนขาลง"
+        note="Excess return per unit of total / downside volatility"
       />
       <Kpi
-        label="ลดลงสูงสุด (Max drawdown)"
+        label="Max drawdown"
         value={formatPercent(dd.depth)}
         note={
           dd.depth < 0 ? (
             <>
-              <span className="num">{formatDate(dd.peak)}</span> ถึง <span className="num">{formatDate(dd.trough)}</span>
+              <span className="num">{formatDate(dd.peak)}</span> to <span className="num">{formatDate(dd.trough)}</span>
               {dd.recovery ? (
                 <>
-                  , กลับถึงจุดเดิม <span className="num">{formatDate(dd.recovery)}</span>
+                  , recovered <span className="num">{formatDate(dd.recovery)}</span>
                 </>
               ) : (
-                ", ยังไม่กลับถึงจุดเดิม"
+                ", not yet recovered"
               )}
             </>
           ) : (
-            "ไม่เคยต่ำกว่าจุดสูงสุดเดิม"
+            "Never below a previous peak"
           )
         }
       />
       <Kpi
         label={`VaR 95% (1 ${period})`}
         value={formatPercent(m.var95)}
-        note={<>ประมาณ <span className="num">{baht(m.var95)}</span> ของมูลค่าพอร์ตปัจจุบัน</>}
+        note={<>About <span className="num">{baht(m.var95)}</span> of the current portfolio value</>}
       />
       <Kpi
         label={`CVaR 95% (1 ${period})`}
         value={formatPercent(m.cvar95)}
-        note={<>เฉลี่ยของ 5% ที่แย่ที่สุด ประมาณ <span className="num">{baht(m.cvar95)}</span></>}
+        note={<>Average of the worst 5%, about <span className="num">{baht(m.cvar95)}</span></>}
       />
-      <Kpi label={`${period}ที่ดีที่สุด`} value={<SignedChange value={m.best_period} kind="percent" />} />
-      <Kpi label={`${period}ที่แย่ที่สุด`} value={<SignedChange value={m.worst_period} kind="percent" />} />
+      <Kpi label={`Best ${period}`} value={<SignedChange value={m.best_period} kind="percent" />} />
+      <Kpi label={`Worst ${period}`} value={<SignedChange value={m.worst_period} kind="percent" />} />
     </dl>
   );
 }
@@ -221,19 +222,19 @@ function RiskContribution({ view }: { view: RiskView }) {
     <Card aria-labelledby="contribution-title">
       <CardHeader
         titleId="contribution-title"
-        title="ที่มาของความเสี่ยงรายสินทรัพย์"
-        description="สัดส่วนความเสี่ยงคือส่วนที่แต่ละสินทรัพย์ทำให้พอร์ตผันผวน (marginal contribution to risk) รวมกันได้ 100%"
+        title="Risk contribution by asset"
+        description="Risk share is how much of the portfolio's volatility each asset accounts for (marginal contribution to risk); the shares add up to 100%."
       />
       <div className="overflow-x-auto pb-2">
         <table className="w-full min-w-[720px] type-body">
           <thead className="border-y bg-surface text-left text-muted-foreground">
             <tr>
-              <th scope="col" className={TH}>สินทรัพย์</th>
-              <th scope="col" className={TH}>กลุ่ม</th>
-              <th scope="col" className={cn(TH, "text-right")}>น้ำหนัก</th>
-              <th scope="col" className={cn(TH, "text-right")}>ผลตอบแทนต่อปี</th>
-              <th scope="col" className={cn(TH, "text-right")}>ความผันผวนต่อปี</th>
-              <th scope="col" className={cn(TH, "w-56 text-right")}>สัดส่วนความเสี่ยง</th>
+              <th scope="col" className={TH}>Asset</th>
+              <th scope="col" className={TH}>Class</th>
+              <th scope="col" className={cn(TH, "text-right")}>Weight</th>
+              <th scope="col" className={cn(TH, "text-right")}>Annual return</th>
+              <th scope="col" className={cn(TH, "text-right")}>Annual volatility</th>
+              <th scope="col" className={cn(TH, "w-56 text-right")}>Risk share</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -270,7 +271,7 @@ function RiskContribution({ view }: { view: RiskView }) {
                     </>
                   ) : (
                     <td colSpan={4} className={cn(TD, "text-right text-muted-foreground")}>
-                      ไม่ได้คำนวณ
+                      Not calculated
                     </td>
                   )}
                 </tr>
@@ -284,12 +285,12 @@ function RiskContribution({ view }: { view: RiskView }) {
 }
 
 const HORIZON_LABEL: Record<number, string> = {
-  1: "วันทำการถัดไป",
-  5: "1 สัปดาห์",
-  21: "1 เดือน",
-  63: "3 เดือน",
-  126: "6 เดือน",
-  252: "1 ปี",
+  1: "Next trading day",
+  5: "1 week",
+  21: "1 month",
+  63: "3 months",
+  126: "6 months",
+  252: "1 year",
 };
 
 function GarchForecast({ view }: { view: RiskView }) {
@@ -298,24 +299,24 @@ function GarchForecast({ view }: { view: RiskView }) {
     <Card aria-labelledby="garch-title">
       <CardHeader
         titleId="garch-title"
-        title="พยากรณ์ความผันผวน (GARCH)"
-        description="โมเดล GARCH(1,1) ประมาณจากผลตอบแทนรายวันของพอร์ต ให้น้ำหนักกับช่วงล่าสุดมากกว่าค่าเฉลี่ยย้อนหลัง จึงบอกได้ว่าความผันผวนตอนนี้สูงหรือต่ำกว่าปกติ และคาดว่าจะกลับสู่ระดับระยะยาวเร็วแค่ไหน"
+        title="GARCH volatility forecast"
+        description="A GARCH(1,1) model fitted to the portfolio's daily returns. It weights recent days more than a plain historical average, so it shows whether volatility is above or below normal now and how fast it is expected to return to its long-run level."
       />
       {!g ? (
         <p className="px-5 pb-4 text-sm text-muted-foreground">{view.quant.garch_note}</p>
       ) : (
         <>
           <dl className="grid grid-cols-1 gap-px border-t bg-divider sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="ความผันผวนตอนนี้ (ต่อปี)" value={formatPercent(g.current_vol)} note="ค่าคาดการณ์ของวันทำการถัดไป" />
-            <Kpi label="ระดับระยะยาว (ต่อปี)" value={formatPercent(g.long_run_vol)} note="ระดับที่โมเดลคาดว่าจะกลับไปหา" />
+            <Kpi label="Current volatility (annual)" value={formatPercent(g.current_vol)} note="Forecast for the next trading day" />
+            <Kpi label="Long-run level (annual)" value={formatPercent(g.long_run_vol)} note="Where the model expects volatility to revert" />
             <Kpi
-              label="ความผันผวนย้อนหลัง (ต่อปี)"
+              label="Historical volatility (annual)"
               value={formatPercent(g.sample_vol)}
-              note={<>ส่วนเบี่ยงเบนมาตรฐานรายวัน <span className="num">{formatNumber(g.observations, 0)}</span> วัน</>}
+              note={<>Standard deviation of <span className="num">{formatNumber(g.observations, 0)}</span> daily returns</>}
             />
             <Kpi
-              label="ครึ่งชีวิตของแรงกระแทก"
-              value={g.half_life_days === null ? "—" : `${formatNumber(g.half_life_days, 0)} วัน`}
+              label="Half-life of a shock"
+              value={g.half_life_days === null ? "—" : `${formatNumber(g.half_life_days, 0)} days`}
               note={
                 <>
                   α <span className="num">{formatNumber(g.alpha, 3)}</span>, β <span className="num">{formatNumber(g.beta, 3)}</span>,
@@ -328,13 +329,13 @@ function GarchForecast({ view }: { view: RiskView }) {
             <GarchChart garch={g} />
             <table className="self-start type-body">
               <caption className="pb-2 text-left type-caption text-muted-foreground">
-                ความผันผวนเฉลี่ยที่คาดไว้ (ต่อปี) ตลอดช่วง
+                Expected average volatility (annual) over
               </caption>
               <tbody className="divide-y">
                 {g.horizons.map((h) => (
                   <tr key={h.days} className="h-row">
                     <th scope="row" className="pr-4 text-left font-normal">
-                      {HORIZON_LABEL[h.days] ?? `${formatNumber(h.days, 0)} วัน`}
+                      {HORIZON_LABEL[h.days] ?? `${formatNumber(h.days, 0)} days`}
                     </th>
                     <td className="num text-right">{formatPercent(h.vol)}</td>
                   </tr>
@@ -343,7 +344,8 @@ function GarchForecast({ view }: { view: RiskView }) {
             </table>
           </div>
           <p className="border-t px-5 py-3 type-caption text-muted-foreground">
-            ค่าคาดการณ์มาจากโมเดลสถิติบนข้อมูลในอดีต ไม่ใช่การรับประกันความผันผวนในอนาคต และไม่ใช่คำแนะนำในการลงทุน
+            Forecasts come from a statistical model of past data. They are not a guarantee of future volatility and not
+            investment advice.
           </p>
         </>
       )}
@@ -358,10 +360,10 @@ function Correlation({ view }: { view: RiskView }) {
     <Card aria-labelledby="correlation-title">
       <CardHeader
         titleId="correlation-title"
-        title="ความสัมพันธ์ของผลตอบแทน (Correlation)"
+        title="Return correlation"
         description={
           <>
-            +1 เคลื่อนไหวไปทางเดียวกัน, 0 ไม่สัมพันธ์กัน, −1 สวนทางกัน ข้อมูลถึง{" "}
+            +1 moves together, 0 unrelated, −1 moves opposite. Data to{" "}
             <span className="num">{formatDate(view.quant.data_as_of)}</span>
           </>
         }
@@ -386,7 +388,7 @@ function Warnings({
   const extra = Object.entries(excluded).filter(([id]) => !warnings.some((w) => w.startsWith(`${symbol(id)}:`)));
   if (warnings.length === 0 && extra.length === 0) return null;
   return (
-    <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="ข้อสังเกตของข้อมูล">
+    <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="Data notes">
       {extra.map(([id, reason]) => (
         <li key={id}>
           {symbol(id)}: {reason}
@@ -416,7 +418,7 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
 
   const run = () => {
     if (!check.success) {
-      setError(check.error.issues[0]?.message ?? "ตรวจสอบการตั้งค่า");
+      setError(check.error.issues[0]?.message ?? "Check the settings");
       return;
     }
     setError(null);
@@ -432,11 +434,11 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
       <Card aria-labelledby="mc-title">
         <CardHeader
           titleId="mc-title"
-          title="จำลองมูลค่าพอร์ตในอนาคต (Monte Carlo)"
+          title="Monte Carlo simulation"
           description={
             <>
-              เริ่มจากมูลค่าพอร์ตปัจจุบัน <span className="num">{formatTHB(totalValueThb)}</span>{" "}
-              สุ่มผลตอบแทนรายสัปดาห์จากข้อมูลในอดีตหลายพันเส้นทาง เพื่อดูช่วงที่มูลค่าพอร์ตอาจอยู่
+              Starting from the current value of <span className="num">{formatTHB(totalValueThb)}</span>, draws
+              thousands of paths of weekly returns from past data to show the range the portfolio value could fall in
             </>
           }
         />
@@ -448,7 +450,7 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
           }}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field id="mc-method" label="วิธีสุ่ม">
+            <Field id="mc-method" label="Method">
               <NativeSelect
                 id="mc-method"
                 value={params.method}
@@ -461,7 +463,7 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="mc-horizon" label="ระยะเวลา">
+            <Field id="mc-horizon" label="Horizon">
               <NativeSelect
                 id="mc-horizon"
                 value={params.horizonYears}
@@ -469,12 +471,12 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
               >
                 {HORIZONS.map((y) => (
                   <option key={y} value={y}>
-                    {y} ปี
+                    {y} {y === 1 ? "year" : "years"}
                   </option>
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="mc-paths" label="จำนวนเส้นทาง">
+            <Field id="mc-paths" label="Paths">
               <NativeSelect
                 id="mc-paths"
                 value={params.nPaths}
@@ -487,10 +489,10 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="mc-lookback" label="ข้อมูลย้อนหลังที่ใช้สุ่ม">
+            <Field id="mc-lookback" label="Lookback for sampling">
               <LookbackSelect id="mc-lookback" value={params.lookbackYears} onChange={(v) => set("lookbackYears", v)} />
             </Field>
-            <Field id="mc-contribution" label="เงินลงทุนเพิ่มต่อเดือน (บาท)" error={fieldError("monthlyContribution")}>
+            <Field id="mc-contribution" label="Monthly contribution (THB)" error={fieldError("monthlyContribution")}>
               <Input
                 id="mc-contribution"
                 inputMode="decimal"
@@ -504,13 +506,13 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
                 }}
               />
             </Field>
-            <Field id="mc-seed" label="Seed (เว้นว่างเพื่อสุ่มใหม่)" error={fieldError("seed")}>
+            <Field id="mc-seed" label="Seed (blank for random)" error={fieldError("seed")}>
               <Input
                 id="mc-seed"
                 inputMode="numeric"
                 autoComplete="off"
                 className="num text-right"
-                placeholder="สุ่ม"
+                placeholder="Random"
                 value={params.seed}
                 onChange={(e) => {
                   const v = e.target.value.trim();
@@ -521,7 +523,7 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={running}>
-              {running ? "กำลังจำลอง…" : "จำลอง"}
+              {running ? "Simulating…" : "Simulate"}
             </Button>
             {error && (
               <p role="alert" className="type-body text-danger">
@@ -540,53 +542,53 @@ function MonteCarloSection({ portfolioId, totalValueThb }: { portfolioId: string
 function MonteCarloResults({ view, onReuseSeed }: { view: MonteCarloView; onReuseSeed: (seed: number) => void }) {
   const q = view.quant;
   const s = q.stats;
-  const horizon = `${q.horizon_years} ปี`;
+  const horizon = `${q.horizon_years} ${q.horizon_years === 1 ? "year" : "years"}`;
   return (
     <>
       <dl className="grid grid-cols-1 gap-px border-t bg-divider sm:grid-cols-2 lg:grid-cols-4">
         <Kpi
-          label={`ค่ากลางเมื่อครบ ${horizon}`}
+          label={`Median after ${horizon}`}
           value={formatTHB(s.median)}
-          note={<>เงินลงทุนรวม <span className="num">{formatTHB(s.invested)}</span></>}
+          note={<>Total invested <span className="num">{formatTHB(s.invested)}</span></>}
         />
         <Kpi
-          label="ช่วง 90% กลาง (P5 – P95)"
+          label="Middle 90% (P5 – P95)"
           value={<span className="type-h3">{formatTHB(s.p5)} – {formatTHB(s.p95)}</span>}
         />
         <Kpi
-          label="โอกาสต่ำกว่าเงินลงทุนรวม"
+          label="Chance of ending below total invested"
           value={formatPercent(s.prob_loss)}
-          note={<>จาก <span className="num">{formatNumber(q.n_paths, 0)}</span> เส้นทาง</>}
+          note={<>Out of <span className="num">{formatNumber(q.n_paths, 0)}</span> paths</>}
         />
         <Kpi
           label={`VaR / CVaR 95% (${horizon})`}
           value={<span className="type-h3">{formatTHB(s.var95)} / {formatTHB(s.cvar95)}</span>}
           note={
             s.var95 === 0
-              ? "ที่ P5 มูลค่ายังไม่ต่ำกว่าเงินลงทุนรวม (CVaR คือเฉลี่ยของ 5% ที่แย่ที่สุด)"
-              : "ขาดทุนเทียบเงินลงทุนรวม ที่ P5 / เฉลี่ยของ 5% ที่แย่ที่สุด"
+              ? "At P5 the value is still above the total invested (CVaR is the average of the worst 5%)"
+              : "Loss against the total invested at P5 / average of the worst 5%"
           }
         />
       </dl>
       <div className="border-t px-5 pt-4">
-        <h3 className="type-h3">มูลค่าพอร์ตจำลองตามเวลา</h3>
+        <h3 className="type-h3">Simulated portfolio value over time</h3>
         <p className="type-caption text-muted-foreground">
-          บาท, {MC_METHOD_LABEL[q.method]}, ข้อมูล <span className="num">{formatDate(q.start)}</span> ถึง{" "}
+          THB, {MC_METHOD_LABEL[q.method]}, data <span className="num">{formatDate(q.start)}</span> to{" "}
           <span className="num">{formatDate(q.data_as_of)}</span>
         </p>
         <FanChart fan={q.fan} />
       </div>
       <div className="border-t px-5 pt-4 pb-2">
-        <h3 className="type-h3">การกระจายของมูลค่าเมื่อครบ {horizon}</h3>
-        <p className="type-caption text-muted-foreground">จำนวนเส้นทางในแต่ละช่วงมูลค่า (บาท)</p>
+        <h3 className="type-h3">Distribution of value after {horizon}</h3>
+        <p className="type-caption text-muted-foreground">Paths per value range (THB)</p>
         <DistributionHistogram edges={q.histogram.edges} counts={q.histogram.counts} invested={s.invested} />
       </div>
       <p className="flex flex-wrap items-center gap-x-2 border-t px-5 py-3 type-caption text-muted-foreground">
         <span>
-          Seed <span className="num">{q.seed}</span> ใส่ค่าเดิมพร้อมการตั้งค่าเดิมจะได้ผลเดิมทุกครั้ง
+          Seed <span className="num">{q.seed}</span>. The same seed with the same settings gives the same result.
         </span>
         <Button type="button" size="sm" variant="ghost" onClick={() => onReuseSeed(q.seed)}>
-          ใช้ seed นี้
+          Use this seed
         </Button>
       </p>
     </>
@@ -620,7 +622,7 @@ function LookbackSelect({
     <NativeSelect id={id} value={value} onChange={(e) => onChange(Number(e.target.value) as RiskParams["lookbackYears"])}>
       {LOOKBACKS.map((y) => (
         <option key={y} value={y}>
-          {y} ปี
+          {y} years
         </option>
       ))}
     </NativeSelect>

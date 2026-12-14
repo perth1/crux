@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getPortfolio } from "@/lib/portfolios/data";
 import { getCashWarning, listTransactions } from "@/lib/transactions/data";
 
-export const metadata: Metadata = { title: "รายการซื้อขาย" };
+export const metadata: Metadata = { title: "Transactions" };
 
 export default function TransactionsPage({ params }: PageProps<"/p/[id]/transactions">) {
   return (
@@ -33,19 +33,19 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
     <>
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
-        title="รายการซื้อขาย"
+        title="Transactions"
         actions={
           <>
             <Button variant="outline" asChild>
               <Link href={`/p/${portfolio.id}/transactions/import`}>
-                <FileUp aria-hidden /> นำเข้า CSV
+                <FileUp aria-hidden /> Import CSV
               </Link>
             </Button>
             {rows.length > 0 && (
               <>
                 <Button variant="outline" asChild>
                   <a href={`/p/${portfolio.id}/transactions/export`} download>
-                    <Download aria-hidden /> ส่งออก CSV
+                    <Download aria-hidden /> Export CSV
                   </a>
                 </Button>
                 <AddTransactionButton portfolioId={portfolio.id} />
@@ -62,7 +62,7 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            {cashWarning} ตรวจสอบว่าบันทึกเงินฝากครบหรือยัง ระบบยังคำนวณมูลค่าพอร์ตตามยอดที่บันทึกไว้
+            {cashWarning}. Check that all deposits are recorded; the portfolio value still follows what is recorded.
           </span>
         </p>
       )}
@@ -70,8 +70,8 @@ async function TransactionsLedger({ params }: Pick<PageProps<"/p/[id]/transactio
       {rows.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}
-          title="ยังไม่มีรายการในพอร์ตนี้"
-          description="เริ่มจากบันทึกเงินฝาก แล้วบันทึกรายการซื้อ หรือนำเข้าประวัติทั้งหมดจากไฟล์ CSV ระบบจะหักเงินสดและคำนวณมูลค่าพอร์ตเป็นเงินบาทให้"
+          title="No transactions in this portfolio yet"
+          description="Start with a deposit, then record your buys, or import your whole history from a CSV file. Cash is deducted and the portfolio is valued in THB for you."
           action={<AddTransactionButton portfolioId={portfolio.id} />}
         />
       ) : (

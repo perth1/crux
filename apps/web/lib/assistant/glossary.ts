@@ -1,6 +1,7 @@
 /**
  * Terms the assistant explains with `explain_term` (PLAN.md §7.2). Definitions follow how Crux
- * computes each figure, so an explanation matches the numbers on the pages.
+ * computes each figure, so an explanation matches the numbers on the pages. Definitions are English;
+ * Thai aliases stay so a Thai question finds the same entry (the model answers in the user's language).
  */
 
 export interface GlossaryEntry {
@@ -12,158 +13,136 @@ export interface GlossaryEntry {
 
 export const GLOSSARY: GlossaryEntry[] = [
   {
-    term: "ความผันผวน (Volatility)",
+    term: "Volatility",
     aliases: ["volatility", "vol", "ความผันผวน", "ส่วนเบี่ยงเบนมาตรฐาน", "standard deviation", "sd"],
     definition:
-      "ส่วนเบี่ยงเบนมาตรฐานของผลตอบแทนรายช่วง (รายสัปดาห์หรือรายวัน) แปลงเป็นต่อปี " +
-      "ยิ่งสูง มูลค่าพอร์ตยิ่งแกว่งขึ้นลงมาก ใช้วัดความเสี่ยงโดยไม่แยกว่าแกว่งขึ้นหรือลง",
+      "The standard deviation of periodic (weekly or daily) returns, annualised. The higher it is, the more the portfolio's value swings. It measures risk without distinguishing upward from downward moves.",
   },
   {
     term: "Sharpe ratio",
     aliases: ["sharpe", "ชาร์ป", "sharpe ratio"],
     definition:
-      "(ผลตอบแทนต่อปี − อัตราผลตอบแทนไร้ความเสี่ยง) ÷ ความผันผวนต่อปี " +
-      "บอกผลตอบแทนส่วนเกินต่อความเสี่ยงหนึ่งหน่วย ใช้เปรียบเทียบพอร์ตหรือสัดส่วนต่าง ๆ ภายใต้ช่วงข้อมูลเดียวกัน " +
-      "อัตราไร้ความเสี่ยงตั้งได้ที่หน้าตั้งค่า",
+      "(Annual return − risk-free rate) ÷ annual volatility: the excess return per unit of risk. Use it to compare portfolios or allocations over the same data period. The risk-free rate is set on the Settings page.",
   },
   {
     term: "Sortino ratio",
     aliases: ["sortino", "ซอร์ติโน"],
     definition:
-      "คล้าย Sharpe แต่หารด้วยความผันผวนขาลง (downside deviation) เทียบกับอัตราไร้ความเสี่ยงแทนความผันผวนทั้งหมด " +
-      "จึงไม่ลงโทษการแกว่งขึ้น",
+      "Like Sharpe, but divided by downside deviation (below the risk-free rate) instead of total volatility, so upward swings are not penalised.",
   },
   {
-    term: "การลดลงสูงสุด (Maximum Drawdown)",
-    aliases: ["max drawdown", "drawdown", "mdd", "max dd", "การลดลงสูงสุด", "ดรอว์ดาวน์"],
+    term: "Maximum drawdown",
+    aliases: ["max drawdown", "maximum drawdown", "drawdown", "mdd", "max dd", "การลดลงสูงสุด", "ดรอว์ดาวน์"],
     definition:
-      "การลดลงมากที่สุดจากจุดสูงสุดก่อนหน้า (peak) ถึงจุดต่ำสุด (trough) ในช่วงข้อมูล คิดเป็นร้อยละของมูลค่าที่ peak " +
-      "พร้อมวันที่ฟื้นกลับถึงระดับเดิม (ถ้ามี)",
+      "The largest fall from a previous peak to a trough within the data period, as a percentage of the peak value, with the date the portfolio got back to that peak (if it has).",
   },
   {
     term: "VaR (Value at Risk)",
     aliases: ["var", "value at risk", "มูลค่าความเสี่ยง"],
     definition:
-      "VaR 95% คือผลขาดทุนที่ช่วงเวลาส่วนใหญ่ (95%) ไม่เกินไปกว่านี้ ในหน้าความเสี่ยงคำนวณจากผลตอบแทนในอดีต " +
-      "ต่อ 1 ช่วง (สัปดาห์หรือวัน) ส่วนใน Monte Carlo คิดจากมูลค่าปลายทางเทียบเงินลงทุนรวม " +
-      "ไม่ได้บอกว่าในกรณีที่แย่กว่านั้นจะขาดทุนเท่าไร",
+      "VaR 95% is the loss that 95% of periods do not exceed. On the Risk page it comes from past returns, per period (week or day); in Monte Carlo it compares the final value with the total invested. It says nothing about how large the loss is in the worse cases.",
   },
   {
     term: "CVaR (Conditional VaR / Expected Shortfall)",
     aliases: ["cvar", "expected shortfall", "es", "conditional var"],
     definition:
-      "ค่าเฉลี่ยของผลขาดทุนในกรณีที่แย่กว่า VaR (5% ที่แย่ที่สุด) จึงสะท้อนความรุนแรงของกรณีเลวร้ายได้ดีกว่า VaR",
+      "The average loss in the cases worse than VaR (the worst 5%), so it reflects how severe the bad cases are better than VaR does.",
   },
   {
     term: "Drift",
     aliases: ["drift", "ดริฟต์", "ส่วนเบี่ยงเบนจากเป้าหมาย", "band", "กรอบ"],
     definition:
-      "สัดส่วนจริงของแต่ละกลุ่มสินทรัพย์ลบด้วยสัดส่วนเป้าหมายที่ผู้ใช้ตั้งเอง เช่น จริง 35% เป้าหมาย 30% = drift +5 จุด " +
-      "ระบบเตือนเมื่อ drift เกินกรอบ (band) ที่ตั้งไว้ของพอร์ต",
+      "An asset class's actual weight minus the target weight the user set, e.g. 35% actual vs 30% target = drift of +5 points. The app flags drift beyond the portfolio's band.",
   },
   {
     term: "Rebalance",
-    aliases: ["rebalance", "รีบาลานซ์", "ปรับสมดุล", "ปรับพอร์ต"],
+    aliases: ["rebalance", "rebalancing", "รีบาลานซ์", "ปรับสมดุล", "ปรับพอร์ต"],
     definition:
-      "การซื้อขายเพื่อให้สัดส่วนกลับสู่เป้าหมายที่ผู้ใช้ตั้งเอง ทำได้แบบ Full (ทั้งซื้อและขาย) หรือ Contribution-only " +
-      "(ใส่เงินเพิ่มอย่างเดียว) ใน Backtest เปรียบเทียบได้ทั้งแบบตามรอบเวลาและแบบเมื่อเบี่ยงเกินกรอบ",
+      "Trading to bring weights back to the user's own targets: Full (buys and sells) or Contribution-only (new money only). The Backtest compares calendar and drift-band rebalancing.",
   },
   {
-    term: "CAGR (ผลตอบแทนทบต้นต่อปี)",
+    term: "CAGR (compound annual growth rate)",
     aliases: ["cagr", "ผลตอบแทนทบต้น", "annual return", "ผลตอบแทนต่อปี"],
     definition:
-      "อัตราผลตอบแทนเฉลี่ยต่อปีแบบทบต้น (geometric) ที่ทำให้มูลค่าเริ่มต้นเติบโตเป็นมูลค่าสุดท้ายในช่วงเวลาเดียวกัน",
+      "The compound (geometric) average annual return that grows the starting value into the final value over the same period.",
   },
   {
-    term: "ค่าสหสัมพันธ์ (Correlation)",
-    aliases: ["correlation", "สหสัมพันธ์", "ความสัมพันธ์", "corr"],
+    term: "Correlation",
+    aliases: ["correlation", "สหสัมพันธ์", "ความสัมพันธ์", "ค่าสหสัมพันธ์", "corr"],
     definition:
-      "วัดว่าผลตอบแทนของสองสินทรัพย์เคลื่อนไหวไปทางเดียวกันแค่ไหน มีค่าตั้งแต่ −1 ถึง 1 " +
-      "ค่ายิ่งต่ำ การถือคู่กันยิ่งช่วยลดความผันผวนรวมของพอร์ต",
+      "How closely two assets' returns move together, from −1 to 1. The lower it is, the more holding both reduces the portfolio's overall volatility.",
   },
   {
-    term: "ที่มาของความเสี่ยง (Risk Contribution)",
+    term: "Risk contribution",
     aliases: ["risk contribution", "contribution", "ที่มาของความเสี่ยง", "สัดส่วนความเสี่ยง"],
     definition:
-      "ส่วนของความผันผวนพอร์ตที่มาจากแต่ละสินทรัพย์ (น้ำหนัก × marginal risk) รวมกันเท่ากับความผันผวนพอร์ต " +
-      "สินทรัพย์ที่น้ำหนักน้อยแต่ผันผวนสูงอาจเป็นที่มาของความเสี่ยงส่วนใหญ่ได้",
+      "The part of portfolio volatility that comes from each asset (weight × marginal risk); the parts add up to the portfolio's volatility. A small but very volatile holding can be the source of most of the risk.",
   },
   {
-    term: "Efficient Frontier",
+    term: "Efficient frontier",
     aliases: ["efficient frontier", "frontier", "เส้นพรมแดนประสิทธิภาพ"],
     definition:
-      "เส้นของสัดส่วนที่ให้ผลตอบแทนคาดหวังสูงสุดในแต่ละระดับความผันผวน คำนวณจากข้อมูลในอดีต " +
-      "หน้า Optimizer แสดงตำแหน่งพอร์ตปัจจุบันเทียบกับเส้นนี้ ค่าคาดหวังจากอดีตคลาดเคลื่อนได้สูง",
+      "The curve of allocations with the highest expected return at each level of volatility, estimated from past data. The Optimizer page shows the current portfolio against it. Expected values from the past are highly uncertain.",
   },
   {
-    term: "Optimizer (Mean-Variance)",
+    term: "Optimizer (mean-variance)",
     aliases: ["optimizer", "mean variance", "markowitz", "max sharpe", "min volatility", "ออปติไมเซอร์"],
     definition:
-      "หาสัดส่วนตามเป้าหมายทางคณิตศาสตร์ เช่น Sharpe สูงสุดหรือความผันผวนต่ำสุด ภายใต้ข้อจำกัดน้ำหนัก " +
-      "ผลลัพธ์เป็นแบบจำลองจากข้อมูลในอดีต ไม่ใช่คำแนะนำการลงทุน",
+      "Finds weights for a mathematical objective, such as maximum Sharpe or minimum volatility, within weight limits. The result is a model based on past data, not investment advice.",
   },
   {
     term: "HRP (Hierarchical Risk Parity)",
     aliases: ["hrp", "hierarchical risk parity", "risk parity"],
     definition:
-      "จัดกลุ่มสินทรัพย์ตามความสัมพันธ์ แล้วกระจายน้ำหนักให้แต่ละกลุ่มรับความเสี่ยงใกล้เคียงกัน " +
-      "ไม่ใช้ผลตอบแทนคาดหวัง จึงอ่อนไหวต่อความคลาดเคลื่อนของข้อมูลน้อยกว่า Mean-Variance",
+      "Groups assets by correlation, then spreads weight so each group carries similar risk. It does not use expected returns, so it is less sensitive to estimation error than mean-variance.",
   },
   {
     term: "Ledoit-Wolf shrinkage",
     aliases: ["ledoit-wolf", "ledoit wolf", "shrinkage", "covariance"],
     definition:
-      "วิธีประมาณ covariance matrix ที่ดึงค่าจากข้อมูลเข้าหาโครงสร้างที่เรียบกว่า (constant correlation) " +
-      "ลดผลของ noise ในข้อมูลที่มีจำกัด ทำให้ผล Optimizer นิ่งกว่า sample covariance",
+      "A covariance estimate that pulls the sample values towards a smoother structure (constant correlation), reducing noise from limited data so Optimizer results are more stable than with the sample covariance.",
   },
   {
     term: "Monte Carlo",
     aliases: ["monte carlo", "มอนติคาร์โล", "simulation", "การจำลอง"],
     definition:
-      "สุ่มเส้นทางมูลค่าพอร์ตในอนาคตหลายพันเส้นจากลักษณะผลตอบแทนในอดีต แล้วสรุปเป็นช่วง (P5–P95) ค่ากลาง " +
-      "VaR/CVaR และโอกาสขาดทุน มี 2 วิธี: การแจกแจงปกติพร้อมความสัมพันธ์ (GBM, Cholesky) และ Bootstrap",
+      "Simulates thousands of future paths of the portfolio value from the behaviour of past returns, then summarises the range (P5–P95), median, VaR/CVaR and probability of a loss. Two methods: correlated normal returns (GBM, Cholesky) and bootstrap.",
   },
   {
     term: "Bootstrap",
     aliases: ["bootstrap", "historical bootstrap", "บูตสแตรป"],
     definition:
-      "วิธี Monte Carlo ที่สุ่มหยิบผลตอบแทนจริงทั้งสัปดาห์ (ทุกสินทรัพย์พร้อมกัน) จากอดีตมาเรียงใหม่ " +
-      "ไม่ต้องสมมติว่าผลตอบแทนแจกแจงแบบปกติ แต่จะไม่เกิดเหตุการณ์ที่ไม่เคยเกิดในข้อมูล",
+      "A Monte Carlo method that resamples whole real weeks of returns (all assets together) from the past. It needs no normality assumption, but it cannot produce events that never happened in the data.",
   },
   {
     term: "Backtest",
     aliases: ["backtest", "แบ็กเทสต์", "ทดสอบย้อนหลัง"],
     definition:
-      "จำลองว่าถ้าถือสัดส่วนหนึ่งในอดีตด้วยนโยบายปรับพอร์ตต่าง ๆ (ไม่ปรับ ตามรอบเวลา หรือเมื่อเบี่ยงเกินกรอบ) " +
-      "พร้อมค่าธรรมเนียม จะได้ผลอย่างไร ผลในอดีตไม่ได้รับประกันผลในอนาคต",
+      "Simulates holding an allocation in the past under different rebalancing policies (none, calendar, drift band) with transaction costs. Past results do not guarantee future results.",
   },
   {
     term: "Turnover",
     aliases: ["turnover", "อัตราหมุนเวียน"],
     definition:
-      "มูลค่าที่ซื้อขายเพื่อปรับพอร์ตเทียบกับมูลค่าพอร์ต (นับครึ่งหนึ่งของมูลค่าที่ซื้อและขายรวมกัน) " +
-      "ยิ่งสูง ค่าธรรมเนียมยิ่งมาก",
+      "The value traded to rebalance relative to the portfolio's value (half of buys plus sells). The higher it is, the more costs.",
   },
   {
-    term: "อัตราผลตอบแทนไร้ความเสี่ยง (Risk-free rate)",
-    aliases: ["risk-free", "risk free", "rf", "อัตราไร้ความเสี่ยง", "ผลตอบแทนไร้ความเสี่ยง"],
+    term: "Risk-free rate",
+    aliases: ["risk-free", "risk free", "rf", "risk-free rate", "อัตราไร้ความเสี่ยง", "ผลตอบแทนไร้ความเสี่ยง", "อัตราผลตอบแทนไร้ความเสี่ยง"],
     definition:
-      "ผลตอบแทนอ้างอิงที่ถือว่าไม่มีความเสี่ยง ใช้ใน Sharpe/Sortino และเป็นผลตอบแทนของเงินสดในแบบจำลอง " +
-      "ผู้ใช้ตั้งค่าเองได้ที่หน้าตั้งค่า",
+      "The reference return treated as riskless. It is used in Sharpe and Sortino and as the return on cash in the models. Users set it on the Settings page.",
   },
   {
-    term: "ต้นทุนเฉลี่ย (Weighted Average Cost)",
-    aliases: ["average cost", "ต้นทุนเฉลี่ย", "wac", "cost basis", "ต้นทุน"],
+    term: "Weighted average cost",
+    aliases: ["average cost", "weighted average cost", "ต้นทุนเฉลี่ย", "wac", "cost basis", "ต้นทุน"],
     definition:
-      "ต้นทุนต่อหน่วยเฉลี่ยถ่วงน้ำหนักตามจำนวนที่ซื้อ (รวมค่าธรรมเนียม) เมื่อขายบางส่วน ต้นทุนเฉลี่ยของที่เหลือไม่เปลี่ยน " +
-      "กำไรที่เกิดจากการขายนับเป็น Realized P/L",
+      "The cost per unit averaged over the quantities bought (fees included). Selling part of a position leaves the average cost of the rest unchanged; the gain on the sale counts as realized P/L.",
   },
   {
-    term: "กำไร/ขาดทุน (Unrealized / Realized P/L)",
-    aliases: ["unrealized", "realized", "p/l", "pnl", "กำไรขาดทุน", "กำไรที่ยังไม่รับรู้", "กำไรที่รับรู้แล้ว"],
+    term: "Unrealized / realized P/L",
+    aliases: ["unrealized", "realized", "p/l", "pnl", "profit and loss", "กำไรขาดทุน", "กำไรที่ยังไม่รับรู้", "กำไรที่รับรู้แล้ว"],
     definition:
-      "Unrealized คือมูลค่าตลาดลบต้นทุนของที่ยังถืออยู่ Realized คือกำไรขาดทุนที่เกิดแล้วจากการขาย " +
-      "ทั้งหมดคิดเป็นเงินบาทตามอัตราแลกเปลี่ยนของวันนั้น",
+      "Unrealized is market value minus cost of what is still held; realized is the profit or loss already made by selling. Both are in THB at that day's exchange rate.",
   },
 ];
 

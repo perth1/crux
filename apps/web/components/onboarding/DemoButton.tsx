@@ -12,7 +12,7 @@ function Submit({ children, ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button type="submit" disabled={pending} {...props}>
       <FlaskConical aria-hidden />
-      {pending ? "กำลังสร้างพอร์ตตัวอย่าง…" : children}
+      {pending ? "Building the sample portfolio…" : children}
     </Button>
   );
 }

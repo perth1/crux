@@ -6,7 +6,7 @@ import { PortfolioId } from "@/lib/portfolios/schema";
 import { computeMonteCarlo, computeRisk } from "./compute";
 import { MonteCarloParams, RiskParams, type ActionResult, type MonteCarloView, type RiskView } from "./schema";
 
-const INVALID = "ตรวจสอบการตั้งค่า";
+const INVALID = "Check the settings";
 
 /** Risk metrics of the portfolio as it stands now; only the settings come from the client. */
 export async function runRisk(portfolioId: string, input: unknown): Promise<ActionResult<RiskView>> {

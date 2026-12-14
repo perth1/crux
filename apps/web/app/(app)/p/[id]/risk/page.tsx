@@ -13,7 +13,7 @@ import { computeRisk } from "@/lib/risk/compute";
 import { hasWeight } from "@/lib/risk/request";
 import { DEFAULT_RISK_PARAMS } from "@/lib/risk/schema";
 
-export const metadata: Metadata = { title: "ความเสี่ยง" };
+export const metadata: Metadata = { title: "Risk" };
 
 export default function RiskPage({ params }: PageProps<"/p/[id]/risk">) {
   return (
@@ -37,19 +37,19 @@ async function Risk({ params }: Pick<PageProps<"/p/[id]/risk">, "params">) {
     <>
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
-        title="ความเสี่ยง"
+        title="Risk"
         description={
           <p>
-            ความผันผวน การลดลงสูงสุด VaR และความสัมพันธ์ระหว่างสินทรัพย์ของพอร์ตตามสัดส่วนที่ถืออยู่
-            พร้อมจำลองมูลค่าพอร์ตในอนาคตด้วย Monte Carlo
+            Volatility, max drawdown, VaR and correlations of the portfolio at its current weights, a GARCH volatility
+            forecast, and a Monte Carlo simulation of its future value
           </p>
         }
       />
       {initial === null ? (
         <EmptyState
           icon={ShieldAlert}
-          title="ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ"
-          description="บันทึกรายการซื้อสินทรัพย์อย่างน้อยหนึ่งรายการ แล้วกลับมาที่หน้านี้"
+          title="No priced assets to analyse yet"
+          description="Record at least one buy, then come back to this page."
         />
       ) : (
         <RiskWorkbench

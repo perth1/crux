@@ -18,9 +18,9 @@ const TH = "h-row px-2 font-medium first:pl-5 last:pr-5";
 const TD = "h-row px-2 first:pl-5 last:pr-5";
 
 const STATUS: Record<ImportRow["status"], { label: string; variant: "success" | "destructive" | "secondary" }> = {
-  ok: { label: "พร้อมนำเข้า", variant: "success" },
-  error: { label: "ต้องแก้", variant: "destructive" },
-  duplicate: { label: "ข้าม (ซ้ำ)", variant: "secondary" },
+  ok: { label: "Ready", variant: "success" },
+  error: { label: "Needs fixing", variant: "destructive" },
+  duplicate: { label: "Skipped (duplicate)", variant: "secondary" },
 };
 
 /** A decimal as written in the file, shown with separators when it parses; otherwise as is. */
@@ -60,7 +60,7 @@ export function ImportCsv({ portfolioId }: { portfolioId: string }) {
       setFile(null);
       setResult({
         status: "error",
-        message: `ไฟล์ใหญ่เกิน ${MAX_IMPORT_BYTES / 1024} KB`,
+        message: `The file is larger than ${MAX_IMPORT_BYTES / 1024} KB`,
         rows: [],
         counts: { ok: 0, error: 0, duplicate: 0 },
       });
@@ -77,53 +77,53 @@ export function ImportCsv({ portfolioId }: { portfolioId: string }) {
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-4 rounded-xl border bg-surface-card p-5 shadow-card">
         <div className="flex flex-col gap-1">
-          <h2 className="type-h3">1. เตรียมไฟล์</h2>
+          <h2 className="type-h3">1. Prepare the file</h2>
           <p className="text-sm text-muted-foreground">
-            ไฟล์ CSV (UTF-8) หนึ่งแถวต่อหนึ่งรายการ ไม่เกิน {formatNumber(MAX_IMPORT_ROWS, 0)} แถว
-            ใช้รูปแบบเดียวกับไฟล์ที่ส่งออกจากหน้ารายการซื้อขาย
+            A CSV file (UTF-8), one transaction per row, up to {formatNumber(MAX_IMPORT_ROWS, 0)} rows.
+            It uses the same format as the export from the transactions page.
           </p>
         </div>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div>
-            <dt className="font-medium">ซื้อ / ขาย (buy, sell)</dt>
+            <dt className="font-medium">Buy / sell (buy, sell)</dt>
             <dd className="text-muted-foreground">
-              symbol, quantity, price และ fee (ถ้ามี) — หุ้นไทยใช้ PTT หรือ PTT.BK, ทองคำใช้ GOLD (หน่วยบาททองคำ หรือใส่ unit = oz)
+              symbol, quantity, price and fee (if any). Thai stocks: PTT or PTT.BK; gold: GOLD (in baht-weight, or set unit = oz)
             </dd>
           </div>
           <div>
-            <dt className="font-medium">ฝาก / ถอนเงิน (deposit, withdraw)</dt>
-            <dd className="text-muted-foreground">currency (THB หรือ USD) และ amount</dd>
+            <dt className="font-medium">Deposit / withdraw (deposit, withdraw)</dt>
+            <dd className="text-muted-foreground">currency (THB or USD) and amount</dd>
           </div>
           <div>
-            <dt className="font-medium">วันที่</dt>
-            <dd className="text-muted-foreground">YYYY-MM-DD หรือ DD/MM/YYYY ทั้ง ค.ศ. และ พ.ศ.</dd>
+            <dt className="font-medium">Date</dt>
+            <dd className="text-muted-foreground">YYYY-MM-DD or DD/MM/YYYY; Buddhist-era years are accepted too</dd>
           </div>
           <div>
-            <dt className="font-medium">รายการดอลลาร์</dt>
-            <dd className="text-muted-foreground">fx_rate = บาทต่อ 1 ดอลลาร์ เว้นว่างได้ ระบบใช้อัตราของวันนั้น</dd>
+            <dt className="font-medium">USD transactions</dt>
+            <dd className="text-muted-foreground">fx_rate = THB per 1 USD; leave it blank to use that day’s rate</dd>
           </div>
         </dl>
         <p className="flex items-start gap-2 rounded-md border border-info-border bg-info-subtle px-3 py-2 text-sm text-info">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            ไม่ต้องใส่เงินปันผล ระบบบันทึกให้อัตโนมัติจากวันขึ้นเครื่องหมาย XD และรายการที่ตรงกับที่มีอยู่แล้วจะถูกข้าม
-            นำเข้าไฟล์เดิมซ้ำจึงไม่ทำให้รายการเพิ่มเป็นสองเท่า
+            Leave out dividends: they are recorded automatically on the ex-date. Rows matching existing transactions are skipped,
+            so importing the same file twice adds nothing.
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
             <a href={`/p/${portfolioId}/transactions/export?template=1`} download>
-              <Download aria-hidden /> ดาวน์โหลดไฟล์ตัวอย่าง
+              <Download aria-hidden /> Download template
             </a>
           </Button>
           <span className="type-caption text-muted-foreground">
-            คอลัมน์: <span className="font-mono">{CSV_COLUMNS.join(", ")}</span>
+            Columns: <span className="font-mono">{CSV_COLUMNS.join(", ")}</span>
           </span>
         </div>
       </section>
 
       <section className="flex flex-col gap-4 rounded-xl border bg-surface-card p-5 shadow-card">
-        <h2 className="type-h3">2. เลือกไฟล์และตรวจสอบ</h2>
+        <h2 className="type-h3">2. Choose a file and check it</h2>
         <div className="flex flex-wrap items-center gap-3">
           <input
             ref={fileRef}
@@ -134,12 +134,12 @@ export function ImportCsv({ portfolioId }: { portfolioId: string }) {
             onChange={(e) => void onFile(e.target.files?.[0])}
           />
           <Button variant={file ? "outline" : "default"} onClick={() => fileRef.current?.click()} disabled={pending}>
-            <FileUp aria-hidden /> {file ? "เลือกไฟล์อื่น" : "เลือกไฟล์ CSV"}
+            <FileUp aria-hidden /> {file ? "Choose another file" : "Choose a CSV file"}
           </Button>
           {file && <span className="truncate text-sm text-muted-foreground">{file.name}</span>}
           {pending && (
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
-              <LoaderCircle className="size-4 animate-spin" aria-hidden /> กำลังตรวจสอบ…
+              <LoaderCircle className="size-4 animate-spin" aria-hidden /> Checking…
             </span>
           )}
         </div>
@@ -159,15 +159,15 @@ export function ImportCsv({ portfolioId }: { portfolioId: string }) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-live="polite">
               <span className="flex items-center gap-1.5">
                 <CircleCheck className="size-4 text-success" aria-hidden />
-                พร้อมนำเข้า <span className="num font-medium">{formatNumber(result.counts.ok, 0)}</span>
+                Ready <span className="num font-medium">{formatNumber(result.counts.ok, 0)}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <CircleAlert className="size-4 text-danger" aria-hidden />
-                ต้องแก้ <span className="num font-medium">{formatNumber(result.counts.error, 0)}</span>
+                Needs fixing <span className="num font-medium">{formatNumber(result.counts.error, 0)}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <SkipForward className="size-4 text-muted-foreground" aria-hidden />
-                ข้าม (ซ้ำ) <span className="num font-medium">{formatNumber(result.counts.duplicate, 0)}</span>
+                Skipped (duplicate) <span className="num font-medium">{formatNumber(result.counts.duplicate, 0)}</span>
               </span>
             </div>
             <PreviewTable rows={result.rows} />
@@ -177,11 +177,11 @@ export function ImportCsv({ portfolioId }: { portfolioId: string }) {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" asChild>
-          <Link href={`/p/${portfolioId}/transactions`}>ยกเลิก</Link>
+          <Link href={`/p/${portfolioId}/transactions`}>Cancel</Link>
         </Button>
         <Button disabled={!ready || pending || !file} onClick={() => file && check(file.text, true)}>
           {pending && ready ? <LoaderCircle className="animate-spin" aria-hidden /> : <FileUp aria-hidden />}
-          นำเข้า {ready ? `${formatNumber(result.counts.ok, 0)} รายการ` : ""}
+          Import {ready ? `${formatNumber(result.counts.ok, 0)} ${result.counts.ok === 1 ? "transaction" : "transactions"}` : ""}
         </Button>
       </div>
     </div>
@@ -194,29 +194,29 @@ function PreviewTable({ rows }: { rows: ImportRow[] }) {
   return (
     <div className="relative max-h-[28rem] overflow-auto rounded-lg border [&_tbody>tr:last-child]:border-b-0">
       <table className="w-full min-w-[720px] border-collapse text-sm">
-        <caption className="sr-only">ผลตรวจแต่ละแถวของไฟล์ แถวที่ต้องแก้อยู่บนสุด</caption>
+        <caption className="sr-only">Check result for each row of the file; rows that need fixing come first</caption>
         <thead className="sticky top-0 z-10">
           <tr className="border-b bg-surface text-left type-label text-muted-foreground">
             <th scope="col" className={cn(TH, "w-14")}>
-              แถว
+              Row
             </th>
             <th scope="col" className={TH}>
-              สถานะ
+              Status
             </th>
             <th scope="col" className={TH}>
-              วันที่
+              Date
             </th>
             <th scope="col" className={TH}>
-              ประเภท
+              Type
             </th>
             <th scope="col" className={TH}>
-              สินทรัพย์
+              Asset
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              จำนวน / เงิน
+              Quantity / amount
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              ราคา
+              Price
             </th>
           </tr>
         </thead>

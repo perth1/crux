@@ -17,7 +17,7 @@ import {
   type RiskView,
 } from "./schema";
 
-const NOTHING_HELD = "ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ";
+const NOTHING_HELD = "No priced assets to analyse yet";
 
 /** The portfolio as held now, rebuilt on the server from the owner's holdings (RLS). */
 async function load(portfolioId: string) {

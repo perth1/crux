@@ -12,8 +12,8 @@ import { BacktestParams, type BacktestResult } from "./schema";
  */
 export async function runBacktest(portfolioId: string, input: unknown): Promise<BacktestResult> {
   await getCurrentUser();
-  if (!PortfolioId.safeParse(portfolioId).success) return { status: "error", message: "ตรวจสอบการตั้งค่า" };
+  if (!PortfolioId.safeParse(portfolioId).success) return { status: "error", message: "Check the settings" };
   const params = BacktestParams.safeParse(input);
-  if (!params.success) return { status: "error", message: params.error.issues[0]?.message ?? "ตรวจสอบการตั้งค่า" };
+  if (!params.success) return { status: "error", message: params.error.issues[0]?.message ?? "Check the settings" };
   return computeBacktest(await loadBacktestSetup(portfolioId), params.data);
 }

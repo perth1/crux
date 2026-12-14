@@ -59,8 +59,8 @@ describe("readTransactionsCsv", () => {
 
   it("needs date and type columns and at least one row", () => {
     expect(readTransactionsCsv("symbol,quantity\nPTT,1\n")).toMatchObject({ ok: false });
-    expect(readTransactionsCsv("date,type\n")).toMatchObject({ ok: false, message: "ไม่มีรายการในไฟล์" });
-    expect(readTransactionsCsv("")).toMatchObject({ ok: false, message: "ไฟล์ว่าง" });
+    expect(readTransactionsCsv("date,type\n")).toMatchObject({ ok: false, message: "The file has no transactions" });
+    expect(readTransactionsCsv("")).toMatchObject({ ok: false, message: "The file is empty" });
   });
 
   it("refuses more rows than one import takes", () => {
@@ -99,12 +99,12 @@ describe("classifyRecord / toFormValues", () => {
       const c = classifyRecord(values(v));
       return c.ok ? null : c.message;
     };
-    expect(msg({ date: "2026-01-05", type: "dividend", symbol: "PTT" })).toContain("อัตโนมัติ");
-    expect(msg({ date: "2026-01-05", type: "transfer" })).toContain("ไม่รู้จักประเภท");
-    expect(msg({ date: "2026-13-05", type: "buy", symbol: "PTT" })).toContain("วันที่");
-    expect(msg({ date: "2026-01-05", type: "buy" })).toContain("สัญลักษณ์");
-    expect(msg({ date: "2026-01-05", type: "deposit", currency: "EUR" })).toContain("THB หรือ USD");
-    expect(msg({ date: "2026-01-05", type: "buy", symbol: "GOLD", unit: "kg" })).toContain("หน่วย");
+    expect(msg({ date: "2026-01-05", type: "dividend", symbol: "PTT" })).toContain("automatically");
+    expect(msg({ date: "2026-01-05", type: "transfer" })).toContain("Unknown type");
+    expect(msg({ date: "2026-13-05", type: "buy", symbol: "PTT" })).toContain("Invalid date");
+    expect(msg({ date: "2026-01-05", type: "buy" })).toContain("need a symbol");
+    expect(msg({ date: "2026-01-05", type: "deposit", currency: "EUR" })).toContain("THB or USD");
+    expect(msg({ date: "2026-01-05", type: "buy", symbol: "GOLD", unit: "kg" })).toContain("Invalid unit");
   });
 
   it("produces form values that the form's own validation accepts", () => {

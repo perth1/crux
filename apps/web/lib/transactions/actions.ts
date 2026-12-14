@@ -20,7 +20,7 @@ import {
   type TransactionFormValues,
 } from "./schema";
 
-const GENERIC_ERROR = "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const GENERIC_ERROR = "Couldn't save. Please try again.";
 const isFormType = (t: string) => (TXN_TYPES as readonly string[]).includes(t);
 
 function submitted(formData: FormData): TransactionFormValues {
@@ -50,7 +50,7 @@ async function resolveAsset(
 ): Promise<{ ok: true; asset: AssetRef } | { ok: false; state: Omit<TransactionFormState, "values"> }> {
   if (isCashType(input.type)) {
     const cash = (await listCashAssets()).find((a) => a.currency === input.currency);
-    if (!cash) return { ok: false, state: { status: "error", fieldErrors: { currency: "เลือกสกุลเงิน" } } };
+    if (!cash) return { ok: false, state: { status: "error", fieldErrors: { currency: "Choose a currency" } } };
     return { ok: true, asset: cash };
   }
 
@@ -64,7 +64,7 @@ async function resolveAsset(
     ? await supabase.from("assets").select(ASSET_COLUMNS).eq("id", assetId).maybeSingle()
     : { data: null };
   if (!data || data.asset_class === "cash") {
-    return { ok: false, state: { status: "error", fieldErrors: { asset: "เลือกสินทรัพย์" } } };
+    return { ok: false, state: { status: "error", fieldErrors: { asset: "Choose an asset" } } };
   }
   return { ok: true, asset: toAssetRef(data) };
 }
@@ -79,15 +79,15 @@ export async function saveTransaction(
   const fail = (state: Omit<TransactionFormState, "values">): TransactionFormState => ({ ...state, values });
 
   const portfolioId = PortfolioId.safeParse(formData.get("portfolioId"));
-  if (!portfolioId.success) return fail({ status: "error", message: "ไม่พบพอร์ต" });
+  if (!portfolioId.success) return fail({ status: "error", message: "Portfolio not found" });
   const rawId = formData.get("id");
   const editId = rawId ? TransactionId.safeParse(rawId) : null;
-  if (editId && !editId.success) return fail({ status: "error", message: "ไม่พบรายการ" });
+  if (editId && !editId.success) return fail({ status: "error", message: "Transaction not found" });
 
   const parsed = TransactionInput.safeParse(values);
   if (!parsed.success) {
     const fieldErrors = transactionFieldErrors(parsed.error);
-    const message = Object.keys(fieldErrors).length ? undefined : "ข้อมูลไม่ครบถ้วน กรุณาตรวจสอบอีกครั้ง";
+    const message = Object.keys(fieldErrors).length ? undefined : "Some details are missing. Please check the form.";
     return fail({ status: "error", fieldErrors, message });
   }
   const input = parsed.data;
@@ -103,7 +103,7 @@ export async function saveTransaction(
     if (!rate) {
       return fail({
         status: "error",
-        fieldErrors: { fx: "ไม่พบอัตราแลกเปลี่ยนของวันนั้น กรุณากรอกเอง (บาทต่อ 1 ดอลลาร์)" },
+        fieldErrors: { fx: "No exchange rate for that day. Enter it yourself (THB per 1 USD)." },
       });
     }
     fx = rate;
@@ -111,7 +111,7 @@ export async function saveTransaction(
 
   const existing = await listTransactions(portfolioId.data);
   const editing = editId ? existing.find((t) => t.id === editId.data) : undefined;
-  if (editId && !editing) return fail({ status: "error", message: "ไม่พบรายการ" });
+  if (editId && !editing) return fail({ status: "error", message: "Transaction not found" });
 
   const record = {
     asset_id: asset.id,
@@ -123,7 +123,7 @@ export async function saveTransaction(
   };
 
   if (editing && (editing.isAuto || !isFormType(editing.type))) {
-    return fail({ status: "error", message: "รายการนี้แก้ไขไม่ได้" });
+    return fail({ status: "error", message: "This transaction can't be edited" });
   }
 
   const candidate: LedgerTxn = {
@@ -157,31 +157,31 @@ export async function saveTransaction(
 
   const from = editing && dateOf(editing.tradedAt) < input.date ? dateOf(editing.tradedAt) : input.date;
   const warning = await afterWrite(supabase, portfolioId.data, from);
-  return { status: "success", message: editing ? "บันทึกการแก้ไขแล้ว" : "บันทึกรายการแล้ว", warning };
+  return { status: "success", message: editing ? "Changes saved" : "Transaction saved", warning };
 }
 
 export async function deleteTransaction(portfolioId: string, id: string): Promise<TransactionFormState> {
   await getCurrentUser();
   const pid = PortfolioId.safeParse(portfolioId);
   const tid = TransactionId.safeParse(id);
-  if (!pid.success || !tid.success) return { status: "error", message: "ไม่พบรายการ" };
+  if (!pid.success || !tid.success) return { status: "error", message: "Transaction not found" };
 
   const existing = await listTransactions(pid.data);
   const target = existing.find((t) => t.id === tid.data);
-  if (!target) return { status: "error", message: "ไม่พบรายการ" };
-  if (target.isAuto) return { status: "error", message: "เงินปันผลอัตโนมัติลบไม่ได้" };
+  if (!target) return { status: "error", message: "Transaction not found" };
+  if (target.isAuto) return { status: "error", message: "Automatic dividends can't be deleted" };
 
   const broken = ruleBroken(
     existing,
     existing.filter((t) => t.id !== target.id),
     symbolsOf(existing),
   );
-  if (broken) return { status: "error", message: `ลบรายการนี้ไม่ได้: ${broken.message}` };
+  if (broken) return { status: "error", message: `Can't delete this transaction: ${broken.message}` };
 
   const supabase = await createClient();
   const { error } = await supabase.from("transactions").delete().eq("id", target.id).eq("portfolio_id", pid.data);
-  if (error) return { status: "error", message: "ลบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  if (error) return { status: "error", message: "Couldn't delete. Please try again." };
 
   const warning = await afterWrite(supabase, pid.data, dateOf(target.tradedAt));
-  return { status: "success", message: "ลบรายการแล้ว", warning };
+  return { status: "success", message: "Transaction deleted", warning };
 }

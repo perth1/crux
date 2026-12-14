@@ -1,7 +1,7 @@
 /**
  * Central number formatting (PLAN.md §8.3). All numbers shown in the UI go through here.
  *
- * - Money: `1,234,567.89 บาท`
+ * - Money: `1,234,567.89 THB`
  * - Percent / ratios: 2 decimals — `5.50%`, `0.85`
  * - Signed changes (P/L): always `+` / `−` with ▲ / ▼
  *
@@ -58,10 +58,10 @@ export function formatQuantity(value: Numeric | null | undefined, maxDecimals = 
   return fmt(value, { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, maxDecimals) });
 }
 
-/** `1234567.891` → `1,234,567.89 บาท` */
+/** `1234567.891` → `1,234,567.89 THB` */
 export function formatTHB(value: Numeric | null | undefined, decimals = 2): string {
   if (!isValid(value)) return PLACEHOLDER;
-  return `${formatNumber(value, decimals)} บาท`;
+  return `${formatNumber(value, decimals)} THB`;
 }
 
 /** Ratio in, percent out: `0.055` → `5.50%` */
@@ -85,7 +85,7 @@ export type ChangeKind = "thb" | "percent" | "number";
 export type Direction = "up" | "down" | "flat";
 
 export interface SignedChange {
-  /** e.g. `+1,234.00 บาท`, `−5.50%`, `0.00` */
+  /** e.g. `+1,234.00 THB`, `−5.50%`, `0.00` */
   text: string;
   /** `▲` / `▼`, or empty string when the rounded value is zero */
   arrow: "▲" | "▼" | "";
@@ -106,7 +106,7 @@ export function formatSignedChange(
   const base: Intl.NumberFormatOptions = { ...fixed(decimals), signDisplay: "exceptZero" };
   const options = kind === "percent" ? { ...base, style: "percent" as const } : base;
   let text = fmt(value, options);
-  if (kind === "thb") text = `${text} บาท`;
+  if (kind === "thb") text = `${text} THB`;
 
   const direction: Direction = text.startsWith("+")
     ? "up"
@@ -117,32 +117,44 @@ export function formatSignedChange(
   return { text, arrow, direction };
 }
 
-const dateFormatter = new Intl.DateTimeFormat("th-TH", {
+// English month names from en-US ("Sep", never en-GB's "Sept"), arranged day-first: `14 Dec 2026`.
+const dateParts = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
   year: "numeric",
   timeZone: "Asia/Bangkok",
 });
 
-/** Thai short date in Bangkok time, Buddhist-era year — e.g. `11 ธ.ค. 2569`. */
+function part(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes): string {
+  return parts.find((p) => p.type === type)?.value ?? "";
+}
+
+function toDate(value: Date | string | number): Date | null {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Short date in Bangkok time — e.g. `11 Dec 2026`. */
 export function formatDate(value: Date | string | null | undefined): string {
   if (value === null || value === undefined) return PLACEHOLDER;
-  const date = typeof value === "string" ? new Date(value) : value;
-  return Number.isNaN(date.getTime()) ? PLACEHOLDER : dateFormatter.format(date);
+  const date = toDate(value);
+  if (!date) return PLACEHOLDER;
+  const parts = dateParts.formatToParts(date);
+  return `${part(parts, "day")} ${part(parts, "month")} ${part(parts, "year")}`;
 }
 
-const monthFormatter = new Intl.DateTimeFormat("th-TH", { month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
-
-/** Chart axis month — e.g. `ธ.ค. 69`. Accepts a timestamp, Date or ISO string. */
+/** Chart axis month — e.g. `Dec '26`. Accepts a timestamp, Date or ISO string. */
 export function formatMonth(value: Date | string | number): string {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? PLACEHOLDER : monthFormatter.format(date);
+  const date = toDate(value);
+  if (!date) return PLACEHOLDER;
+  const parts = dateParts.formatToParts(date);
+  return `${part(parts, "month")} '${part(parts, "year").slice(-2)}`;
 }
 
-const dayMonthFormatter = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
-
-/** Chart axis day — e.g. `12 ธ.ค.`. */
+/** Chart axis day — e.g. `12 Dec`. */
 export function formatDayMonth(value: Date | string | number): string {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? PLACEHOLDER : dayMonthFormatter.format(date);
+  const date = toDate(value);
+  if (!date) return PLACEHOLDER;
+  const parts = dateParts.formatToParts(date);
+  return `${part(parts, "day")} ${part(parts, "month")}`;
 }

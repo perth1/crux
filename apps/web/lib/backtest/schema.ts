@@ -7,8 +7,8 @@ import { FREQUENCIES, OptimizeAsset } from "@/lib/optimize/schema";
 
 export const WEIGHT_SOURCES = ["target", "current"] as const;
 export const WEIGHT_SOURCE_LABEL: Record<(typeof WEIGHT_SOURCES)[number], string> = {
-  target: "สัดส่วนเป้าหมายที่ตั้งไว้",
-  current: "สัดส่วนที่ถืออยู่ตอนนี้",
+  target: "Target allocation",
+  current: "Current weights",
 };
 export const CALENDARS = ["monthly", "quarterly", "yearly"] as const;
 export type Calendar = (typeof CALENDARS)[number];
@@ -17,9 +17,9 @@ export const LOOKBACKS = [3, 5, 10] as const;
 const Money = z
   .string()
   .trim()
-  .regex(/^\d{1,12}(\.\d{1,2})?$/, "ใส่จำนวนเงิน ทศนิยมไม่เกิน 2 ตำแหน่ง")
-  .refine((v) => Number(v) > 0, "ใส่จำนวนเงินมากกว่า 0")
-  .refine((v) => Number(v) <= 1e12, "จำนวนเงินมากเกินไป");
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter an amount, up to 2 decimals")
+  .refine((v) => Number(v) > 0, "Enter an amount above 0")
+  .refine((v) => Number(v) <= 1e12, "Amount is too large");
 const Percent = (max: number, message: string) =>
   z
     .string()
@@ -35,7 +35,7 @@ export const BacktestParams = z
     /** THB. */
     initialCapital: Money,
     /** Percent of the value traded, e.g. "0.10" = 10 bps. */
-    costPercent: Percent(2, "ใส่ 0–2% ทศนิยมไม่เกิน 2 ตำแหน่ง"),
+    costPercent: Percent(2, "Enter 0–2%, up to 2 decimals"),
     buyAndHold: z.boolean(),
     calendars: z.array(z.enum(CALENDARS)).max(3),
     threshold: z.boolean(),
@@ -44,11 +44,11 @@ export const BacktestParams = z
   })
   .superRefine((p, ctx) => {
     if (!p.buyAndHold && p.calendars.length === 0 && !p.threshold) {
-      ctx.addIssue({ code: "custom", path: ["buyAndHold"], message: "เลือกนโยบายอย่างน้อย 1 แบบ" });
+      ctx.addIssue({ code: "custom", path: ["buyAndHold"], message: "Choose at least one policy" });
     }
     if (p.threshold) {
       const ok = /^\d{1,2}(\.\d{1,2})?$/.test(p.band) && Number(p.band) > 0 && Number(p.band) <= 50;
-      if (!ok) ctx.addIssue({ code: "custom", path: ["band"], message: "ใส่กรอบ 0.01–50 จุด" });
+      if (!ok) ctx.addIssue({ code: "custom", path: ["band"], message: "Enter a band of 0.01–50 pts" });
     }
   });
 export type BacktestParams = z.infer<typeof BacktestParams>;
@@ -98,15 +98,15 @@ export type QuantBacktestOut = z.infer<typeof QuantBacktestOut>;
 export type PolicyOut = QuantBacktestOut["policies"][number];
 
 const CALENDAR_LABEL: Record<Calendar, string> = {
-  monthly: "ปรับทุกเดือน",
-  quarterly: "ปรับทุกไตรมาส",
-  yearly: "ปรับทุกปี",
+  monthly: "Rebalance monthly",
+  quarterly: "Rebalance quarterly",
+  yearly: "Rebalance annually",
 };
 
 export function policyLabel(p: Pick<PolicyOut, "kind" | "frequency" | "band">): string {
   if (p.kind === "calendar" && p.frequency) return CALENDAR_LABEL[p.frequency];
-  if (p.kind === "threshold" && p.band !== null) return `ปรับเมื่อเบี่ยงเกิน ±${formatNumber(p.band * 100)} จุด`;
-  return "ซื้อแล้วถือ (ไม่ปรับ)";
+  if (p.kind === "threshold" && p.band !== null) return `When drift exceeds ±${formatNumber(p.band * 100)} pts`;
+  return "Buy and hold (no rebalancing)";
 }
 
 export interface BacktestView {

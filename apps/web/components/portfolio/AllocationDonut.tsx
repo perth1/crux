@@ -38,12 +38,12 @@ export function AllocationDonut({ slices, totalThb }: { slices: AllocationSlice[
       >
         <div className="absolute inset-3.5 rounded-full bg-surface-card" />
         <div className="relative flex flex-col items-center">
-          <span className="type-micro text-muted-foreground">มูลค่ารวม</span>
+          <span className="type-micro text-muted-foreground">Total value</span>
           <span className="num text-lg font-semibold">{formatCompact(totalThb)}</span>
         </div>
       </div>
       <table className="w-full min-w-0 border-collapse text-sm">
-        <caption className="sr-only">สัดส่วนตามประเภทสินทรัพย์</caption>
+        <caption className="sr-only">Allocation by asset class</caption>
         <tbody>
           {slices.map((s) => (
             <tr key={s.assetClass} className="border-b border-divider last:border-0">

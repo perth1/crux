@@ -12,8 +12,8 @@ export const AssistantRequest = z.object({
   message: z
     .string()
     .trim()
-    .min(1, "พิมพ์คำถามก่อนส่ง")
-    .max(MAX_MESSAGE_CHARS, `ไม่เกิน ${MAX_MESSAGE_CHARS.toLocaleString("en-US")} ตัวอักษร`),
+    .min(1, "Type a question first")
+    .max(MAX_MESSAGE_CHARS, `At most ${MAX_MESSAGE_CHARS.toLocaleString("en-US")} characters`),
 });
 export type AssistantRequest = z.infer<typeof AssistantRequest>;
 

@@ -16,7 +16,7 @@ import { formatDate, formatPercent } from "@/lib/format";
 import { getPortfolioSummary } from "@/lib/portfolio/data";
 import { getPortfolio } from "@/lib/portfolios/data";
 
-export const metadata: Metadata = { title: "สัดส่วนการลงทุน" };
+export const metadata: Metadata = { title: "Allocation" };
 
 export default function AllocationPage({ params }: PageProps<"/p/[id]/allocation">) {
   return (
@@ -36,7 +36,7 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
 
   const holdings: HoldingValue[] = summary.holdings.map((h) => ({
     assetId: h.assetId,
-    displaySymbol: h.assetClass === "cash" ? `เงินสด ${h.currency}` : h.displaySymbol,
+    displaySymbol: h.assetClass === "cash" ? `Cash ${h.currency}` : h.displaySymbol,
     name: h.name,
     assetClass: h.allocationClass,
     catalogClass: h.assetClass,
@@ -51,16 +51,15 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
     <>
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
-        title="สัดส่วนการลงทุน"
+        title="Allocation"
         description={
           targeted && (
             <p>
-              เทียบสัดส่วนจริงกับเป้าหมายที่ตั้งไว้ กรอบเบี่ยงเบน{" "}
+              Actual weights against your targets, rebalance band{" "}
               <span className="num font-medium text-foreground">±{formatPercent(targets.band)}</span>
               {summary.dataAsOf && (
                 <>
-                  {" "}
-                  ที่ราคาปิดล่าสุด ณ <span className="num">{formatDate(summary.dataAsOf)}</span>
+                  , at the latest close on <span className="num">{formatDate(summary.dataAsOf)}</span>
                 </>
               )}
             </p>
@@ -70,7 +69,7 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
           <TargetButton
             portfolioId={portfolio.id}
             targets={targets}
-            label={targeted ? "แก้ไขเป้าหมาย" : "ตั้งเป้าหมาย"}
+            label={targeted ? "Edit targets" : "Set targets"}
             variant={targeted ? "outline" : "default"}
           />
         }
@@ -79,24 +78,24 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
       {!targeted ? (
         <EmptyState
           icon={Target}
-          title="ยังไม่ได้ตั้งเป้าหมายสัดส่วน"
-          description="ตั้งสัดส่วนที่ต้องการของแต่ละกลุ่มสินทรัพย์ เช่น หุ้นไทย 30% ทองคำ 15% แล้วระบบจะแสดงส่วนต่างจากสัดส่วนจริงและคำนวณยอดที่ต้องปรับให้"
-          action={<TargetButton portfolioId={portfolio.id} targets={targets} label="ตั้งเป้าหมาย" />}
+          title="No target allocation yet"
+          description="Set the weight you want for each asset class, such as Thai stocks 30% and gold 15%. Crux then shows the drift from your actual weights and works out the amounts to rebalance."
+          action={<TargetButton portfolioId={portfolio.id} targets={targets} label="Set targets" />}
         />
       ) : (
         <>
           <Card aria-labelledby="drift-title">
             <CardHeader
               titleId="drift-title"
-              title="สัดส่วนจริงเทียบเป้าหมาย"
-              description="แถบอยู่กึ่งกลางที่เป้าหมาย ขวาคือสูงกว่า ซ้ายคือต่ำกว่า ช่วงสีเทาคือกรอบที่ยอมรับได้"
+              title="Actual vs. target"
+              description="Bars are centred on the target: right is above, left is below. The grey area is the rebalance band."
               action={
                 outOfBand > 0 ? (
                   <Badge variant="warning">
-                    เกินกรอบ <span className="num">{outOfBand}</span> กลุ่ม
+                    <span className="num">{outOfBand}</span> {outOfBand === 1 ? "class" : "classes"} outside the band
                   </Badge>
                 ) : (
-                  <Badge variant="secondary">ทุกกลุ่มอยู่ในกรอบ</Badge>
+                  <Badge variant="secondary">All classes within the band</Badge>
                 )
               }
             />
@@ -108,8 +107,8 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
           <Card aria-labelledby="rebalance-title">
             <CardHeader
               titleId="rebalance-title"
-              title="คำนวณการปรับสัดส่วน"
-              description="ยอดเงินที่ทำให้แต่ละกลุ่มกลับสู่เป้าหมายที่คุณตั้งเอง แบ่งให้สินทรัพย์ในกลุ่มตามมูลค่าที่ถืออยู่"
+              title="Rebalance calculator"
+              description="The amounts that bring each class back to the targets you set, split across the assets in each class by the value held."
             />
             <div className="pb-2">
               <RebalanceCalculator holdings={holdings} targets={targets.weights} />
@@ -117,10 +116,10 @@ async function Allocation({ params }: Pick<PageProps<"/p/[id]/allocation">, "par
           </Card>
 
           <p className="max-w-[80ch] type-caption text-muted-foreground">
-            คำนวณจากราคาปิดล่าสุดและอัตราแลกเปลี่ยนล่าสุด ยังไม่รวมค่าธรรมเนียม ภาษี และขนาดหน่วยซื้อขายขั้นต่ำ
-            จำนวนหน่วยเป็นค่าประมาณจากราคาล่าสุด
+            Based on the latest closes and exchange rate. Fees, taxes and minimum lot sizes are not included;
+            units are estimated from the latest price.
             {summary.unpriced.length > 0 && (
-              <> สินทรัพย์ที่ยังไม่มีราคา ({summary.unpriced.join(", ")}) ไม่ได้นำมาคำนวณ</>
+              <> Assets without a price ({summary.unpriced.join(", ")}) are left out.</>
             )}
           </p>
         </>

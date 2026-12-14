@@ -62,7 +62,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
 
   const run = () => {
     if (!check.success) {
-      setError(check.error.issues[0]?.message ?? "ตรวจสอบการตั้งค่า");
+      setError(check.error.issues[0]?.message ?? "Check the settings");
       return;
     }
     setError(null);
@@ -86,7 +86,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
   };
 
   const targetLabel =
-    params.objective === "efficient_risk" ? "ความผันผวนเป้าหมาย (% ต่อปี)" : "ผลตอบแทนเป้าหมาย (% ต่อปี)";
+    params.objective === "efficient_risk" ? "Target volatility (% a year)" : "Target return (% a year)";
   const hrp = params.objective === "hrp";
 
   return (
@@ -94,11 +94,11 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
       <Card aria-labelledby="settings-title">
         <CardHeader
           titleId="settings-title"
-          title="ตั้งค่าการคำนวณ"
+          title="Settings"
           description={
             <>
-              อัตราผลตอบแทนไร้ความเสี่ยง <span className="num">{formatPercent(riskFreeRate)}</span> ต่อปี
-              (เปลี่ยนได้ที่หน้าตั้งค่า)
+              Risk-free rate <span className="num">{formatPercent(riskFreeRate)}</span> a year (change it in
+              Settings)
             </>
           }
         />
@@ -110,7 +110,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
           }}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field id="objective" label="วัตถุประสงค์" error={fieldError("objective")}>
+            <Field id="objective" label="Objective" error={fieldError("objective")}>
               <NativeSelect
                 id="objective"
                 value={params.objective}
@@ -128,7 +128,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 <PercentField id="target" value={params.target} onChange={(v) => set("target", v)} />
               </Field>
             )}
-            <Field id="returns-model" label="ผลตอบแทนคาดหวังจาก">
+            <Field id="returns-model" label="Expected returns from">
               <NativeSelect
                 id="returns-model"
                 value={params.returnsModel}
@@ -141,7 +141,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="risk-model" label="ความเสี่ยงร่วม (covariance)">
+            <Field id="risk-model" label="Covariance">
               <NativeSelect
                 id="risk-model"
                 value={params.riskModel}
@@ -154,7 +154,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="frequency" label="ความถี่ข้อมูล">
+            <Field id="frequency" label="Data frequency">
               <NativeSelect
                 id="frequency"
                 value={params.frequency}
@@ -167,7 +167,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="lookback" label="ข้อมูลย้อนหลัง">
+            <Field id="lookback" label="Lookback">
               <NativeSelect
                 id="lookback"
                 value={params.lookbackYears}
@@ -175,17 +175,17 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
               >
                 {LOOKBACKS.map((y) => (
                   <option key={y} value={y}>
-                    {y} ปี
+                    {y} years
                   </option>
                 ))}
               </NativeSelect>
             </Field>
             {!hrp && (
-              <Field id="max-weight" label="น้ำหนักสูงสุดต่อสินทรัพย์ (%)" error={fieldError("maxWeight")}>
+              <Field id="max-weight" label="Max weight per asset (%)" error={fieldError("maxWeight")}>
                 <PercentField
                   id="max-weight"
                   value={params.maxWeight}
-                  placeholder="ไม่จำกัด"
+                  placeholder="No limit"
                   onChange={(v) => set("maxWeight", v)}
                 />
               </Field>
@@ -198,7 +198,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 id="include-cash"
                 checked={params.includeCash}
                 onChange={(v) => set("includeCash", v)}
-                label="รวมเงินสดเป็นสินทรัพย์ไร้ความเสี่ยง"
+                label="Include cash as a risk-free asset"
               />
             )}
             {!hrp && (
@@ -206,14 +206,14 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                 id="diversify"
                 checked={params.diversify}
                 onChange={(v) => set("diversify", v)}
-                label="กระจายน้ำหนัก (ลดการกระจุกในไม่กี่สินทรัพย์)"
+                label="Spread weights (less concentration in a few assets)"
               />
             )}
           </div>
 
           {!hrp && classes.length > 0 && (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 type-label">ขอบเขตน้ำหนักรายกลุ่ม (%) เว้นว่างคือไม่จำกัด</legend>
+              <legend className="mb-2 type-label">Weight bounds per asset class (%), blank for no limit</legend>
               <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
                 {classes.map((c) => {
                   const b = params.classBounds[c] ?? { min: "", max: "" };
@@ -228,7 +228,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                       </span>
                       <PercentField
                         id={`cb-${c}-min`}
-                        aria-label={`${ASSET_CLASS_LABEL[c]} ขั้นต่ำ`}
+                        aria-label={`${ASSET_CLASS_LABEL[c]} minimum`}
                         placeholder="0"
                         value={b.min}
                         invalid={!!err}
@@ -239,7 +239,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
                       </span>
                       <PercentField
                         id={`cb-${c}-max`}
-                        aria-label={`${ASSET_CLASS_LABEL[c]} ขั้นสูง`}
+                        aria-label={`${ASSET_CLASS_LABEL[c]} maximum`}
                         placeholder="100"
                         value={b.max}
                         invalid={!!err}
@@ -254,7 +254,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={running}>
-              {running ? "กำลังคำนวณ…" : "คำนวณ"}
+              {running ? "Calculating…" : "Calculate"}
             </Button>
             {error && (
               <p role="alert" className="type-body text-danger">
@@ -290,7 +290,7 @@ export function OptimizerWorkbench({ portfolioId, universe, scenarios, riskFreeR
 
       {universe.skipped.length > 0 && (
         <p className="type-caption text-muted-foreground">
-          ไม่ได้นำมาคำนวณ: {universe.skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
+          Left out: {universe.skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
         </p>
       )}
     </>
@@ -371,7 +371,7 @@ function Results({
   onSaved: (id: string) => void;
 }) {
   const { quant, params, assets } = view;
-  const modelLabel = `แบบจำลอง: ${OBJECTIVE_LABEL[params.objective]}`;
+  const modelLabel = `Simulated: ${OBJECTIVE_LABEL[params.objective]}`;
   const symbol = (id: string) => assets.find((a) => a.id === id)?.symbol ?? id;
   const rows = [...assets].sort((a, b) => (quant.weights[b.id] ?? -1) - (quant.weights[a.id] ?? -1));
 
@@ -383,17 +383,17 @@ function Results({
           title={OBJECTIVE_LABEL[params.objective]}
           description={
             <>
-              ข้อมูล{FREQUENCY_LABEL[quant.frequency].split(" ")[0]} <span className="num">{formatDate(quant.start)}</span>{" "}
-              ถึง <span className="num">{formatDate(quant.data_as_of)}</span> (
-              <span className="num">{quant.observations.toLocaleString("en-US")}</span> ช่วง) ผลตอบแทนคาดหวังจาก
-              {RETURNS_MODEL_LABEL[params.returnsModel]}
+              {FREQUENCY_LABEL[quant.frequency].split(" ")[0]} data, <span className="num">{formatDate(quant.start)}</span>{" "}
+              to <span className="num">{formatDate(quant.data_as_of)}</span> (
+              <span className="num">{quant.observations.toLocaleString("en-US")}</span> periods). Expected returns from{" "}
+              {RETURNS_MODEL_LABEL[params.returnsModel].toLowerCase()}
             </>
           }
           action={!saved && <SaveScenario portfolioId={portfolioId} view={view} onSaved={onSaved} />}
         />
         <div className="grid grid-cols-1 gap-px border-t bg-divider sm:grid-cols-3">
-          <Kpi label="ผลตอบแทนคาดหวังต่อปี" current={quant.current?.exp_return} model={quant.performance.exp_return} format={formatPercent} />
-          <Kpi label="ความผันผวนต่อปี" current={quant.current?.volatility} model={quant.performance.volatility} format={formatPercent} />
+          <Kpi label="Expected return (annual)" current={quant.current?.exp_return} model={quant.performance.exp_return} format={formatPercent} />
+          <Kpi label="Volatility (annual)" current={quant.current?.volatility} model={quant.performance.volatility} format={formatPercent} />
           <Kpi label="Sharpe ratio" current={quant.current?.sharpe ?? null} model={quant.performance.sharpe} format={formatRatio} />
         </div>
         <div className="border-t px-5 py-4">
@@ -404,20 +404,20 @@ function Results({
       <Card aria-labelledby="weights-title">
         <CardHeader
           titleId="weights-title"
-          title="น้ำหนักปัจจุบันเทียบแบบจำลอง"
-          description="ส่วนต่างคือจุดที่แบบจำลองต่างจากพอร์ตปัจจุบัน ไม่ใช่คำสั่งซื้อขาย"
+          title="Current vs. simulated weights"
+          description="The difference shows where the simulation departs from the current portfolio. It is not a trade instruction."
         />
         <div className="overflow-x-auto pb-2">
           <table className="w-full min-w-[640px] type-body">
             <thead className="border-y bg-surface text-left text-muted-foreground">
               <tr>
-                <th scope="col" className={TH}>สินทรัพย์</th>
-                <th scope="col" className={TH}>กลุ่ม</th>
-                <th scope="col" className={cn(TH, "text-right")}>ผลตอบแทนคาดหวัง</th>
-                <th scope="col" className={cn(TH, "text-right")}>ความผันผวน</th>
-                <th scope="col" className={cn(TH, "text-right")}>ปัจจุบัน</th>
-                <th scope="col" className={cn(TH, "text-right")}>แบบจำลอง</th>
-                <th scope="col" className={cn(TH, "text-right")}>ส่วนต่าง</th>
+                <th scope="col" className={TH}>Asset</th>
+                <th scope="col" className={TH}>Class</th>
+                <th scope="col" className={cn(TH, "text-right")}>Expected return</th>
+                <th scope="col" className={cn(TH, "text-right")}>Volatility</th>
+                <th scope="col" className={cn(TH, "text-right")}>Current</th>
+                <th scope="col" className={cn(TH, "text-right")}>Simulated</th>
+                <th scope="col" className={cn(TH, "text-right")}>Difference</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -440,7 +440,7 @@ function Results({
                     <td className={cn(TD, "num text-right")}>{stats ? formatPercent(stats.volatility) : "—"}</td>
                     <td className={cn(TD, "num text-right")}>{formatPercent(a.currentWeight)}</td>
                     <td className={cn(TD, "num text-right font-medium")}>
-                      {w === undefined ? <span className="font-normal text-muted-foreground">ไม่ได้คำนวณ</span> : formatPercent(w)}
+                      {w === undefined ? <span className="font-normal text-muted-foreground">Not calculated</span> : formatPercent(w)}
                     </td>
                     <td className={cn(TD, "num text-right text-muted-foreground")}>
                       {w === undefined ? "—" : formatSignedChange(w - a.currentWeight, "percent").text}
@@ -454,7 +454,7 @@ function Results({
       </Card>
 
       {(quant.warnings.length > 0 || Object.keys(quant.excluded).length > 0) && (
-        <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="ข้อสังเกตของข้อมูล">
+        <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="Data notes">
           {Object.entries(quant.excluded)
             .filter(([id]) => !quant.warnings.some((w) => w.startsWith(`${symbol(id)}:`)))
             .map(([id, reason]) => (
@@ -469,8 +469,9 @@ function Results({
       )}
 
       <p className="max-w-[80ch] type-caption text-muted-foreground">
-        ผลตอบแทนคาดหวังและความผันผวนประมาณจากราคาในอดีต (แปลงเป็นบาท) ซึ่งมีความคลาดเคลื่อนสูงและไม่ได้บอกผลตอบแทนในอนาคต
-        แบบจำลองแสดงสัดส่วนที่เหมาะที่สุดตามสมมติฐานที่เลือกเท่านั้น ยังไม่รวมค่าธรรมเนียมและภาษี
+        Expected returns and volatility are estimated from past prices (converted to THB), carry large errors and do not
+        predict future returns. The simulation shows the optimal weights under the chosen assumptions only, before fees and
+        taxes. It is not investment advice.
       </p>
     </>
   );
@@ -492,11 +493,11 @@ function Kpi({
       <span className="type-caption text-muted-foreground">{label}</span>
       <dl className="grid grid-cols-2 gap-x-4">
         <div>
-          <dt className="type-caption text-muted-foreground">ปัจจุบัน</dt>
+          <dt className="type-caption text-muted-foreground">Current</dt>
           <dd className="num type-kpi-sm">{current === null || current === undefined ? "—" : format(current)}</dd>
         </div>
         <div>
-          <dt className="type-caption text-muted-foreground">แบบจำลอง</dt>
+          <dt className="type-caption text-muted-foreground">Simulated</dt>
           <dd className="num type-kpi-sm text-brand">{model === null ? "—" : format(model)}</dd>
         </div>
       </dl>
@@ -524,21 +525,21 @@ function SaveScenario({
           const res = await saveScenario(portfolioId, name, view);
           if (res.status === "error") toast.error(res.message);
           else {
-            toast.success(`บันทึก “${name.trim()}” แล้ว`);
+            toast.success(`Saved “${name.trim()}”`);
             onSaved(res.id);
           }
         });
       }}
     >
       <Input
-        aria-label="ชื่อ scenario"
+        aria-label="Scenario name"
         className="h-control-sm w-56"
         maxLength={80}
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
       <Button type="submit" size="sm" variant="outline" disabled={pending || name.trim() === ""}>
-        {pending ? "กำลังบันทึก…" : "บันทึก scenario"}
+        {pending ? "Saving…" : "Save scenario"}
       </Button>
     </form>
   );
@@ -562,11 +563,11 @@ function ScenarioList({
     <Card aria-labelledby="scenarios-title">
       <CardHeader
         titleId="scenarios-title"
-        title="Scenario ที่บันทึกไว้"
-        description="ผลลัพธ์ตามข้อมูล ณ วันที่คำนวณ เปิดดูได้โดยไม่ต้องคำนวณใหม่"
+        title="Saved scenarios"
+        description="Results as of the day they were calculated; open one without recalculating."
       />
       {scenarios.length === 0 ? (
-        <p className="px-5 pb-4 type-body text-muted-foreground">ยังไม่มี scenario ที่บันทึกไว้</p>
+        <p className="px-5 pb-4 type-body text-muted-foreground">No saved scenarios yet</p>
       ) : (
         <ul className="divide-y border-t pb-1">
           {scenarios.map((s) => {
@@ -576,13 +577,13 @@ function ScenarioList({
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{s.name}</span>
                   <span className="type-caption text-muted-foreground">
-                    {s.view ? OBJECTIVE_LABEL[s.view.params.objective] : "รูปแบบเก่า เปิดไม่ได้"}, ข้อมูลถึง{" "}
+                    {s.view ? OBJECTIVE_LABEL[s.view.params.objective] : "Old format, can't be opened"}, data to{" "}
                     <span className="num">{formatDate(s.dataAsOf)}</span>
                   </span>
                 </div>
                 {perf && (
                   <span className="num type-body text-muted-foreground">
-                    ผลตอบแทน {formatPercent(perf.exp_return)} ผันผวน {formatPercent(perf.volatility)}
+                    Return {formatPercent(perf.exp_return)}, volatility {formatPercent(perf.volatility)}
                   </span>
                 )}
                 <div className="flex gap-1">
@@ -593,7 +594,7 @@ function ScenarioList({
                     aria-pressed={openId === s.id}
                     onClick={() => onOpen(s)}
                   >
-                    เปิด<span className="sr-only"> {s.name}</span>
+                    Open<span className="sr-only"> {s.name}</span>
                   </Button>
                   <Button
                     size="sm"
@@ -605,13 +606,13 @@ function ScenarioList({
                         const res = await deleteScenario(portfolioId, s.id);
                         if (res.status === "error") toast.error(res.message);
                         else {
-                          toast.success(`ลบ “${s.name}” แล้ว`);
+                          toast.success(`Deleted “${s.name}”`);
                           onDeleted(s.id);
                         }
                       })
                     }
                   >
-                    ลบ<span className="sr-only"> {s.name}</span>
+                    Delete<span className="sr-only"> {s.name}</span>
                   </Button>
                 </div>
               </li>

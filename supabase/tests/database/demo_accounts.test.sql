@@ -79,7 +79,7 @@ reset role; -- as the function owner would run it for crux_ingest (privilege che
 select is(public.purge_expired_demo_users(), 1, 'one anonymous user is past seven days');
 select is(
   (select array_agg(name order by name) from public.portfolios where user_id in (:anon_a, :anon_old, :user_old)),
-  array['Kept', 'พอร์ตตัวอย่าง'], 'their portfolio went with them; recent and real users stay');
+  array['Kept', 'Sample portfolio'], 'their portfolio went with them; recent and real users stay');
 
 select * from finish();
 rollback;

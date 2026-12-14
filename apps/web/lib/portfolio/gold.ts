@@ -13,8 +13,8 @@ const STORED_PLACES = 10;
 export type GoldUnit = "oz" | "baht";
 
 export const GOLD_UNIT_LABEL: Record<GoldUnit, string> = {
-  oz: "ทรอยออนซ์",
-  baht: "บาททองคำ",
+  oz: "troy oz",
+  baht: "baht-weight",
 };
 
 /** Quantity in the given unit → troy ounces, rounded to the stored precision. */

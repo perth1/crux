@@ -37,7 +37,7 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
         itemWidth: 14,
         itemHeight: 10,
         textStyle: label,
-        data: ["ความผันผวนที่ประมาณได้ (ย้อนหลัง)", "ค่าคาดการณ์", "ระดับระยะยาว"],
+        data: ["Fitted volatility (past)", "Forecast", "Long-run level"],
       },
       xAxis: {
         type: "value" as const,
@@ -48,7 +48,7 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
         splitLine: { show: false },
         axisLabel: {
           ...label,
-          formatter: (v: number) => (v === 0 ? "วันนี้" : `${v > 0 ? "+" : "−"}${formatNumber(Math.abs(v), 0)} วัน`),
+          formatter: (v: number) => (v === 0 ? "Today" : `${v > 0 ? "+" : "−"}${formatNumber(Math.abs(v), 0)}d`),
         },
       },
       yAxis: {
@@ -67,20 +67,20 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
         borderColor: tokens.border,
         textStyle: { color: tokens.text, fontFamily: tokens.font, fontSize: 12 },
         formatter: (ps: { data: [number, number]; seriesName: string }[]) => {
-          const p = ps.find((x) => x.seriesName !== "ระดับระยะยาว") ?? ps[0];
+          const p = ps.find((x) => x.seriesName !== "Long-run level") ?? ps[0];
           if (!p) return "";
           const [day, vol] = p.data;
           const when =
             day <= 0
               ? formatDate(history[history.length - 1 + day]?.date ?? "")
-              : `อีก ${formatNumber(day, 0)} วันทำการ`;
-          return `<b>${when}</b><br/>ความผันผวนต่อปี <span style="float:right;margin-left:16px;font-variant-numeric:tabular-nums">${formatPercent(vol)}</span>`;
+              : `In ${formatNumber(day, 0)} trading ${day === 1 ? "day" : "days"}`;
+          return `<b>${when}</b><br/>Annual volatility <span style="float:right;margin-left:16px;font-variant-numeric:tabular-nums">${formatPercent(vol)}</span>`;
         },
       },
       series: [
         {
           type: "line" as const,
-          name: "ความผันผวนที่ประมาณได้ (ย้อนหลัง)",
+          name: "Fitted volatility (past)",
           symbol: "none",
           lineStyle: { width: 1.5, color: tokens.series },
           itemStyle: { color: tokens.series },
@@ -88,7 +88,7 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
         },
         {
           type: "line" as const,
-          name: "ค่าคาดการณ์",
+          name: "Forecast",
           symbol: "none",
           lineStyle: { width: 2, color: tokens.classes["gold"] },
           itemStyle: { color: tokens.classes["gold"] },
@@ -96,7 +96,7 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
         },
         {
           type: "line" as const,
-          name: "ระดับระยะยาว",
+          name: "Long-run level",
           symbol: "none",
           lineStyle: { width: 1.5, type: "dashed" as const, color: tokens.benchmark },
           itemStyle: { color: tokens.benchmark },
@@ -113,7 +113,7 @@ export function GarchChart({ garch }: { garch: QuantGarch }) {
   return (
     <div
       role="img"
-      aria-label={`กราฟความผันผวนแบบ GARCH ปัจจุบัน ${formatPercent(garch.current_vol)} ต่อปี ระดับระยะยาว ${formatPercent(longRun)} ต่อปี`}
+      aria-label={`GARCH volatility chart: current ${formatPercent(garch.current_vol)} a year, long-run level ${formatPercent(longRun)} a year`}
       className="h-72 w-full"
     >
       {option ? (

@@ -31,39 +31,39 @@ export function KpiRow({ summary }: { summary: PortfolioSummary }) {
       )}
     >
       <Stat
-        label="มูลค่าพอร์ต (บาท)"
+        label="Portfolio value (THB)"
         value={<span className="num">{formatNumber(summary.valueThb)}</span>}
-        note="รวมเงินสดทุกสกุล คิดเป็นเงินบาท"
+        note="Includes cash in every currency, in THB"
       />
       <Stat
-        label="เงินลงทุนสุทธิ (บาท)"
+        label="Net invested (THB)"
         value={<span className="num">{formatNumber(summary.netInvestedThb)}</span>}
-        note="เงินฝากหักเงินถอน"
+        note="Deposits minus withdrawals"
       />
       <Stat
-        label="ผลตอบแทนรวม (บาท)"
+        label="Total return (THB)"
         value={<SignedChange value={summary.totalReturnThb} kind="number" />}
         note={
           summary.totalReturnPct === null ? (
-            "บันทึกเงินฝากเพื่อคำนวณเป็นร้อยละ"
+            "Record deposits to see this as a percentage"
           ) : (
             <>
-              <SignedChange value={summary.totalReturnPct} kind="percent" /> ของเงินลงทุนสุทธิ
+              <SignedChange value={summary.totalReturnPct} kind="percent" /> of net invested
             </>
           )
         }
       />
       <Stat
-        label="กำไร/ขาดทุนที่ยังไม่รับรู้ (บาท)"
+        label="Unrealized P/L (THB)"
         value={<SignedChange value={summary.unrealizedThb} kind="number" />}
         note={
           <>
             {unrealizedPct !== null && (
               <>
-                <SignedChange value={unrealizedPct} kind="percent" /> ของต้นทุน,{" "}
+                <SignedChange value={unrealizedPct} kind="percent" /> of cost,{" "}
               </>
             )}
-            รับรู้แล้ว <span className="num">{formatTHB(summary.realizedThb)}</span>, ปันผล{" "}
+            realized <span className="num">{formatTHB(summary.realizedThb)}</span>, dividends{" "}
             <span className="num">{formatTHB(summary.dividendsThb)}</span>
           </>
         }

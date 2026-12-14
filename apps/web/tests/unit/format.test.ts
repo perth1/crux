@@ -42,9 +42,9 @@ describe("formatNumber", () => {
 });
 
 describe("formatTHB", () => {
-  it("appends บาท", () => {
-    expect(formatTHB(1000000)).toBe("1,000,000.00 บาท");
-    expect(formatTHB("1234567.89")).toBe("1,234,567.89 บาท");
+  it("appends THB", () => {
+    expect(formatTHB(1000000)).toBe("1,000,000.00 THB");
+    expect(formatTHB("1234567.89")).toBe("1,234,567.89 THB");
   });
 
   it("returns a bare placeholder for invalid input", () => {
@@ -77,7 +77,7 @@ describe("formatCompact", () => {
 describe("formatSignedChange", () => {
   it("marks gains with + and ▲", () => {
     expect(formatSignedChange(1234.5, "thb")).toEqual({
-      text: "+1,234.50 บาท",
+      text: "+1,234.50 THB",
       arrow: "▲",
       direction: "up",
     });
@@ -105,7 +105,7 @@ describe("formatSignedChange", () => {
 describe("formatDate", () => {
   it("formats in Bangkok time with a Buddhist-era year", () => {
     // 17:30 UTC on 10 Dec is already 11 Dec in Bangkok (UTC+7).
-    expect(formatDate("2026-12-10T17:30:00Z")).toBe("11 ธ.ค. 2569");
+    expect(formatDate("2026-12-10T17:30:00Z")).toBe("11 Dec 2026");
   });
 
   it("returns the placeholder for missing or invalid input", () => {

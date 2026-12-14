@@ -62,8 +62,8 @@ export function CorrelationHeatmap({ symbols, matrix }: { symbols: string[]; mat
         textStyle: { color: tokens.text, fontFamily: tokens.font, fontSize: 12 },
         formatter: (p: { data: [number, number, number | "-"] }) => {
           const [x, y, v] = p.data;
-          const value = v === "-" ? "ไม่มีข้อมูล (ราคาไม่เปลี่ยน)" : formatNumber(v);
-          return `${symbols[y]} กับ ${symbols[x]}<br/><span style="font-variant-numeric: tabular-nums">${value}</span>`;
+          const value = v === "-" ? "No data (price did not change)" : formatNumber(v);
+          return `${symbols[y]} vs. ${symbols[x]}<br/><span style="font-variant-numeric: tabular-nums">${value}</span>`;
         },
       },
       series: [
@@ -91,7 +91,7 @@ export function CorrelationHeatmap({ symbols, matrix }: { symbols: string[]; mat
   return (
     <div
       role="img"
-      aria-label={`ตารางความสัมพันธ์ของผลตอบแทน ${n} สินทรัพย์ ค่าตั้งแต่ −1 ถึง +1`}
+      aria-label={`Return correlation matrix of ${n} assets, from −1 to +1`}
       className="w-full"
       style={{ height }}
     >

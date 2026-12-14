@@ -110,7 +110,7 @@ def test_short_history_is_excluded_with_a_warning(api: TestClient) -> None:
     assert res.status_code == 200, res.text
     body = res.json()
     assert NEW in body["excluded"] and NEW not in body["weights"]
-    assert any(m.startswith("NEW: ข้อมูลน้อยกว่า 3 ปี") for m in body["warnings"])
+    assert any(m.startswith("NEW: less than 3 years of data") for m in body["warnings"])
 
 
 def test_frontier_only(api: TestClient) -> None:

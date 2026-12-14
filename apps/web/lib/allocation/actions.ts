@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { parseTargets, type TargetFormState, type TargetFormValues } from "./schema";
 
-const GENERIC_ERROR = "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const GENERIC_ERROR = "Couldn't save. Please try again.";
 
 function submitted(formData: FormData): TargetFormValues {
   const get = (k: string) => String(formData.get(k) ?? "");

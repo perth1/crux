@@ -125,12 +125,12 @@ export async function ensureAsset(symbol: string): Promise<EnsureAssetResult> {
       const parsed = Backfilled.safeParse(await res.json());
       if (parsed.success) return { ok: true, assetId: parsed.data.asset.id };
     } else if (res.status === 422) {
-      return { ok: false, message: "สินทรัพย์นี้ยังไม่รองรับ (รองรับหุ้นไทย หุ้นสหรัฐ และคริปโตที่ซื้อขายเป็นดอลลาร์)" };
+      return { ok: false, message: "This asset isn't supported yet (Thai stocks, US stocks and USD-traded crypto are)" };
     } else if (res.status === 404) {
-      return { ok: false, message: `ไม่พบสัญลักษณ์ ${symbol}` };
+      return { ok: false, message: `Symbol ${symbol} not found` };
     }
   } catch {
     // fall through
   }
-  return { ok: false, message: "เพิ่มสินทรัพย์ใหม่ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  return { ok: false, message: "Couldn't add the asset. Please try again." };
 }

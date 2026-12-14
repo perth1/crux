@@ -77,7 +77,7 @@ export function DistributionHistogram({ edges, counts, invested }: Props) {
             silent: true,
             symbol: "none",
             lineStyle: { type: "dashed" as const, color: tokens.benchmark, width: 1.5 },
-            label: { ...label, color: tokens.text, formatter: "เงินลงทุนรวม", position: "end" as const },
+            label: { ...label, color: tokens.text, formatter: "Total invested", position: "end" as const },
             data: [{ xAxis: investedAt }],
           },
         },
@@ -88,7 +88,7 @@ export function DistributionHistogram({ edges, counts, invested }: Props) {
   return (
     <div
       role="img"
-      aria-label={`ฮิสโตแกรมมูลค่าพอร์ตเมื่อครบระยะเวลา ${formatNumber(total, 0)} path ตั้งแต่ ${formatTHB(edges[0])} ถึง ${formatTHB(edges.at(-1))} สีแดงคือช่วงที่ต่ำกว่าเงินลงทุนรวม`}
+      aria-label={`Histogram of portfolio value at the horizon across ${formatNumber(total, 0)} paths, from ${formatTHB(edges[0])} to ${formatTHB(edges.at(-1))}. Red bins are below the total invested.`}
       className="h-72 w-full"
     >
       {option ? (

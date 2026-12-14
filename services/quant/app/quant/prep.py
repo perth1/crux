@@ -78,7 +78,7 @@ def prepare(
     labels = {s.asset_id: s.label for s in series}
     nonempty = {k: v for k, v in thb.items() if not v.empty}
     excluded: dict[str, str] = {k: "no price history" for k in thb if k not in nonempty}
-    warnings = [f"{labels[k]}: ไม่มีข้อมูลราคา" for k in excluded]
+    warnings = [f"{labels[k]}: no price data" for k in excluded]
     if not nonempty:
         raise InsufficientData("no priced assets")
 
@@ -94,10 +94,12 @@ def prepare(
         first, last = pd.Timestamp(v.index.min()).date(), pd.Timestamp(v.index.max()).date()
         if first > history_cutoff:
             excluded[k] = f"history shorter than {min_years} years"
-            warnings.append(f"{labels[k]}: ข้อมูลน้อยกว่า {min_years} ปี (เริ่ม {first.isoformat()})")
+            warnings.append(
+                f"{labels[k]}: less than {min_years} years of data (starts {first.isoformat()})"
+            )
         elif last < stale_cutoff:
             excluded[k] = "no recent prices"
-            warnings.append(f"{labels[k]}: ไม่มีราคาล่าสุด (ราคาสุดท้าย {last.isoformat()})")
+            warnings.append(f"{labels[k]}: no recent price (last {last.isoformat()})")
         else:
             kept[k] = v
     if not kept:
@@ -124,7 +126,9 @@ def prepare(
         )
     first_common = pd.Timestamp(returns.index.min()).date()
     if first_common > window_start.date() + timedelta(days=14):
-        warnings.append(f"ใช้ข้อมูลช่วงที่ทุกสินทรัพย์มีราคาร่วมกัน เริ่ม {first_common.isoformat()}")
+        warnings.append(
+            f"Using the period all assets have prices for, from {first_common.isoformat()}"
+        )
 
     return Prepared(
         returns=returns[list(kept)],

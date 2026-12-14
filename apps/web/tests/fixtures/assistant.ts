@@ -58,7 +58,7 @@ export const FIXTURE_SUMMARY: PortfolioSummary = {
   holdings: [
     ...FIXTURE_ASSETS.map(holding),
     {
-      ...holding({ id: CASH.id, symbol: "CASH-THB", name: "เงินสดบาท", cls: "cash", value: CASH.value, ret: 0, vol: 0 }),
+      ...holding({ id: CASH.id, symbol: "CASH-THB", name: "Cash (THB)", cls: "cash", value: CASH.value, ret: 0, vol: 0 }),
       quantity: CASH.value,
       averageCost: null,
       costThb: null,

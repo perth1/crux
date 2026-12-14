@@ -7,7 +7,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <Link
       href="/dashboard"
-      aria-label="Crux หน้าภาพรวม"
+      aria-label="Crux home"
       className={cn(
         "inline-flex h-control items-center gap-2.5 rounded-sm px-2 text-xl font-bold tracking-[-0.03em] text-foreground",
         className,

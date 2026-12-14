@@ -7,10 +7,10 @@ export default function HoldingsError({ retry }: { error: Error; retry: () => vo
   return (
     <div className="mx-auto max-w-6xl">
       <ErrorState
-        description="โหลดข้อมูลสินทรัพย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+        description="Couldn't load holdings. Please try again."
         action={
           <Button variant="outline" onClick={retry}>
-            ลองใหม่
+            Try again
           </Button>
         }
       />

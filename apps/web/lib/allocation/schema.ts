@@ -53,7 +53,7 @@ export function parseTargets(
   for (const c of ASSET_CLASS_ORDER) {
     const p = percentOf(values[c]);
     if (p === null) {
-      fieldErrors[c] = "ใส่ 0–100 ทศนิยมไม่เกิน 2 ตำแหน่ง";
+      fieldErrors[c] = "Enter 0–100, up to 2 decimals";
       continue;
     }
     total = total.add(p);
@@ -61,10 +61,10 @@ export function parseTargets(
   }
 
   const band = percentOf(values.band);
-  if (band === null || band.lt("0.5") || band.gt(50)) fieldErrors.band = "ใส่ 0.50–50.00";
+  if (band === null || band.lt("0.5") || band.gt(50)) fieldErrors.band = "Enter 0.50–50.00";
 
   if (Object.keys(fieldErrors).length === 0 && !total.eq(HUNDRED)) {
-    fieldErrors.total = `รวมกันต้องได้ 100.00% (ตอนนี้ ${total.toFixed(2)}%)`;
+    fieldErrors.total = `Weights must add up to 100.00% (now ${total.toFixed(2)}%)`;
   }
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
   return { ok: true, data: { weights, band: band!.div(HUNDRED).toString() } };

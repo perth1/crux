@@ -46,7 +46,7 @@ function NavLink({
       <span
         className="flex h-control items-center gap-2.5 rounded-lg px-2.5 text-sm text-disabled"
         aria-disabled="true"
-        title={live ? disabledReason : "เร็ว ๆ นี้"}
+        title={live ? disabledReason : "Coming soon"}
       >
         <Icon className="size-4" aria-hidden />
         {item.label}
@@ -196,7 +196,7 @@ function SidebarNavList({
   pending?: boolean;
 }) {
   return (
-    <nav className="group/nav relative flex h-full flex-col gap-5" aria-label="เมนูหลัก">
+    <nav className="group/nav relative flex h-full flex-col gap-5" aria-label="Main menu">
       <ActiveIndicator pathname={pathname} />
       <div className="flex flex-col gap-0.5">
         {GLOBAL_NAV.map((item) => (
@@ -206,7 +206,7 @@ function SidebarNavList({
 
       <div className="flex flex-col gap-0.5">
         <div className="flex flex-col px-2.5 pb-1.5">
-          <p className="type-label text-muted-foreground">พอร์ตที่เลือก</p>
+          <p className="type-label text-muted-foreground">Selected portfolio</p>
           {selected?.name ? (
             <p className="truncate text-sm font-medium text-foreground" title={selected.name}>
               {selected.name}
@@ -222,11 +222,11 @@ function SidebarNavList({
               item={item}
               href={selected ? `/p/${selected.id}${item.href}` : null}
               pathname={pathname}
-              disabledReason="กำลังโหลด"
+              disabledReason="Loading"
             />
           ))
         ) : (
-          <p className="px-2.5 type-caption text-muted-foreground">สร้างพอร์ตก่อน เพื่อดูสินทรัพย์ รายการ และผลวิเคราะห์</p>
+          <p className="px-2.5 type-caption text-muted-foreground">Create a portfolio first to see holdings, transactions and analyses</p>
         )}
       </div>
     </nav>

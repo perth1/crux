@@ -64,31 +64,56 @@ describe("runAgent", () => {
     expect(response).toMatchObject({ id: "call-get_risk_metrics", name: "get_risk_metrics" });
     expect((response.response as { output: Record<string, unknown> }).output.volatility_annual).toMatch(/%$/);
 
-    expect(events[0]).toEqual({ type: "tool", name: "get_risk_metrics", label: "คำนวณความเสี่ยง" });
+    expect(events[0]).toEqual({ type: "tool", name: "get_risk_metrics", label: "Calculating risk" });
     expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toBe(
-      `ความผันผวนต่อปีของพอร์ตตามข้อมูลล่าสุด\n\n${DISCLAIMER}`,
+      `ความผันผวนต่อปีของพอร์ตตามข้อมูลล่าสุด\n\n${DISCLAIMER.th}`,
     );
-    expect(result.text).toBe(`ความผันผวนต่อปีของพอร์ตตามข้อมูลล่าสุด\n\n${DISCLAIMER}`);
+    expect(result.text).toBe(`ความผันผวนต่อปีของพอร์ตตามข้อมูลล่าสุด\n\n${DISCLAIMER.th}`);
+    expect(result.lang).toBe("th");
     expect(result.usage).toEqual({ input: 200, output: 40 });
     expect(result.toolCalls).toHaveLength(1);
   });
 
   it("flags figures the tools never gave", async () => {
-    const { result } = await run([[call("get_portfolio_summary")], [{ text: "มูลค่าพอร์ต 500,000.00 บาท เติบโต 12.34%" }]]);
+    const { result } = await run([[call("get_portfolio_summary")], [{ text: "มูลค่าพอร์ต 500,000.00 THB เติบโต 12.34%" }]]);
     expect(result.ungrounded).toEqual(["12.34"]);
   });
 
   it("an explanation without analysis has no disclaimer", async () => {
     const { result } = await run([[call("explain_term", { term: "Sharpe" })], [{ text: "Sharpe ratio คือผลตอบแทนส่วนเกินต่อความเสี่ยง" }]]);
-    expect(result.text).not.toContain(DISCLAIMER);
+    expect(result.text).not.toContain(DISCLAIMER.th);
     expect(result.disclaimerAdded).toBe(false);
   });
 
   it("replaces an answer that reads as advice", async () => {
     const { events, result } = await run([[{ text: "จากข้อมูลนี้ คุณควรขาย BTC ออกครึ่งหนึ่ง" }]], "ควรขาย BTC ไหม");
     expect(result.replaced).toBe(true);
-    expect(result.text).toBe(`${ADVICE_REFUSAL}\n\n${DISCLAIMER}`);
+    expect(result.text).toBe(`${ADVICE_REFUSAL.th}\n\n${DISCLAIMER.th}`);
     expect(events.at(-1)).toEqual({ type: "replace", text: result.text });
+  });
+
+  it("answers an English question with the English disclaimer", async () => {
+    const { events, result } = await run(
+      [[call("get_risk_metrics")], [{ text: "The portfolio's annual volatility is shown above." }]],
+      "What is the portfolio's volatility?",
+    );
+    expect(result.lang).toBe("en");
+    expect(result.text).toBe(`The portfolio's annual volatility is shown above.\n\n${DISCLAIMER.en}`);
+    expect(events.at(-1)).toEqual({ type: "text", delta: `\n\n${DISCLAIMER.en}` });
+  });
+
+  it("replaces English advice with the English refusal", async () => {
+    const { result } = await run([[{ text: "Based on this, you should sell half of your BTC." }]], "Should I sell BTC now?");
+    expect(result.replaced).toBe(true);
+    expect(result.text).toBe(`${ADVICE_REFUSAL.en}\n\n${DISCLAIMER.en}`);
+  });
+
+  it("checks English dates from the tools as whole dates", async () => {
+    const { result } = await run(
+      [[call("get_portfolio_summary")], [{ text: "Data as of 11 Dec 2026; the portfolio is worth 500,000.00 THB. Back on 3 Mar 2026 it was 450,123.45 THB." }]],
+      "How much is the portfolio worth?",
+    );
+    expect(result.ungrounded).toEqual(["3 Mar 2026", "450123.45"]);
   });
 
   it("forces a text answer on the last step", async () => {
@@ -100,8 +125,9 @@ describe("runAgent", () => {
 
   it("stands in for an empty answer", async () => {
     const { events, result } = await run([[{ text: "" }]], "สวัสดี");
-    expect(result.text).toBe(EMPTY_ANSWER);
-    expect(events).toEqual([{ type: "replace", text: EMPTY_ANSWER }]);
+    expect(result.text).toBe(EMPTY_ANSWER.th);
+    expect(events).toEqual([{ type: "replace", text: EMPTY_ANSWER.th }]);
+    expect((await run([[{ text: "" }]], "Hello")).result.text).toBe(EMPTY_ANSWER.en);
   });
 
   it("keeps thoughts out of the answer", async () => {
@@ -136,7 +162,7 @@ describe("AssistantRequest", () => {
 
 describe("runAgent paragraphs", () => {
   it("starts the text after a tool round on a new paragraph", async () => {
-    const { result } = await run([[{ text: "ขอดึงข้อมูลพอร์ต" }, call("get_portfolio_summary")], [{ text: "มูลค่าพอร์ต 500,000.00 บาท" }]]);
-    expect(result.raw).toBe("ขอดึงข้อมูลพอร์ต\n\nมูลค่าพอร์ต 500,000.00 บาท");
+    const { result } = await run([[{ text: "ขอดึงข้อมูลพอร์ต" }, call("get_portfolio_summary")], [{ text: "มูลค่าพอร์ต 500,000.00 THB" }]]);
+    expect(result.raw).toBe("ขอดึงข้อมูลพอร์ต\n\nมูลค่าพอร์ต 500,000.00 THB");
   });
 });

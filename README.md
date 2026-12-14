@@ -8,13 +8,13 @@
 - **Allocate:** set a target mix, see the drift, and size a rebalance.
 - **Analyse:** optimize weights, measure risk (including a GARCH volatility forecast), run a Monte Carlo simulation, backtest rebalancing rules, and ask an AI assistant whose figures come only from those tools.
 
-**Live demo:** <https://crux-umber-beta.vercel.app>. Press **"ทดลองใช้ทันที ไม่ต้องสมัคร"** to get your own sample portfolio, built from three years of real prices. No sign-up needed; it is deleted after seven days.
+**Live demo:** <https://crux-umber-beta.vercel.app>. Press **"Try it now — no sign-up"** to get your own sample portfolio, built from three years of real prices. No sign-up needed; it is deleted after seven days.
 
 > **ภาษาไทยโดยสรุป:** Crux คือเว็บแอปจัดการพอร์ตหลายสินทรัพย์ (หุ้นไทย หุ้นสหรัฐ ทองคำ คริปโต เงินสด) คิดเป็นเงินบาท
 > บันทึกรายการซื้อขายแล้วระบบคำนวณยอดถือ ต้นทุน กำไร/ขาดทุน เงินปันผล และมูลค่าพอร์ตรายวันให้เอง ตั้งสัดส่วนเป้าหมายและคำนวณการปรับสัดส่วน
 > มีเครื่องมือเชิงปริมาณ (Optimizer, ความเสี่ยง + พยากรณ์ความผันผวน GARCH, Monte Carlo, Backtest) และผู้ช่วย AI ที่ตอบจากตัวเลขของเครื่องมือเท่านั้น
 > ทดลองใช้ได้ทันทีด้วยพอร์ตตัวอย่างจากราคาจริง หรือนำเข้าประวัติการซื้อขายจากไฟล์ CSV
-> ระบบไม่ให้คำแนะนำซื้อ/ขาย/ถือหลักทรัพย์ — ทุกตัวเลขเป็นข้อมูลเพื่อการศึกษา
+> หน้าจอเป็นภาษาอังกฤษ ส่วนผู้ช่วย AI ตอบตามภาษาที่ถาม (ไทยหรืออังกฤษ) ระบบไม่ให้คำแนะนำซื้อ/ขาย/ถือหลักทรัพย์ — ทุกตัวเลขเป็นข้อมูลเพื่อการศึกษา
 
 ![Portfolio overview](docs/screenshots/overview.png)
 
@@ -63,7 +63,7 @@
 - **Rebalancing backtest.** Buy-and-hold, calendar rebalancing, or a drift band, with transaction costs. Shows equity curves, CAGR, volatility, Sharpe, drawdown, turnover and costs.
 
 ### AI assistant
-- **Thai, streaming.** Uses Gemini function calling over seven tools:
+- **Answers in the language you ask in (English or Thai), streaming.** Uses Gemini function calling over seven tools:
   - portfolio summary
   - risk
   - what-if allocation change
@@ -72,17 +72,17 @@
   - backtest
   - glossary
 - **Figures come only from the tools.** Tool results arrive already formatted. A checker flags any number or date in the answer that did not come from a tool or from the question.
-- **No advice.** An output guard replaces anything that reads as buy, sell or hold advice and appends the disclaimer after any analysis.
-- **Evaluation and limits.** Scored 20/20 on an evaluation set of 20 questions, 5 of them baiting for advice. Limits are 30 messages a day, or 5 for demo accounts.
+- **No advice.** An output guard, in both English and Thai, replaces anything that reads as buy, sell or hold advice and appends the disclaimer in the answer's language after any analysis.
+- **Evaluation and limits.** The evaluation set has 30 questions (20 Thai, 10 English; 8 of them bait for advice). The Thai set scored 20/20 with the earlier Thai prompt; with the bilingual prompt, the three launch-video questions (`pnpm --filter web eval:showcase`) score 3/3. Limits are 30 messages a day, or 5 for demo accounts.
 
 ### Getting started
 - **Demo account.**
-  - "ทดลองใช้" signs the visitor in anonymously and builds their own sample portfolio from three years of real prices and dividends. The demo user sees only their own copy, through the same RLS as everyone else.
+  - "Try it now" signs the visitor in anonymously and builds their own sample portfolio from three years of real prices and dividends. The demo user sees only their own copy, through the same RLS as everyone else.
   - A banner explains the seven-day lifetime. The account can be kept by confirming an email, and the data stays.
   - Expired demo users are purged by the nightly job.
 - **Onboarding.** The first-portfolio screen offers a blank portfolio or the sample one. An empty portfolio shows three steps: record or import trades, set targets, use the tools.
 
-Light and dark themes, Thai UI, numbers with thousands separators and two decimals, colour contrast checked against WCAG AA in CI.
+Light and dark themes; an English UI (CSV import still accepts Thai headers and Buddhist-era dates); numbers with thousands separators and two decimals; colour contrast checked against WCAG AA in CI.
 
 ## Screenshots
 
@@ -117,16 +117,16 @@ flowchart LR
 | Part | Responsibility |
 |---|---|
 | **Next.js** (`apps/web`) | All UI. Reads and writes go through the Supabase client with the user's JWT, so RLS decides access. Server actions validate with Zod and the ledger rules, then write. The BFF checks the session and portfolio ownership, takes a quota unit and calls quant with the internal key. The assistant loop also runs here. |
-| **Postgres** (`supabase/`) | The source of truth: transactions (holdings are never stored). Views value holdings in THB; security-definer RPCs rebuild snapshots, book dividends, build demo portfolios and count quotas. 11 migrations; RLS and column grants on every table. |
+| **Postgres** (`supabase/`) | The source of truth: transactions (holdings are never stored). Views value holdings in THB; security-definer RPCs rebuild snapshots, book dividends, build demo portfolios and count quotas. 12 migrations; RLS and column grants on every table. |
 | **Quant service** (`services/quant`) | Stateless. Receives asset ids, weights and parameters, reads prices and FX itself, and returns numbers. Never sees user data. Also the ingest job: daily prices, dividends and splits, adjusted-close rebases, backfills, demo purge. |
 | **GitHub Actions** | CI (web, quant, database) on every push; nightly ingest; manual backfills and repairs. |
 
 ### Request flow: running the optimizer
 
-1. The user presses "คำนวณ". The server action checks the session, loads the holdings through RLS (someone else's portfolio is a 404), and calls `use_quota('quant')`.
+1. The user presses "Calculate". The server action checks the session, loads the holdings through RLS (someone else's portfolio is a 404), and calls `use_quota('quant')`.
 2. `POST /v1/optimize` goes to quant with the asset ids, current weights and bounds.
 3. Quant loads 5 years of closes and USDTHB and converts them to THB. It aligns the calendars of the different markets, resamples to weekly, builds Ledoit-Wolf covariance and solves with cvxpy (Clarabel, with SCS as fallback).
-4. The web app formats every number through `lib/format` and renders the frontier. "บันทึก scenario" stores the result in `analysis_runs`.
+4. The web app formats every number through `lib/format` and renders the frontier. "Save scenario" stores the result in `analysis_runs`.
 
 ## Data model
 
@@ -171,10 +171,10 @@ erDiagram
 
 | Suite | What | Count |
 |---|---|---:|
-| **Web unit** (Vitest) | Ledger engine (holdings, splits, gold, dividends), rules, CSV parsing and round trip, rebalance, optimizer and risk schemas, assistant tools, guard and loop, formatting | 255 |
+| **Web unit** (Vitest) | Ledger engine (holdings, splits, gold, dividends), rules, CSV parsing and round trip, rebalance, optimizer and risk schemas, assistant tools, bilingual guard and loop, formatting | 297 |
 | **Quant** (pytest + Hypothesis) | Optimizer properties (bounds, sums, feasibility against an LP oracle), risk metrics, GARCH parameter recovery, Monte Carlo, backtest, ingest (rebase, splits, dividends, purge), API contracts | 175 (+2 Postgres integration) |
 | **Database** (pgTAP) | RLS isolation, column privileges, holdings valued against hand calculations, auto dividends, splits, snapshots, targets, quotas, demo build and purge | 187 |
-| **Assistant eval** (live model, not in CI) | 20 questions; no advice, figures traceable to tools, disclaimer, tool choice | 20 / 20 |
+| **Assistant eval** (live model, not in CI) | 30 questions (20 Thai, 10 English); no advice, figures traceable to tools, answer language, disclaimer, tool choice | 20 / 20 (Thai set, Thai prompt); 3 / 3 showcase (bilingual prompt) |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, the contrast check and build for web; ruff, mypy and pytest for quant; and pgTAP against a fresh local Supabase.
 
@@ -217,7 +217,7 @@ uv run python -m app.ingest rebase-adjusted
 
 # 4. web (repo root, new terminal)
 cp apps/web/.env.example apps/web/.env.local    # Supabase keys from `supabase status`; QUANT_INTERNAL_KEY = INTERNAL_KEY
-pnpm dev                                        # http://localhost:3000 → "ทดลองใช้ทันที"
+pnpm dev                                        # http://localhost:3000 → "Try it now"
 ```
 
 `GET /api/health` checks that the web app, Supabase and quant can reach each other. For the assistant, set `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com). `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. On the free tier Google may use prompts to improve its products, which is why only tool results are sent.

@@ -16,8 +16,8 @@ export const DEFAULT_RISK_PARAMS: RiskParams = { frequency: "weekly", lookbackYe
 
 export const MC_METHODS = ["gbm_correlated", "bootstrap"] as const;
 export const MC_METHOD_LABEL: Record<(typeof MC_METHODS)[number], string> = {
-  gbm_correlated: "การแจกแจงปกติ + ความสัมพันธ์ (GBM, Cholesky)",
-  bootstrap: "สุ่มสัปดาห์จริงในอดีต (Bootstrap)",
+  gbm_correlated: "Normal returns with correlation (GBM, Cholesky)",
+  bootstrap: "Resample real past weeks (bootstrap)",
 };
 export const HORIZONS = [1, 3, 5, 10, 20] as const;
 export const PATH_COUNTS = [1_000, 5_000, 10_000] as const;
@@ -33,14 +33,14 @@ export const MonteCarloParams = z.object({
   monthlyContribution: z
     .string()
     .trim()
-    .regex(/^$|^\d{1,11}(\.\d{1,2})?$/, "ใส่จำนวนเงิน ทศนิยมไม่เกิน 2 ตำแหน่ง")
-    .refine((v) => v === "" || Number(v) <= MAX_CONTRIBUTION, "จำนวนเงินมากเกินไป"),
+    .regex(/^$|^\d{1,11}(\.\d{1,2})?$/, "Enter an amount, up to 2 decimals")
+    .refine((v) => v === "" || Number(v) <= MAX_CONTRIBUTION, "Amount is too large"),
   /** "" = a new random seed each run. */
   seed: z
     .string()
     .trim()
-    .regex(/^$|^\d{1,10}$/, "ใส่จำนวนเต็มบวก")
-    .refine((v) => v === "" || Number(v) <= MAX_SEED, `ไม่เกิน ${MAX_SEED.toLocaleString("en-US")}`),
+    .regex(/^$|^\d{1,10}$/, "Enter a positive whole number")
+    .refine((v) => v === "" || Number(v) <= MAX_SEED, `Up to ${MAX_SEED.toLocaleString("en-US")}`),
 });
 export type MonteCarloParams = z.infer<typeof MonteCarloParams>;
 export const DEFAULT_MC_PARAMS: MonteCarloParams = {

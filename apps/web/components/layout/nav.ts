@@ -21,18 +21,18 @@ export interface NavItem {
 }
 
 export const GLOBAL_NAV: NavItem[] = [
-  { label: "ภาพรวมทุกพอร์ต", href: "/dashboard", icon: LayoutDashboard, phase: 0 },
+  { label: "All portfolios", href: "/dashboard", icon: LayoutDashboard, phase: 0 },
 ];
 
 export const PORTFOLIO_NAV: NavItem[] = [
-  { label: "ภาพรวมพอร์ต", href: "", icon: PieChart, phase: 1 },
-  { label: "สินทรัพย์ที่ถือ", href: "/holdings", icon: Wallet, phase: 2 },
-  { label: "รายการซื้อขาย", href: "/transactions", icon: ArrowLeftRight, phase: 2 },
-  { label: "สัดส่วนการลงทุน", href: "/allocation", icon: Target, phase: 3 },
+  { label: "Overview", href: "", icon: PieChart, phase: 1 },
+  { label: "Holdings", href: "/holdings", icon: Wallet, phase: 2 },
+  { label: "Transactions", href: "/transactions", icon: ArrowLeftRight, phase: 2 },
+  { label: "Allocation", href: "/allocation", icon: Target, phase: 3 },
   { label: "Optimizer", href: "/optimize", icon: ChartNoAxesCombined, phase: 4 },
-  { label: "ความเสี่ยง", href: "/risk", icon: ShieldAlert, phase: 5 },
+  { label: "Risk", href: "/risk", icon: ShieldAlert, phase: 5 },
   { label: "Backtest", href: "/backtest", icon: History, phase: 6 },
-  { label: "ผู้ช่วย AI", href: "/assistant", icon: Bot, phase: 7 },
+  { label: "AI assistant", href: "/assistant", icon: Bot, phase: 7 },
 ];
 
 /** Highest phase whose pages are live (PLAN.md §12). Bump as each phase ships. */

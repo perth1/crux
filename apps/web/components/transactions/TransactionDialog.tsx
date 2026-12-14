@@ -57,7 +57,7 @@ export function AddTransactionButton({
   return (
     <>
       <Button onClick={() => setOpen(true)} {...props}>
-        <Plus aria-hidden /> เพิ่มรายการ
+        <Plus aria-hidden /> Add transaction
       </Button>
       <TransactionDialog portfolioId={portfolioId} open={open} onOpenChange={setOpen} />
     </>

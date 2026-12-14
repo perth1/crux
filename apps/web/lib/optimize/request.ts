@@ -33,7 +33,7 @@ export function buildUniverse(holdings: HoldingView[]): Universe {
       continue;
     }
     if (h.valueThb === null) {
-      skipped.push({ symbol: h.displaySymbol, reason: "ยังไม่มีราคา" });
+      skipped.push({ symbol: h.displaySymbol, reason: "no price yet" });
       continue;
     }
     risky.push({ h, value: new Decimal(h.valueThb) });
@@ -41,7 +41,7 @@ export function buildUniverse(holdings: HoldingView[]): Universe {
   risky.sort((a, b) => b.value.cmp(a.value));
   const hasCash = holdings.some((h) => h.assetClass === "cash");
   const room = MAX_ASSETS - (hasCash ? 1 : 0);
-  for (const { h } of risky.slice(room)) skipped.push({ symbol: h.displaySymbol, reason: `เกิน ${MAX_ASSETS} รายการ` });
+  for (const { h } of risky.slice(room)) skipped.push({ symbol: h.displaySymbol, reason: `over the ${MAX_ASSETS}-asset limit` });
   const kept = risky.slice(0, room);
 
   const positive = (v: Decimal) => Decimal.max(v, 0);
@@ -56,7 +56,7 @@ export function buildUniverse(holdings: HoldingView[]): Universe {
     currentWeight: weight(value),
   }));
   if (hasCash) {
-    assets.push({ id: CASH_KEY, symbol: "เงินสด", name: "เงินสดทุกสกุล (ไม่มีความเสี่ยง)", assetClass: "cash", currentWeight: weight(cash) });
+    assets.push({ id: CASH_KEY, symbol: "Cash", name: "Cash in all currencies (risk-free)", assetClass: "cash", currentWeight: weight(cash) });
   }
   return { assets, skipped, totalValueThb: total.toFixed(2) };
 }

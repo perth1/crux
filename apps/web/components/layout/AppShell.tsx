@@ -44,7 +44,7 @@ function SidebarContents() {
 /** Reads the session, so it streams in behind <Suspense>; the rest of the shell stays static. */
 async function AccountMenu() {
   const user = await getCurrentUser();
-  return <UserMenu email={user.email} displayName={user.displayName ?? (user.isAnonymous ? "บัญชีทดลอง" : null)} />;
+  return <UserMenu email={user.email} displayName={user.displayName ?? (user.isAnonymous ? "Demo account" : null)} />;
 }
 
 /** Profile at the foot of the sidebar (desktop and the mobile sheet). */
@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         href="#main"
         className="sr-only z-50 rounded-md bg-surface-raised text-sm font-medium shadow-overlay focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-1.5"
       >
-        ข้ามไปยังเนื้อหา
+        Skip to content
       </a>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 flex-col gap-6 border-r bg-sidebar px-3 pt-3 pb-3 lg:flex">
@@ -78,12 +78,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Mobile sidebar */}
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="เปิดเมนู">
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
                 <Menu aria-hidden />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-sidebar gap-6 bg-sidebar px-3 pt-3 pb-3">
-              <SheetTitle className="sr-only">เมนูหลัก</SheetTitle>
+              <SheetTitle className="sr-only">Main menu</SheetTitle>
               <SidebarContents />
             </SheetContent>
           </Sheet>

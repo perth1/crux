@@ -13,7 +13,7 @@ function Submit() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" disabled={pending}>
-      {pending ? "กำลังส่งลิงก์…" : "ส่งลิงก์ยืนยัน"}
+      {pending ? "Sending link…" : "Send confirmation link"}
     </Button>
   );
 }
@@ -26,7 +26,7 @@ export function SaveDemoAccount() {
       <div role="status" className="flex gap-2 rounded-md border border-success-border bg-success-subtle p-3 text-success">
         <MailCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>
-          ส่งลิงก์ยืนยันไปที่ <span className="font-medium">{state.email}</span> แล้ว กดลิงก์ในอีเมลเพื่อบันทึกบัญชีนี้
+          Confirmation link sent to <span className="font-medium">{state.email}</span>. Open it to keep this account.
         </p>
       </div>
     );
@@ -34,7 +34,7 @@ export function SaveDemoAccount() {
   return (
     <form action={action} className="flex max-w-md flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="save-email">อีเมล</Label>
+        <Label htmlFor="save-email">Email</Label>
         <Input
           id="save-email"
           name="email"

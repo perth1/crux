@@ -9,11 +9,11 @@ export default function PortfolioNotFound() {
     <div className="mx-auto max-w-6xl">
       <EmptyState
         icon={SearchX}
-        title="ไม่พบพอร์ตนี้"
-        description="พอร์ตอาจถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึง"
+        title="Portfolio not found"
+        description="It may have been deleted, or you don't have access to it."
         action={
           <Button asChild variant="outline">
-            <Link href="/dashboard">กลับไปหน้าภาพรวม</Link>
+            <Link href="/dashboard">Back to overview</Link>
           </Button>
         }
       />

@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval:assistant": "vitest run --config vitest.eval.config.ts",
+    "eval:showcase": "EVAL_SET=showcase vitest run --config vitest.eval.config.ts",
     "check:contrast": "node scripts/check-contrast.ts"
   },
   "dependencies": {

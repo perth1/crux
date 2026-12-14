@@ -44,7 +44,7 @@ describe("buildUniverse", () => {
       [PTT, "th_equity"],
       ["cash", "cash"],
     ]);
-    expect(u.skipped).toEqual([{ symbol: NEW.toUpperCase(), reason: "ยังไม่มีราคา" }]);
+    expect(u.skipped).toEqual([{ symbol: NEW.toUpperCase(), reason: "no price yet" }]);
     const total = 37800 + 114802.35 + 14460.24 + 67766.1;
     expect(u.assets.find((a) => a.id === "cash")!.currentWeight).toBeCloseTo((14460.24 + 67766.1) / total, 8);
     expect(u.assets.reduce((s, a) => s + a.currentWeight, 0)).toBeCloseTo(1, 7);
@@ -142,8 +142,8 @@ describe("quant response", () => {
       warnings: [],
     });
     expect(ok.success).toBe(true);
-    expect(quantErrorMessage("INFEASIBLE_CONSTRAINTS")).toContain("ข้อจำกัด");
-    expect(quantErrorMessage("SOMETHING_NEW")).toBe("คำนวณไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
-    expect(quantErrorMessage(undefined)).toBe("คำนวณไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    expect(quantErrorMessage("INFEASIBLE_CONSTRAINTS")).toContain("constraints");
+    expect(quantErrorMessage("SOMETHING_NEW")).toBe("Couldn't run the calculation. Please try again.");
+    expect(quantErrorMessage(undefined)).toBe("Couldn't run the calculation. Please try again.");
   });
 });

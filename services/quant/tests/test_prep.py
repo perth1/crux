@@ -76,8 +76,8 @@ def test_short_and_stale_histories_are_left_out_with_a_warning() -> None:
     prep = prepare(series, fx(), lookback_years=5)
     assert list(prep.returns.columns) == ["old"]
     assert set(prep.excluded) == {"new", "gone"}
-    assert any(w.startswith("NEW: ข้อมูลน้อยกว่า 3 ปี") for w in prep.warnings)
-    assert any(w.startswith("GONE: ไม่มีราคาล่าสุด") for w in prep.warnings)
+    assert any(w.startswith("NEW: less than 3 years of data") for w in prep.warnings)
+    assert any(w.startswith("GONE: no recent price") for w in prep.warnings)
 
 
 def test_common_window_starts_with_the_youngest_asset() -> None:
@@ -87,7 +87,7 @@ def test_common_window_starts_with_the_youngest_asset() -> None:
     ]
     prep = prepare(series, fx(), lookback_years=10)
     assert prep.start >= years_ago(4)
-    assert any("ใช้ข้อมูลช่วงที่ทุกสินทรัพย์มีราคาร่วมกัน" in w for w in prep.warnings)
+    assert any("Using the period all assets have prices for" in w for w in prep.warnings)
 
 
 def test_nothing_usable_raises() -> None:

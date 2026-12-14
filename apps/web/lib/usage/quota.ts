@@ -33,7 +33,7 @@ export async function checkQuota(
   return { allowed: row.allowed, used: row.used, quota: row.quota, resetsAt: row.resets_at };
 }
 
-/** "14:00 น." in Bangkok time. */
+/** "14:00 (Bangkok time)". */
 export function bangkokTime(iso: string): string {
   const t = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Bangkok",
@@ -41,11 +41,11 @@ export function bangkokTime(iso: string): string {
     minute: "2-digit",
     hour12: false,
   }).format(new Date(iso));
-  return `${t} น.`;
+  return `${t} (Bangkok time)`;
 }
 
 export function quotaMessage(bucket: QuotaBucket, q: Quota): string {
   return bucket === "assistant"
-    ? `ใช้ผู้ช่วย AI ครบ ${q.quota} ข้อความของวันนี้แล้ว ใช้ได้อีกครั้งหลังเที่ยงคืน`
-    : `ใช้การคำนวณครบ ${q.quota} ครั้งต่อชั่วโมงแล้ว ใช้ได้อีกครั้งเวลา ${bangkokTime(q.resetsAt)}`;
+    ? `You have used all ${q.quota} AI assistant messages for today. You can ask again after midnight (Bangkok time).`
+    : `You have used all ${q.quota} calculations for this hour. You can run more at ${bangkokTime(q.resetsAt)}.`;
 }

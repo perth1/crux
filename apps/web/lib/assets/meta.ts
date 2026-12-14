@@ -6,12 +6,12 @@ export type { AssetClass, Currency };
 export const ASSET_CLASS_ORDER: readonly AssetClass[] = ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"];
 
 export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
-  th_equity: "หุ้นไทย",
-  us_equity: "หุ้นสหรัฐ",
-  bond: "ตราสารหนี้",
-  gold: "ทองคำ",
-  crypto: "คริปโต",
-  cash: "เงินสด",
+  th_equity: "Thai stocks",
+  us_equity: "US stocks",
+  bond: "Bonds",
+  gold: "Gold",
+  crypto: "Crypto",
+  cash: "Cash",
 };
 
 /** Tailwind classes backed by the --ac-* tokens. */
@@ -37,7 +37,7 @@ export const ASSET_CLASS_COLOR: Record<AssetClass, string> = {
 /** Classes a holding can be counted toward (cash balances always stay cash). */
 export const GROUPABLE_CLASSES = ["th_equity", "us_equity", "bond", "gold", "crypto", "cash"] as const satisfies readonly AssetClass[];
 
-export const CURRENCY_LABEL: Record<Currency, string> = { THB: "บาท", USD: "ดอลลาร์" };
+export const CURRENCY_LABEL: Record<Currency, string> = { THB: "THB", USD: "USD" };
 
 /** Most decimals worth showing for a quantity of this class (at least 2 are always shown). */
 export function quantityDecimals(assetClass: AssetClass): number {

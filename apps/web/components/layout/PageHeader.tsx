@@ -11,7 +11,7 @@ export interface Crumb {
 
 /**
  * Page title block shared by the dashboard and every portfolio page. The breadcrumb always starts
- * at "ภาพรวมทุกพอร์ต", so moving between the all-portfolios view and one portfolio has one fixed
+ * at "All portfolios", so moving between the all-portfolios view and one portfolio has one fixed
  * way back, in the same place on every page.
  */
 export function PageHeader({
@@ -33,7 +33,7 @@ export function PageHeader({
     <header className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-3", className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {crumbs.length > 0 && (
-          <nav aria-label="ตำแหน่งของหน้า">
+          <nav aria-label="Breadcrumb">
             <ol className="flex min-w-0 items-center gap-1 type-caption text-muted-foreground">
               {crumbs.map((c) => (
                 <li key={c.href} className="flex min-w-0 items-center gap-1">
@@ -60,7 +60,7 @@ export function PageHeader({
   );
 }
 
-export const ALL_PORTFOLIOS_CRUMB: Crumb = { label: "ภาพรวมทุกพอร์ต", href: "/dashboard" };
+export const ALL_PORTFOLIOS_CRUMB: Crumb = { label: "All portfolios", href: "/dashboard" };
 export const portfolioCrumbs = (p: { id: string; name: string }): Crumb[] => [
   ALL_PORTFOLIOS_CRUMB,
   { label: p.name, href: `/p/${p.id}` },

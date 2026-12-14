@@ -11,7 +11,7 @@ import { getPortfolio } from "@/lib/portfolios/data";
 import { createClient } from "@/lib/supabase/server";
 import { checkQuota } from "@/lib/usage/quota";
 
-export const metadata: Metadata = { title: "ผู้ช่วย AI" };
+export const metadata: Metadata = { title: "AI assistant" };
 
 export default function AssistantPage({ params, searchParams }: PageProps<"/p/[id]/assistant">) {
   return (
@@ -39,11 +39,12 @@ async function Assistant({ params, searchParams }: PageProps<"/p/[id]/assistant"
     <>
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
-        title="ผู้ช่วย AI"
+        title="AI assistant"
         description={
           <p>
-            ถามเกี่ยวกับพอร์ตนี้เป็นภาษาไทย เช่น ความเสี่ยง หรือ &ldquo;ถ้าเปลี่ยนสัดส่วนแล้วตัวเลขเปลี่ยนอย่างไร&rdquo;
-            ผู้ช่วยดึงตัวเลขจากเครื่องมือคำนวณของระบบเท่านั้น
+            Ask about this portfolio in English or Thai, such as its risk or &ldquo;how do the figures change if I change
+            the weights?&rdquo; The assistant answers in the language you ask in and takes every figure from the app&rsquo;s
+            own calculations.
           </p>
         }
       />

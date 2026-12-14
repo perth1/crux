@@ -31,9 +31,9 @@ const TD = "px-2 py-1.5 whitespace-nowrap first:pl-5 last:pr-5";
 const MONEY_INPUT = /^\d{0,12}(\.\d{0,2})?$/;
 const PERCENT_INPUT = /^\d{0,3}(\.\d{0,2})?$/;
 const CALENDAR_OPTIONS: { value: Calendar; label: string }[] = [
-  { value: "monthly", label: "ทุกเดือน" },
-  { value: "quarterly", label: "ทุกไตรมาส" },
-  { value: "yearly", label: "ทุกปี" },
+  { value: "monthly", label: "Monthly" },
+  { value: "quarterly", label: "Quarterly" },
+  { value: "yearly", label: "Annually" },
 ];
 
 interface Props {
@@ -60,7 +60,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
 
   const run = () => {
     if (!check.success) {
-      setError(check.error.issues[0]?.message ?? "ตรวจสอบการตั้งค่า");
+      setError(check.error.issues[0]?.message ?? "Check the settings");
       return;
     }
     setError(null);
@@ -79,8 +79,8 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
       <Card aria-labelledby="bt-settings-title">
         <CardHeader
           titleId="bt-settings-title"
-          title="ตั้งค่าการทดสอบ"
-          description="ลงทุนตามสัดส่วนที่เลือกตั้งแต่ต้นช่วง แล้วเทียบผลของการปรับพอร์ตกลับสู่สัดส่วนนั้นแต่ละแบบ"
+          title="Backtest settings"
+          description="Invest at the chosen weights from the start of the period, then compare each way of rebalancing back to them."
         />
         <form
           className="flex flex-col gap-4 px-5 pb-5"
@@ -90,7 +90,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
           }}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field id="bt-source" label="สัดส่วนที่ใช้ทดสอบ">
+            <Field id="bt-source" label="Weights to test">
               <NativeSelect
                 id="bt-source"
                 value={params.weightSource}
@@ -99,12 +99,12 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
                 {WEIGHT_SOURCES.map((s) => (
                   <option key={s} value={s} disabled={s === "target" && !targetsUsable}>
                     {WEIGHT_SOURCE_LABEL[s]}
-                    {s === "target" && !targetsUsable ? " (ยังไม่ได้ตั้ง)" : ""}
+                    {s === "target" && !targetsUsable ? " (not set)" : ""}
                   </option>
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="bt-frequency" label="ความถี่ข้อมูล">
+            <Field id="bt-frequency" label="Data frequency">
               <NativeSelect
                 id="bt-frequency"
                 value={params.frequency}
@@ -117,7 +117,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="bt-lookback" label="ช่วงทดสอบย้อนหลัง">
+            <Field id="bt-lookback" label="Backtest period">
               <NativeSelect
                 id="bt-lookback"
                 value={params.lookbackYears}
@@ -125,12 +125,12 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
               >
                 {LOOKBACKS.map((y) => (
                   <option key={y} value={y}>
-                    {y} ปี
+                    {y} years
                   </option>
                 ))}
               </NativeSelect>
             </Field>
-            <Field id="bt-capital" label="เงินลงทุนเริ่มต้น (บาท)" error={fieldError("initialCapital")}>
+            <Field id="bt-capital" label="Initial investment (THB)" error={fieldError("initialCapital")}>
               <Input
                 id="bt-capital"
                 inputMode="decimal"
@@ -143,7 +143,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
                 }}
               />
             </Field>
-            <Field id="bt-cost" label="ค่าธรรมเนียมซื้อขาย (% ของมูลค่า)" error={fieldError("costPercent")}>
+            <Field id="bt-cost" label="Trading cost (% of value)" error={fieldError("costPercent")}>
               <Input
                 id="bt-cost"
                 inputMode="decimal"
@@ -159,22 +159,22 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
           </div>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 type-label">นโยบายที่เปรียบเทียบ</legend>
+            <legend className="mb-2 type-label">Policies to compare</legend>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Check id="bt-hold" checked={params.buyAndHold} onChange={(v) => set("buyAndHold", v)} label="ซื้อแล้วถือ (ไม่ปรับ)" />
+              <Check id="bt-hold" checked={params.buyAndHold} onChange={(v) => set("buyAndHold", v)} label="Buy and hold (no rebalancing)" />
               {CALENDAR_OPTIONS.map((c) => (
                 <Check
                   key={c.value}
                   id={`bt-${c.value}`}
                   checked={params.calendars.includes(c.value)}
                   onChange={(v) => toggleCalendar(c.value, v)}
-                  label={`ปรับ${c.label}`}
+                  label={`Rebalance ${c.label.toLowerCase()}`}
                 />
               ))}
               <span className="flex items-center gap-2">
-                <Check id="bt-threshold" checked={params.threshold} onChange={(v) => set("threshold", v)} label="ปรับเมื่อเบี่ยงเกิน ±" />
+                <Check id="bt-threshold" checked={params.threshold} onChange={(v) => set("threshold", v)} label="When drift exceeds ±" />
                 <Input
-                  aria-label="กรอบการเบี่ยง (จุด)"
+                  aria-label="Drift band (pts)"
                   inputMode="decimal"
                   autoComplete="off"
                   className="num h-control-sm w-16 text-right"
@@ -186,7 +186,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
                     if (PERCENT_INPUT.test(v)) set("band", v);
                   }}
                 />
-                <span className="type-body">จุด</span>
+                <span className="type-body">pts</span>
               </span>
             </div>
             {(fieldError("buyAndHold") || fieldError("band")) && (
@@ -196,7 +196,7 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={running}>
-              {running ? "กำลังทดสอบ…" : "ทดสอบย้อนหลัง"}
+              {running ? "Running…" : "Run backtest"}
             </Button>
             {error && (
               <p role="alert" className="type-body text-danger">
@@ -211,12 +211,13 @@ export function BacktestWorkbench({ portfolioId, initial, initialParams, targets
 
       {skipped.length > 0 && (
         <p className="type-caption text-muted-foreground">
-          ไม่ได้นำมาคำนวณ: {skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
+          Left out: {skipped.map((s) => `${s.symbol} (${s.reason})`).join(", ")}
         </p>
       )}
       <p className="max-w-[80ch] type-caption text-muted-foreground">
-        ผลทดสอบย้อนหลังเป็นสถานการณ์จำลองจากราคาในอดีต (แปลงเป็นบาท) ไม่ได้บอกผลตอบแทนในอนาคต ค่าธรรมเนียมคิดจากมูลค่าที่ซื้อขาย
-        ของสินทรัพย์ที่ไม่ใช่เงินสด รวมการซื้อครั้งแรก ยังไม่รวมภาษีและปันผลที่ไม่ได้สะท้อนในราคาปรับแล้ว
+        Backtests simulate past prices (converted to THB) and are not a guarantee of future results or investment advice.
+        Costs are charged on the traded value of non-cash assets, including the first purchase. Taxes and dividends not
+        reflected in adjusted prices are excluded.
       </p>
     </>
   );
@@ -231,13 +232,13 @@ function Results({ view }: { view: BacktestView }) {
       <Card aria-labelledby="bt-result-title">
         <CardHeader
           titleId="bt-result-title"
-          title="ผลการทดสอบย้อนหลัง"
+          title="Backtest results"
           description={
             <>
-              ข้อมูล{FREQUENCY_LABEL[q.frequency].split(" ")[0]} <span className="num">{formatDate(q.start)}</span> ถึง{" "}
+              {FREQUENCY_LABEL[q.frequency].split(" ")[0]} data, <span className="num">{formatDate(q.start)}</span> to{" "}
               <span className="num">{formatDate(q.data_as_of)}</span> (<span className="num">{formatNumber(q.observations, 0)}</span>{" "}
-              ช่วง) เริ่มด้วย <span className="num">{formatTHB(q.initial_capital)}</span> ค่าธรรมเนียม{" "}
-              <span className="num">{formatPercent(q.cost_bps / 10_000)}</span> ของมูลค่าที่ซื้อขาย
+              periods). Starting with <span className="num">{formatTHB(q.initial_capital)}</span>, trading cost{" "}
+              <span className="num">{formatPercent(q.cost_bps / 10_000)}</span> of traded value
             </>
           }
         />
@@ -248,16 +249,16 @@ function Results({ view }: { view: BacktestView }) {
           <table className="w-full min-w-[960px] type-body">
             <thead className="border-b bg-surface text-left text-muted-foreground">
               <tr>
-                <th scope="col" className={TH}>นโยบาย</th>
-                <th scope="col" className={cn(TH, "text-right")}>มูลค่าสุดท้าย</th>
-                <th scope="col" className={cn(TH, "text-right")}>ผลตอบแทนรวม</th>
+                <th scope="col" className={TH}>Policy</th>
+                <th scope="col" className={cn(TH, "text-right")}>Final value</th>
+                <th scope="col" className={cn(TH, "text-right")}>Total return</th>
                 <th scope="col" className={cn(TH, "text-right")}>CAGR</th>
-                <th scope="col" className={cn(TH, "text-right")}>ความผันผวน</th>
+                <th scope="col" className={cn(TH, "text-right")}>Volatility</th>
                 <th scope="col" className={cn(TH, "text-right")}>Sharpe</th>
-                <th scope="col" className={cn(TH, "text-right")}>ลดลงสูงสุด</th>
-                <th scope="col" className={cn(TH, "text-right")}>ปรับ (ครั้ง)</th>
-                <th scope="col" className={cn(TH, "text-right")}>Turnover ต่อปี</th>
-                <th scope="col" className={cn(TH, "text-right")}>ค่าธรรมเนียมรวม</th>
+                <th scope="col" className={cn(TH, "text-right")}>Max drawdown</th>
+                <th scope="col" className={cn(TH, "text-right")}>Rebalances</th>
+                <th scope="col" className={cn(TH, "text-right")}>Turnover per year</th>
+                <th scope="col" className={cn(TH, "text-right")}>Total costs</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -281,29 +282,30 @@ function Results({ view }: { view: BacktestView }) {
           </table>
         </div>
         <p className="border-t px-5 py-3 type-caption text-muted-foreground">
-          Turnover คือมูลค่าที่ซื้อขายเฉลี่ยต่อปีเทียบกับมูลค่าพอร์ต (ไม่นับการซื้อครั้งแรก) ค่าธรรมเนียมรวมนับการซื้อครั้งแรกด้วย
+          Turnover is the average value traded per year relative to portfolio value (excluding the first purchase). Total
+          costs include the first purchase.
         </p>
       </Card>
 
       <Card aria-labelledby="bt-weights-title">
         <CardHeader
           titleId="bt-weights-title"
-          title="สัดส่วนที่ใช้ทดสอบ"
+          title="Weights tested"
           description={
             view.params.weightSource === "target"
-              ? "แบ่งเป้าหมายรายกลุ่มให้สินทรัพย์ในกลุ่มตามมูลค่าที่ถืออยู่ตอนนี้"
-              : "สัดส่วนตามมูลค่าที่ถืออยู่ตอนนี้"
+              ? "Each class target is split across its assets by the value held today"
+              : "Weights by the value held today"
           }
         />
         <div className="overflow-x-auto pb-2">
           <table className="w-full min-w-[640px] type-body">
             <thead className="border-y bg-surface text-left text-muted-foreground">
               <tr>
-                <th scope="col" className={TH}>สินทรัพย์</th>
-                <th scope="col" className={TH}>กลุ่ม</th>
-                <th scope="col" className={cn(TH, "text-right")}>ถืออยู่ตอนนี้</th>
-                <th scope="col" className={cn(TH, "text-right")}>สัดส่วนที่ใช้</th>
-                {hold && <th scope="col" className={cn(TH, "text-right")}>ปลายช่วงถ้าไม่ปรับ</th>}
+                <th scope="col" className={TH}>Asset</th>
+                <th scope="col" className={TH}>Class</th>
+                <th scope="col" className={cn(TH, "text-right")}>Held today</th>
+                <th scope="col" className={cn(TH, "text-right")}>Weight used</th>
+                {hold && <th scope="col" className={cn(TH, "text-right")}>End weight without rebalancing</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -323,7 +325,7 @@ function Results({ view }: { view: BacktestView }) {
                     </td>
                     <td className={cn(TD, "num text-right")}>{formatPercent(a.currentWeight)}</td>
                     <td className={cn(TD, "num text-right font-medium")}>
-                      {used === undefined ? <span className="font-normal text-muted-foreground">ไม่ได้คำนวณ</span> : formatPercent(used)}
+                      {used === undefined ? <span className="font-normal text-muted-foreground">Not calculated</span> : formatPercent(used)}
                     </td>
                     {hold && (
                       <td className={cn(TD, "num text-right text-muted-foreground")}>
@@ -339,11 +341,11 @@ function Results({ view }: { view: BacktestView }) {
       </Card>
 
       {(q.warnings.length > 0 || Object.keys(q.excluded).length > 0 || view.droppedClasses.length > 0) && (
-        <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="ข้อสังเกตของข้อมูล">
+        <ul className="flex list-disc flex-col gap-1 pl-5 type-caption text-warning" aria-label="Data notes">
           {view.droppedClasses.length > 0 && (
             <li>
-              ไม่มีสินทรัพย์ในกลุ่ม {view.droppedClasses.map((c) => ASSET_CLASS_LABEL[c as AssetClass] ?? c).join(", ")}{" "}
-              จึงปรับสัดส่วนกลุ่มที่เหลือรวมเป็น 100%
+              No holdings in {view.droppedClasses.map((c) => ASSET_CLASS_LABEL[c as AssetClass] ?? c).join(", ")}, so the
+              remaining class targets are rescaled to 100%
             </li>
           )}
           {Object.entries(q.excluded)

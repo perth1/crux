@@ -7,7 +7,7 @@ import type { createClient } from "@/lib/supabase/server";
 type Supabase = Pick<Awaited<ReturnType<typeof createClient>>, "rpc">;
 
 export const SNAPSHOT_STALE_WARNING =
-  "กราฟมูลค่าพอร์ตและเงินปันผลอัตโนมัติยังปรับตามรายการนี้ไม่สำเร็จ ระบบจะปรับให้เมื่อบันทึกรายการถัดไปหรือภายในคืนนี้";
+  "The value chart and automatic dividends haven't caught up with this change yet. They will update with your next transaction or overnight.";
 
 /**
  * After a ledger write: rebuild automatic dividends and daily values from `fromDate`.

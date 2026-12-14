@@ -48,7 +48,7 @@ export function ClassMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={pending}
-        aria-label={`กลุ่มที่ ${symbol} นับเป็น: ${ASSET_CLASS_LABEL[allocationClass]} เปลี่ยนกลุ่ม`}
+        aria-label={`${symbol} counts as ${ASSET_CLASS_LABEL[allocationClass]}. Change class`}
         className={cn(
           "inline-flex h-control-sm items-center gap-1.5 rounded-sm border px-2 type-caption transition-colors duration-(--duration-fast)",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-60",
@@ -63,7 +63,7 @@ export function ClassMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel className="font-normal text-muted-foreground">
-          นับ {symbol} ในสัดส่วนการลงทุนเป็น
+          Count {symbol} in the allocation as
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={allocationClass} onValueChange={choose}>
@@ -71,7 +71,7 @@ export function ClassMenu({
             <DropdownMenuRadioItem key={c} value={c}>
               <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[c])} aria-hidden />
               {ASSET_CLASS_LABEL[c]}
-              {c === catalogClass && <span className="ml-auto text-muted-foreground">ตามตลาด</span>}
+              {c === catalogClass && <span className="ml-auto text-muted-foreground">Default</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

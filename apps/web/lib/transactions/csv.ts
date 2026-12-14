@@ -14,7 +14,7 @@ import type { FormTxnType, TransactionFormValues } from "./schema";
  * - buy / sell: symbol, quantity, price (per unit, asset currency), fee optional
  * - deposit / withdraw: currency (or symbol THB / USD) and amount
  * - fx_rate: baht per US dollar for USD rows; blank = the rate stored for that day
- * - unit: gold only, "baht" (บาททองคำ, default) or "oz"
+ * - unit: gold only, "baht" (baht-weight, default) or "oz"
  * Thai headers and type names are accepted too (วันที่, ประเภท, ซื้อ, ขาย, ฝาก, ถอน …), and dates as
  * YYYY-MM-DD or DD/MM/YYYY in either the Christian or the Buddhist era.
  */
@@ -172,22 +172,22 @@ export type CsvParseResult =
 /** Header row → column map, then one record per data row. */
 export function readTransactionsCsv(text: string): CsvParseResult {
   if (new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) {
-    return { ok: false, message: `ไฟล์ใหญ่เกิน ${MAX_IMPORT_BYTES / 1024} KB` };
+    return { ok: false, message: `The file is larger than ${MAX_IMPORT_BYTES / 1024} KB` };
   }
   const rows = parseCsv(text);
   const [header, ...data] = rows;
-  if (!header) return { ok: false, message: "ไฟล์ว่าง" };
+  if (!header) return { ok: false, message: "The file is empty" };
   const columns = header.cells.map((c) => HEADER_ALIASES[c.trim().toLowerCase()] ?? null);
   const missing = (["date", "type"] as const).filter((c) => !columns.includes(c));
   if (missing.length) {
     return {
       ok: false,
-      message: `ไม่พบคอลัมน์ ${missing.join(", ")} ในแถวแรก (หัวตารางที่รองรับ: ${CSV_COLUMNS.join(", ")})`,
+      message: `Column ${missing.join(", ")} not found in the first row (supported headers: ${CSV_COLUMNS.join(", ")})`,
     };
   }
-  if (data.length === 0) return { ok: false, message: "ไม่มีรายการในไฟล์" };
+  if (data.length === 0) return { ok: false, message: "The file has no transactions" };
   if (data.length > MAX_IMPORT_ROWS) {
-    return { ok: false, message: `นำเข้าได้ครั้งละไม่เกิน ${formatNumber(MAX_IMPORT_ROWS, 0)} รายการ` };
+    return { ok: false, message: `Up to ${formatNumber(MAX_IMPORT_ROWS, 0)} transactions can be imported at once` };
   }
   const records = data.map(({ line, cells }) => {
     const values = Object.fromEntries(CSV_COLUMNS.map((c) => [c, ""])) as Record<CsvColumn, string>;
@@ -209,23 +209,23 @@ export function classifyRecord(v: Record<CsvColumn, string>): RecordCheck {
   const type = TYPE_ALIASES[typeKey];
   if (!type) {
     if (["dividend", "ปันผล", "เงินปันผล"].includes(typeKey)) {
-      return { ok: false, message: "เงินปันผลบันทึกให้อัตโนมัติจากวันขึ้นเครื่องหมาย XD ไม่ต้องนำเข้า" };
+      return { ok: false, message: "Dividends are recorded automatically on the ex-date; no need to import them" };
     }
-    return { ok: false, message: `ไม่รู้จักประเภท "${v.type}" (ใช้ buy, sell, deposit หรือ withdraw)` };
+    return { ok: false, message: `Unknown type "${v.type}" (use buy, sell, deposit or withdraw)` };
   }
   const date = normalizeDate(v.date);
-  if (!date) return { ok: false, message: `วันที่ "${v.date}" ไม่ถูกต้อง (ใช้ YYYY-MM-DD หรือ DD/MM/YYYY)` };
+  if (!date) return { ok: false, message: `Invalid date "${v.date}" (use YYYY-MM-DD or DD/MM/YYYY)` };
   if (v.unit.trim() && !UNIT_ALIASES[v.unit.trim().toLowerCase()]) {
-    return { ok: false, message: `หน่วย "${v.unit}" ไม่ถูกต้อง (ทองคำใช้ baht หรือ oz)` };
+    return { ok: false, message: `Invalid unit "${v.unit}" (gold uses baht or oz)` };
   }
 
   const symbol = v.symbol.trim().toUpperCase() || null;
   if (type === "deposit" || type === "withdraw") {
     const cur = (v.currency.trim() || symbol?.replace(/^CASH-/, "") || "").toUpperCase();
-    if (cur !== "THB" && cur !== "USD") return { ok: false, message: "ฝาก/ถอนต้องระบุสกุลเงิน THB หรือ USD" };
+    if (cur !== "THB" && cur !== "USD") return { ok: false, message: "Deposits and withdrawals need a currency: THB or USD" };
     return { ok: true, type, date, symbol: null, currency: cur };
   }
-  if (!symbol) return { ok: false, message: "ซื้อ/ขายต้องระบุสัญลักษณ์" };
+  if (!symbol) return { ok: false, message: "Buys and sells need a symbol" };
   return { ok: true, type, date, symbol, currency: null };
 }
 
@@ -295,11 +295,11 @@ export function toTransactionsCsv(rows: readonly TransactionRow[]): string {
 /** The downloadable template: the header and one example of each type. */
 export const CSV_TEMPLATE = [
   CSV_COLUMNS.join(","),
-  "2026-01-05,deposit,,,,,100000,THB,,,เงินเดือน",
+  "2026-01-05,deposit,,,,,100000,THB,,,Salary",
   "2026-01-06,buy,PTT,1000,34.25,53.40,,,,,",
   "2026-01-06,deposit,,,,,1000,USD,33.80,,",
   "2026-01-07,buy,AAPL,2,245.10,0,,,,,",
-  "2026-01-08,buy,GOLD,1,42500,,,,,baht,ทองคำแท่ง 1 บาท",
+  "2026-01-08,buy,GOLD,1,42500,,,,,baht,1 baht-weight gold bar",
   "2026-02-03,sell,PTT,500,35.00,27.30,,,,,",
   "",
 ].join("\r\n");

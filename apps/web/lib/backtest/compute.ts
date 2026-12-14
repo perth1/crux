@@ -50,12 +50,12 @@ export async function computeBacktest(setup: BacktestSetup, params: BacktestPara
   let dropped: string[] = [];
   if (params.weightSource === "target") {
     const split = splitTargets(universe.assets, targets.weights);
-    if (!split) return { status: "error", message: "ยังไม่ได้ตั้งสัดส่วนเป้าหมาย หรือไม่มีสินทรัพย์ในกลุ่มที่ตั้งไว้" };
+    if (!split) return { status: "error", message: "No target allocation set, or no holdings in the targeted classes" };
     weights = split.weights;
     dropped = split.dropped;
   }
   if (!Object.values(weights).some((w) => w > 0) || !universe.assets.some((a) => a.id !== "cash" && (weights[a.id] ?? 0) > 0)) {
-    return { status: "error", message: "ต้องมีสินทรัพย์ที่มีความเสี่ยงอย่างน้อย 1 รายการในสัดส่วนที่ใช้" };
+    return { status: "error", message: "The weights need at least one non-cash asset" };
   }
 
   const body = toBacktestRequest(universe.assets, weights, params, riskFreeRate);

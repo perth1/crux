@@ -74,7 +74,7 @@ function DialogContent({
             className="absolute top-4 right-3 grid size-control-sm place-items-center rounded-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none"
           >
             <XIcon className="size-4" aria-hidden />
-            <span className="sr-only">ปิด</span>
+            <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
@@ -112,7 +112,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">ปิด</Button>
+          <Button variant="outline">Close</Button>
         </DialogPrimitive.Close>
       )}
     </div>

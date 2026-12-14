@@ -22,29 +22,29 @@ export function DriftTable({ rows, band }: { rows: DriftRow[]; band: string }) {
   return (
     <div className="relative overflow-x-auto [&_tbody>tr:last-child]:border-b-0">
       <table className="w-full min-w-[720px] border-collapse text-sm">
-        <caption className="sr-only">สัดส่วนจริงเทียบเป้าหมายแต่ละกลุ่มสินทรัพย์</caption>
+        <caption className="sr-only">Actual weight against target for each asset class</caption>
         <thead>
           <tr className="border-y bg-surface text-left type-label text-muted-foreground">
             <th scope="col" className={TH}>
-              กลุ่มสินทรัพย์
+              Asset class
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              มูลค่า (บาท)
+              Value (THB)
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              สัดส่วนจริง
+              Actual
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              เป้าหมาย
+              Target
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              ส่วนต่าง
+              Drift
             </th>
             <th scope="col" className={cn(TH, "w-[28%]")}>
-              <span className="sr-only">แผนภาพส่วนต่าง</span>
+              <span className="sr-only">Drift chart</span>
             </th>
             <th scope="col" className={cn(TH, "text-right")}>
-              สถานะ
+              Status
             </th>
           </tr>
         </thead>
@@ -84,9 +84,9 @@ export function DriftTable({ rows, band }: { rows: DriftRow[]; band: string }) {
                 </td>
                 <td className={cn(TD, "text-right")}>
                   {r.outOfBand ? (
-                    <Badge variant="warning">{drift.gt(0) ? "สูงกว่ากรอบ" : "ต่ำกว่ากรอบ"}</Badge>
+                    <Badge variant="warning">{drift.gt(0) ? "Above band" : "Below band"}</Badge>
                   ) : (
-                    <span className="type-caption text-muted-foreground">ในกรอบ</span>
+                    <span className="type-caption text-muted-foreground">Within band</span>
                   )}
                 </td>
               </tr>

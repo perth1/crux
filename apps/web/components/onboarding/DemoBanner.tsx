@@ -11,10 +11,10 @@ export async function DemoBanner() {
     <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-info-subtle px-4 py-2 text-sm text-info lg:px-8">
       <FlaskConical className="size-4 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">
-        บัญชีทดลอง: ข้อมูลทั้งหมดจะถูกลบอัตโนมัติใน 7 วันนับจากวันที่เริ่ม ผู้ช่วย AI ใช้ได้ 5 ข้อความต่อวัน
+        Demo account: all data is deleted automatically 7 days after it was started. The AI assistant allows 5 messages a day.
       </p>
       <Link href="/settings#save-account" className="font-medium underline underline-offset-2">
-        บันทึกบัญชีด้วยอีเมล
+        Save with email
       </Link>
     </div>
   );

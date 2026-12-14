@@ -9,7 +9,7 @@ import { ratioToPercent } from "@/lib/profile/schema";
 
 import { DeleteAccountSection, ProfileForm, ThemeSetting } from "./SettingsForms";
 
-export const metadata: Metadata = { title: "ตั้งค่า" };
+export const metadata: Metadata = { title: "Settings" };
 
 function Section({
   id,
@@ -39,14 +39,14 @@ function Section({
 export default function SettingsPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col">
-      <h1 className="pb-6 type-h1">ตั้งค่า</h1>
+      <h1 className="pb-6 type-h1">Settings</h1>
       <Suspense fallback={null}>
         <SaveAccountSection />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
         <ProfileSection />
       </Suspense>
-      <Section title="การแสดงผล" description="ธีมสีของหน้าจอ บันทึกในเบราว์เซอร์นี้">
+      <Section title="Appearance" description="Colour theme, saved in this browser">
         <ThemeSetting />
       </Section>
       <Suspense fallback={<Skeleton className="h-24 w-full rounded-lg" />}>
@@ -62,8 +62,8 @@ async function SaveAccountSection() {
   return (
     <Section
       id="save-account"
-      title="บันทึกบัญชีทดลอง"
-      description="บัญชีทดลองถูกลบอัตโนมัติใน 7 วัน ยืนยันอีเมลเพื่อเก็บพอร์ตและรายการทั้งหมดไว้ใช้ต่อ"
+      title="Keep this demo account"
+      description="Demo accounts are deleted automatically after 7 days. Confirm an email to keep your portfolios and transactions."
     >
       <SaveDemoAccount />
     </Section>
@@ -74,8 +74,8 @@ async function ProfileSection() {
   const profile = await getProfile();
   return (
     <Section
-      title="โปรไฟล์"
-      description="อัตราผลตอบแทนไร้ความเสี่ยงใช้คำนวณ Sharpe Ratio และ Optimizer"
+      title="Profile"
+      description="The risk-free rate is used for the Sharpe ratio and the optimizer"
     >
       <ProfileForm
         email={profile.email}
@@ -90,8 +90,8 @@ async function DangerSection() {
   const profile = await getProfile();
   return (
     <Section
-      title="ลบบัญชี"
-      description="ลบบัญชีและข้อมูลทั้งหมด (พอร์ต รายการ ผลวิเคราะห์) อย่างถาวรตาม PDPA"
+      title="Delete account"
+      description="Permanently delete your account and all data (portfolios, transactions, analyses), as provided for by the PDPA"
       tone="danger"
     >
       <DeleteAccountSection email={profile.email} />

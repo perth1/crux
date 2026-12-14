@@ -93,7 +93,7 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="กรองตามประเภทสินทรัพย์" className="flex flex-wrap gap-1">
+      <div role="group" aria-label="Filter by asset class" className="flex flex-wrap gap-1">
         {(["all", ...classes] as const).map((c) => (
           <button
             key={c}
@@ -109,7 +109,7 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
             )}
           >
             {c !== "all" && <span className={cn("size-2 rounded-[2px]", ASSET_CLASS_BG[c])} aria-hidden />}
-            {c === "all" ? "ทั้งหมด" : ASSET_CLASS_LABEL[c]}
+            {c === "all" ? "All" : ASSET_CLASS_LABEL[c]}
           </button>
         ))}
       </div>
@@ -118,28 +118,28 @@ export function HoldingsTable({ holdings }: { holdings: HoldingView[] }) {
           ancestor here it escapes the scroller and widens the whole page on phones. */}
       <div className="relative overflow-x-auto rounded-xl border bg-surface-card shadow-card [&_tbody>tr:last-child]:border-b-0">
         <table className="w-full min-w-[1100px] border-collapse text-sm">
-          <caption className="sr-only">สินทรัพย์ที่ถือ มูลค่าเป็นเงินบาท ณ ราคาปิดล่าสุด</caption>
+          <caption className="sr-only">Holdings, valued in THB at the latest close</caption>
           <thead>
             <tr className="border-b bg-surface text-left type-label text-muted-foreground">
-              <SortHeader label="สินทรัพย์" k="symbol" sort={sort} onSort={onSort} align="left" />
+              <SortHeader label="Asset" k="symbol" sort={sort} onSort={onSort} align="left" />
               <th scope="col" className={TH}>
-                นับเป็นกลุ่ม
+                Counts as
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                จำนวน
+                Quantity
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                ต้นทุนเฉลี่ย
+                Average cost
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                ราคาล่าสุด
+                Latest price
               </th>
-              <SortHeader label="มูลค่า (บาท)" k="value" sort={sort} onSort={onSort} />
-              <SortHeader label="สัดส่วน" k="weight" sort={sort} onSort={onSort} />
-              <SortHeader label="กำไร/ขาดทุน (บาท)" k="pnl" sort={sort} onSort={onSort} />
+              <SortHeader label="Value (THB)" k="value" sort={sort} onSort={onSort} />
+              <SortHeader label="Weight" k="weight" sort={sort} onSort={onSort} />
+              <SortHeader label="P/L (THB)" k="pnl" sort={sort} onSort={onSort} />
               <SortHeader label="%" k="pnlPct" sort={sort} onSort={onSort} />
               <th scope="col" className={cn(TH, "text-right")}>
-                วันที่ราคา
+                Price date
               </th>
             </tr>
           </thead>
@@ -167,7 +167,7 @@ function HoldingRow({ h }: { h: HoldingView }) {
       <th scope="row" className={cn(TD, "text-left font-normal")}>
         <span className="flex items-center gap-2">
           <span className={cn("size-2 shrink-0 rounded-[2px]", ASSET_CLASS_BG[h.allocationClass])} aria-hidden />
-          <span className="font-medium">{cash ? `เงินสด ${h.currency}` : h.displaySymbol}</span>
+          <span className="font-medium">{cash ? `Cash ${h.currency}` : h.displaySymbol}</span>
         </span>
         {!cash && <span className="block max-w-56 truncate pl-4 type-caption text-muted-foreground">{h.name}</span>}
       </th>
@@ -190,8 +190,8 @@ function HoldingRow({ h }: { h: HoldingView }) {
           </>
         ) : gold ? (
           <>
-            {formatQuantity(ozToBahtGold(h.quantity).toDecimalPlaces(4).toString(), 4)} บาททองคำ
-            <span className="block type-caption text-muted-foreground">{formatQuantity(h.quantity, 4)} ออนซ์</span>
+            {formatQuantity(ozToBahtGold(h.quantity).toDecimalPlaces(4).toString(), 4)} baht-weight
+            <span className="block type-caption text-muted-foreground">{formatQuantity(h.quantity, 4)} oz</span>
           </>
         ) : (
           formatQuantity(h.quantity, qd)
@@ -210,7 +210,7 @@ function HoldingRow({ h }: { h: HoldingView }) {
         ) : gold ? (
           <>
             {formatNumber(perOzToPerBahtGold(h.price).toString())}
-            <span className="block type-caption text-muted-foreground">ต่อบาททองคำ, ประมาณการ</span>
+            <span className="block type-caption text-muted-foreground">per baht-weight, estimated</span>
           </>
         ) : (
           <>
@@ -219,7 +219,7 @@ function HoldingRow({ h }: { h: HoldingView }) {
           </>
         )}
       </td>
-      <td className={cn(TD, "num text-right font-medium")}>{h.valueThb === null ? "ไม่มีราคา" : formatNumber(h.valueThb)}</td>
+      <td className={cn(TD, "num text-right font-medium")}>{h.valueThb === null ? "No price" : formatNumber(h.valueThb)}</td>
       <td className={cn(TD, "num text-right")}>{h.weight === null ? "" : formatPercent(h.weight)}</td>
       <td className={cn(TD, "text-right")}>{h.unrealizedThb !== null && <SignedChange value={h.unrealizedThb} kind="number" />}</td>
       <td className={cn(TD, "text-right")}>{h.unrealizedPct !== null && <SignedChange value={h.unrealizedPct} kind="percent" />}</td>
@@ -227,12 +227,12 @@ function HoldingRow({ h }: { h: HoldingView }) {
         {!cash && h.priceDate && <span className="num text-muted-foreground">{formatDate(h.priceDate)}</span>}
         {h.priceIsTrade ? (
           <Badge variant="info" className="mt-0.5 flex ml-auto">
-            ราคาจากรายการ
+            Trade price
           </Badge>
         ) : (
           stale && (
             <Badge variant="warning" className="mt-0.5 flex ml-auto">
-              ราคาเก่า {h.priceAgeDays} วัน
+              {h.priceAgeDays} {h.priceAgeDays === 1 ? "day" : "days"} old
             </Badge>
           )
         )}

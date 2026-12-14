@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="th"
+      lang="en"
       className={`${roboto.variable} ${notoThai.variable} h-full antialiased`}
       suppressHydrationWarning
     >

@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { fieldErrorsOf, PortfolioId, PortfolioInput, type PortfolioFormState } from "./schema";
 
-const GENERIC_ERROR = "บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+const GENERIC_ERROR = "Couldn't save. Please try again.";
 
 function submitted(formData: FormData) {
   return {
@@ -21,7 +21,7 @@ function submitted(formData: FormData) {
 function fromDbError(error: PostgrestError, formData?: FormData): PortfolioFormState {
   const values = formData ? submitted(formData) : undefined;
   if (error.code === "23505") {
-    return { status: "error", fieldErrors: { name: "มีพอร์ตชื่อนี้อยู่แล้ว" }, values };
+    return { status: "error", fieldErrors: { name: "A portfolio with this name already exists" }, values };
   }
   return { status: "error", message: GENERIC_ERROR, values };
 }
@@ -65,7 +65,7 @@ export async function updatePortfolio(
 ): Promise<PortfolioFormState> {
   await getCurrentUser();
   const id = PortfolioId.safeParse(formData.get("id"));
-  if (!id.success) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (!id.success) return { status: "error", message: "Portfolio not found" };
   const parsed = readForm(formData);
   if (!parsed.success) return invalid(parsed.error, formData);
 
@@ -76,16 +76,16 @@ export async function updatePortfolio(
     .eq("id", id.data)
     .select("id");
   if (error) return fromDbError(error, formData);
-  if (data.length === 0) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (data.length === 0) return { status: "error", message: "Portfolio not found" };
 
   refreshApp();
-  return { status: "success", message: "บันทึกการแก้ไขแล้ว" };
+  return { status: "success", message: "Changes saved" };
 }
 
 export async function setPortfolioArchived(id: string, archived: boolean): Promise<PortfolioFormState> {
   await getCurrentUser();
   const parsedId = PortfolioId.safeParse(id);
-  if (!parsedId.success) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (!parsedId.success) return { status: "error", message: "Portfolio not found" };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -94,12 +94,12 @@ export async function setPortfolioArchived(id: string, archived: boolean): Promi
     .eq("id", parsedId.data)
     .select("id");
   if (error) return fromDbError(error);
-  if (data.length === 0) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (data.length === 0) return { status: "error", message: "Portfolio not found" };
 
   refreshApp();
   return {
     status: "success",
-    message: archived ? "เก็บพอร์ตถาวรแล้ว" : "นำพอร์ตกลับมาใช้งานแล้ว",
+    message: archived ? "Portfolio archived" : "Portfolio restored",
   };
 }
 
@@ -109,7 +109,7 @@ export async function deletePortfolio(
 ): Promise<PortfolioFormState> {
   await getCurrentUser();
   const id = PortfolioId.safeParse(formData.get("id"));
-  if (!id.success) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (!id.success) return { status: "error", message: "Portfolio not found" };
 
   const supabase = await createClient();
   const { data: current } = await supabase
@@ -117,10 +117,10 @@ export async function deletePortfolio(
     .select("name")
     .eq("id", id.data)
     .maybeSingle();
-  if (!current) return { status: "error", message: "ไม่พบพอร์ต" };
+  if (!current) return { status: "error", message: "Portfolio not found" };
   // Server-side check of the typed confirmation, not just the disabled button.
   if (String(formData.get("confirm") ?? "").trim() !== current.name) {
-    return { status: "error", message: "พิมพ์ชื่อพอร์ตให้ตรงเพื่อยืนยันการลบ" };
+    return { status: "error", message: "Type the portfolio name exactly to confirm deletion" };
   }
 
   const { error } = await supabase.from("portfolios").delete().eq("id", id.data);

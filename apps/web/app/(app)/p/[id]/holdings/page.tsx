@@ -12,7 +12,7 @@ import { getPortfolioSummary } from "@/lib/portfolio/data";
 import { STALE_PRICE_DAYS } from "@/lib/portfolio/summary";
 import { getPortfolio } from "@/lib/portfolios/data";
 
-export const metadata: Metadata = { title: "สินทรัพย์ที่ถือ" };
+export const metadata: Metadata = { title: "Holdings" };
 
 export default function HoldingsPage({ params }: PageProps<"/p/[id]/holdings">) {
   return (
@@ -33,15 +33,15 @@ async function Holdings({ params }: Pick<PageProps<"/p/[id]/holdings">, "params"
     <>
       <PageHeader
         crumbs={portfolioCrumbs(portfolio)}
-        title="สินทรัพย์ที่ถือ"
+        title="Holdings"
         description={
           summary.holdings.length > 0 && (
             <p>
-              มูลค่ารวม <span className="num font-medium text-foreground">{formatTHB(summary.valueThb)}</span>
+              Total value <span className="num font-medium text-foreground">{formatTHB(summary.valueThb)}</span>
               {summary.dataAsOf && (
                 <>
                   {" "}
-                  ที่ราคาปิดล่าสุด ณ <span className="num">{formatDate(summary.dataAsOf)}</span>
+                  at the latest close on <span className="num">{formatDate(summary.dataAsOf)}</span>
                 </>
               )}
             </p>
@@ -53,16 +53,16 @@ async function Holdings({ params }: Pick<PageProps<"/p/[id]/holdings">, "params"
       {summary.holdings.length === 0 ? (
         <EmptyState
           icon={Wallet}
-          title="ยังไม่มีสินทรัพย์ในพอร์ตนี้"
-          description="สินทรัพย์จะแสดงที่นี่เมื่อบันทึกรายการซื้อหรือเงินฝาก"
+          title="No holdings in this portfolio yet"
+          description="Holdings appear here once you record a buy or a deposit"
         />
       ) : (
         <>
           <HoldingsTable holdings={summary.holdings} />
           <p className="max-w-[80ch] type-caption text-muted-foreground">
-            มูลค่าคิดจากราคาปิดล่าสุดคูณอัตราแลกเปลี่ยนล่าสุด ต้นทุนเฉลี่ยเป็นสกุลเงินของสินทรัพย์และรวมค่าธรรมเนียม
-            กำไร/ขาดทุนเทียบกับต้นทุนเป็นเงินบาทตามอัตราแลกเปลี่ยนวันที่ซื้อ ราคาทองคำเป็นราคาประมาณการจากทองคำล่วงหน้า (GC=F)
-            คูณอัตราแลกเปลี่ยน ราคาที่เก่ากว่า {STALE_PRICE_DAYS} วันจะมีป้ายกำกับ
+            Value is the latest close times the latest exchange rate. Average cost is in the asset’s currency and includes fees.
+            P/L compares with the THB cost at the exchange rate on the purchase date. The gold price is estimated from gold futures (GC=F)
+            times the exchange rate. Prices older than {STALE_PRICE_DAYS} days are labelled.
           </p>
         </>
       )}

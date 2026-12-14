@@ -91,11 +91,11 @@ function CashLine({ available, short, currency }: { available: string | null; sh
   return (
     <p className="flex flex-wrap justify-between gap-x-3 type-caption" aria-live="polite">
       <span className="text-muted-foreground">
-        เงินสด{unit}คงเหลือ ณ วันที่ทำรายการ <span className="num">{formatNumber(available)}</span> {unit}
+        {unit} cash on the trade date <span className="num">{formatNumber(available)}</span> {unit}
       </span>
       {short.gt(0) && (
         <span className="text-danger">
-          ไม่พอ ขาดอีก <span className="num">{formatNumber(short.toString())}</span> {unit} บันทึกฝากเงินก่อน
+          Short by <span className="num">{formatNumber(short.toString())}</span> {unit}. Record a deposit first.
         </span>
       )}
     </p>
@@ -151,7 +151,7 @@ export function TransactionForm({
   const cashType = isCashType(type);
   const priceCurrency: Currency | null = cashType ? currency : (asset?.currency ?? null);
   const isGold = !cashType && asset?.assetClass === "gold";
-  const unitLabel = isGold ? GOLD_UNIT_LABEL[unit] : cashType ? null : "หน่วย";
+  const unitLabel = isGold ? GOLD_UNIT_LABEL[unit] : cashType ? null : "units";
   const total = type === "buy" || type === "sell" ? tradeTotal(type, trade.value, fee) : null;
   const needsFx = priceCurrency === "USD";
 
@@ -230,9 +230,9 @@ export function TransactionForm({
       className="relative flex min-h-0 flex-1 flex-col"
     >
       <DialogHeader className="border-b px-5 py-3 pr-12 text-left">
-        <DialogTitle>{transaction ? "แก้ไขรายการ" : "เพิ่มรายการ"}</DialogTitle>
+        <DialogTitle>{transaction ? "Edit transaction" : "Add transaction"}</DialogTitle>
         <DialogDescription className="type-caption">
-          ซื้อขายใช้เงินสดในพอร์ต ปันผลระบบบันทึกให้อัตโนมัติ
+          Trades use the portfolio’s cash. Dividends are recorded automatically.
         </DialogDescription>
       </DialogHeader>
 
@@ -248,7 +248,7 @@ export function TransactionForm({
         {transaction && <input type="hidden" name="id" value={transaction.id} />}
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={fid("type")}>ประเภทรายการ</Label>
+          <Label htmlFor={fid("type")}>Type</Label>
           <Select name="type" value={type} onValueChange={(v) => setType(v as FormTxnType)}>
             <SelectTrigger id={fid("type")} {...err("type")}>
               <SelectValue />
@@ -269,7 +269,7 @@ export function TransactionForm({
 
         {cashType ? (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={fid("currency")}>สกุลเงิน</Label>
+            <Label htmlFor={fid("currency")}>Currency</Label>
             <NativeSelect
               id={fid("currency")}
               name="currency"
@@ -277,19 +277,19 @@ export function TransactionForm({
               onChange={(e) => setCurrency(e.target.value as Currency)}
               {...err("currency")}
             >
-              <option value="THB">เงินบาท (THB)</option>
-              <option value="USD">ดอลลาร์สหรัฐ (USD)</option>
+              <option value="THB">Thai baht (THB)</option>
+              <option value="USD">US dollar (USD)</option>
             </NativeSelect>
             <FieldError id={eid("currency")} message={errors.currency} />
             {currency === "USD" && (
               <p className="type-caption text-muted-foreground">
-                แลกเงินบาทเป็นดอลลาร์: บันทึกถอนเงินบาท แล้วฝากเงินดอลลาร์ด้วยจำนวนที่ได้รับจริง
+                To convert baht to dollars, record a THB withdrawal, then a USD deposit for the amount actually received.
               </p>
             )}
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={fid("asset")}>สินทรัพย์</Label>
+            <Label htmlFor={fid("asset")}>Asset</Label>
             <AssetPicker
               id={fid("asset")}
               value={asset}
@@ -302,7 +302,7 @@ export function TransactionForm({
         )}
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={fid("date")}>วันที่ทำรายการ</Label>
+          <Label htmlFor={fid("date")}>Trade date</Label>
           <Input
             id={fid("date")}
             name="date"
@@ -325,17 +325,17 @@ export function TransactionForm({
           <>
             {isGold && (
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={fid("unit")}>หน่วยทองคำ</Label>
+                <Label htmlFor={fid("unit")}>Gold unit</Label>
                 <NativeSelect id={fid("unit")} name="unit" value={unit} onChange={(e) => setUnit(e.target.value as GoldUnit)}>
-                  <option value="baht">บาททองคำ (ทองคำแท่ง 96.5%)</option>
-                  <option value="oz">ทรอยออนซ์</option>
+                  <option value="baht">Baht-weight (96.5% gold bar)</option>
+                  <option value="oz">Troy ounce</option>
                 </NativeSelect>
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={fid("value")}>
-                  มูลค่าที่{type === "buy" ? "ซื้อ" : "ขาย"}
+                  {type === "buy" ? "Amount bought" : "Amount sold"}
                   {priceCurrency && (
                     <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]})</span>
                   )}
@@ -351,7 +351,7 @@ export function TransactionForm({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={fid("price")}>
-                  ราคาต่อ{isGold ? GOLD_UNIT_LABEL[unit] : "หน่วย"}
+                  Price per {isGold ? GOLD_UNIT_LABEL[unit] : "unit"}
                   {priceCurrency && (
                     <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]})</span>
                   )}
@@ -369,7 +369,7 @@ export function TransactionForm({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={fid("quantity")}>
-                  จำนวน{unitLabel && <span className="font-normal text-muted-foreground"> ({unitLabel})</span>}
+                  Quantity{unitLabel && <span className="font-normal text-muted-foreground"> ({unitLabel})</span>}
                 </Label>
                 <Input
                   id={fid("quantity")}
@@ -385,16 +385,16 @@ export function TransactionForm({
             </div>
             <p className="type-caption text-muted-foreground">
               {trade.typed.includes("value") && trade.typed.includes("quantity")
-                ? "ราคาต่อหน่วยคำนวณจากมูลค่า ÷ จำนวน"
-                : "กรอก 2 ใน 3 ช่อง ระบบคำนวณช่องที่เหลือ หากมีสลิปโบรกเกอร์ ให้กรอกมูลค่าและจำนวนตามสลิป เพราะราคาในสลิปมักปัดเศษ"}
+                ? "Price per unit is amount ÷ quantity"
+                : "Fill in any 2 of the 3 fields and the third is calculated. With a broker slip, enter the amount and quantity from it, since the price on a slip is usually rounded."}
             </p>
             <FieldError id={eid("price")} message={errors.price} />
             <FieldError id={eid("quantity")} message={errors.quantity} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={fid("fee")}>
-                ค่าธรรมเนียมรวมภาษี
+                Fees incl. tax
                 {priceCurrency && (
-                  <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]}, ไม่บังคับ)</span>
+                  <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]}, optional)</span>
                 )}
               </Label>
               <Input
@@ -411,14 +411,14 @@ export function TransactionForm({
             </div>
             {total && priceCurrency && (
               <div className="flex items-baseline justify-between border-t pt-3 text-sm">
-                <span className="text-muted-foreground">{type === "buy" ? "จ่ายรวม" : "ได้รับสุทธิ"}</span>
+                <span className="text-muted-foreground">{type === "buy" ? "Total paid" : "Net proceeds"}</span>
                 <span className="text-right">
                   <span className="num font-medium">
                     {formatQuantity(total, 2)} {CURRENCY_LABEL[priceCurrency]}
                   </span>
                   {totalThb && (
                     <span className="block type-caption text-muted-foreground num">
-                      ประมาณ {formatNumber(totalThb)} บาท
+                      About {formatNumber(totalThb)} THB
                     </span>
                   )}
                 </span>
@@ -433,7 +433,7 @@ export function TransactionForm({
         {cashType && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fid("amount")}>
-              จำนวนเงิน
+              Amount
               {priceCurrency && (
                 <span className="font-normal text-muted-foreground"> ({CURRENCY_LABEL[priceCurrency]})</span>
               )}
@@ -456,7 +456,7 @@ export function TransactionForm({
         {needsFx && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fid("fx")}>
-              อัตราแลกเปลี่ยน <span className="font-normal text-muted-foreground">(บาทต่อ 1 ดอลลาร์)</span>
+              Exchange rate <span className="font-normal text-muted-foreground">(THB per 1 USD)</span>
             </Label>
             <div className="flex h-control">
               <Input
@@ -486,18 +486,18 @@ export function TransactionForm({
             </div>
             <p className="flex flex-wrap items-center gap-x-2 type-caption text-muted-foreground" aria-live="polite">
               {fxLoading ? (
-                "กำลังดึงอัตรา ณ วันที่ทำรายการ…"
+                "Fetching the rate for the trade date…"
               ) : fxAuto ? (
                 fxAsOf ? (
                   <>
-                    อัตราปิด ณ <span className="num">{formatDate(fxAsOf)}</span> จาก Yahoo Finance
+                    Closing rate on <span className="num">{formatDate(fxAsOf)}</span> from Yahoo Finance
                   </>
                 ) : (
-                  "ไม่พบอัตราของวันนั้น กรุณากรอกเอง"
+                  "No rate for that day. Please enter it."
                 )
               ) : (
                 <>
-                  {transaction && fx === transaction.values.fx ? "อัตราที่บันทึกไว้กับรายการนี้" : "ปรับเอง"}
+                  {transaction && fx === transaction.values.fx ? "Rate saved with this transaction" : "Entered manually"}
                   <button
                     type="button"
                     className="rounded-sm text-brand hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -507,7 +507,7 @@ export function TransactionForm({
                       setFxLoading(true);
                     }}
                   >
-                    ใช้อัตรา ณ วันที่ทำรายการ
+                    Use the trade date’s rate
                   </button>
                 </>
               )}
@@ -518,7 +518,7 @@ export function TransactionForm({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={fid("note")}>
-            บันทึก <span className="font-normal text-muted-foreground">(ไม่บังคับ)</span>
+            Note <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
           <Textarea id={fid("note")} name="note" rows={2} maxLength={NOTE_MAX} defaultValue={values?.note} {...err("note")} />
           <FieldError id={eid("note")} message={errors.note} />
@@ -538,20 +538,20 @@ export function TransactionForm({
         >
           <LoaderCircle className="size-6 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
           <p className="font-medium">
-            {addingNewAsset ? `กำลังเพิ่ม ${asset.displaySymbol} และดึงราคาย้อนหลัง 10 ปี…` : "กำลังบันทึกรายการ…"}
+            {addingNewAsset ? `Adding ${asset.displaySymbol} and loading 10 years of prices…` : "Saving the transaction…"}
           </p>
-          {addingNewAsset && <p className="type-caption text-muted-foreground">ใช้เวลาประมาณ 5–20 วินาที</p>}
+          {addingNewAsset && <p className="type-caption text-muted-foreground">This takes about 5–20 seconds</p>}
         </div>
       )}
 
       <DialogFooter className="flex-row justify-end gap-2 border-t px-5 py-3">
         <DialogClose asChild>
           <Button type="button" variant="outline">
-            ยกเลิก
+            Cancel
           </Button>
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending ? "กำลังบันทึก…" : transaction ? "บันทึกการแก้ไข" : "บันทึกรายการ"}
+          {pending ? "Saving…" : transaction ? "Save changes" : "Save transaction"}
         </Button>
       </DialogFooter>
     </form>
@@ -565,7 +565,7 @@ function FxStepButton({ direction, onStep }: { direction: 1 | -1; onStep: () => 
     <button
       type="button"
       tabIndex={-1}
-      aria-label={`${direction === 1 ? "เพิ่ม" : "ลด"}อัตราแลกเปลี่ยน 0.01 (กดค้างเพื่อเปลี่ยนต่อเนื่อง)`}
+      aria-label={`${direction === 1 ? "Increase" : "Decrease"} the exchange rate by 0.01 (hold to repeat)`}
       {...hold}
       className={cn(
         "flex h-1/2 touch-none select-none items-center justify-center border border-l-0 border-border bg-background text-muted-foreground transition-colors duration-(--duration-fast) outline-none hover:bg-surface-hover hover:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring active:bg-surface-selected",

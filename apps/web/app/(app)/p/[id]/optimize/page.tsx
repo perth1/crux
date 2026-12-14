@@ -42,16 +42,16 @@ async function Optimize({ params }: Pick<PageProps<"/p/[id]/optimize">, "params"
         title="Optimizer"
         description={
           <p>
-            หาสัดส่วนตามทฤษฎี Mean-Variance จากราคาย้อนหลังของสินทรัพย์ที่ถืออยู่ แล้วเทียบกับพอร์ตปัจจุบันบนเส้น
-            Efficient Frontier
+            Mean-variance weights for the assets you hold, from their price history, compared with the current
+            portfolio on the efficient frontier
           </p>
         }
       />
       {risky < 1 ? (
         <EmptyState
           icon={ChartNoAxesCombined}
-          title="ยังไม่มีสินทรัพย์ที่มีราคาให้คำนวณ"
-          description="บันทึกรายการซื้อสินทรัพย์อย่างน้อยหนึ่งรายการ แล้วกลับมาที่หน้านี้"
+          title="No priced assets to optimize yet"
+          description="Record at least one buy, then come back to this page."
         />
       ) : (
         <OptimizerWorkbench

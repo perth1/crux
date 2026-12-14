@@ -13,7 +13,7 @@ export default function StandaloneLayout({ children }: LayoutProps<"/">) {
       </div>
       <aside className="hidden flex-col justify-end border-l bg-surface p-12 lg:flex">
         <p className="max-w-[18ch] text-3xl leading-[1.35] font-semibold tracking-[-0.015em] text-balance">
-          จัดการพอร์ตหลายสินทรัพย์และสัดส่วนการลงทุนในที่เดียว
+          Every asset and your target allocation, in one place
         </p>
       </aside>
     </div>

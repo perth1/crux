@@ -12,10 +12,10 @@ describe("PortfolioInput", () => {
     });
   });
 
-  it("rejects blank and over-long names with Thai messages", () => {
+  it("rejects blank and over-long names with clear messages", () => {
     const blank = PortfolioInput.safeParse({ name: "   " });
     expect(blank.success).toBe(false);
-    expect(blank.error?.issues[0]?.message).toBe("กรุณาตั้งชื่อพอร์ต");
+    expect(blank.error?.issues[0]?.message).toBe("Name the portfolio");
     expect(PortfolioInput.safeParse({ name: "ก".repeat(61) }).success).toBe(false);
     expect(PortfolioInput.safeParse({ name: "ก".repeat(60) }).success).toBe(true);
   });

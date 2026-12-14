@@ -16,11 +16,11 @@ import { formatNumber, formatPercent, formatQuantity, formatSignedChange, format
 import { cn } from "@/lib/utils";
 
 const MODES: { key: RebalanceMode; label: string; hint: string }[] = [
-  { key: "full", label: "ปรับทั้งพอร์ต", hint: "ปรับเพิ่มและลดแต่ละกลุ่มให้กลับสู่เป้าหมาย มูลค่ารวมเท่าเดิม" },
+  { key: "full", label: "Full rebalance", hint: "Add to and reduce each class to bring it back to target; the total value stays the same." },
   {
     key: "contribution",
-    label: "ใส่เงินเพิ่มอย่างเดียว",
-    hint: "แบ่งเงินใหม่ให้กลุ่มที่ต่ำกว่าเป้าหมาย ตามสัดส่วนที่ขาด โดยไม่ลดสินทรัพย์ที่มีอยู่",
+    label: "Contribution only",
+    hint: "Split new money across the classes below target, in proportion to the shortfall, without reducing any holding.",
   },
 ];
 
@@ -51,7 +51,7 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <div role="group" aria-label="วิธีปรับสัดส่วน" className="inline-flex w-fit rounded-md bg-surface p-0.5">
+          <div role="group" aria-label="Rebalance method" className="inline-flex w-fit rounded-md bg-surface p-0.5">
             {MODES.map((m) => (
               <button
                 key={m.key}
@@ -74,7 +74,7 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
         </div>
         {mode === "contribution" && (
           <div className="flex flex-col gap-1.5 sm:w-56">
-            <Label htmlFor="contribution">เงินที่จะใส่เพิ่ม</Label>
+            <Label htmlFor="contribution">New contribution</Label>
             <div className="relative">
               <Input
                 id="contribution"
@@ -90,7 +90,7 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
                 autoFocus
               />
               <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-muted-foreground">
-                บาท
+                THB
               </span>
             </div>
           </div>
@@ -98,31 +98,31 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
       </div>
 
       <dl className="grid grid-cols-2 gap-px border-y bg-divider sm:grid-cols-4">
-        <Stat label="มูลค่าหลังปรับ" value={formatTHB(plan.totalAfter)} />
-        <Stat label="ยอดปรับเพิ่มรวม" value={formatTHB(increase.toString())} />
-        <Stat label="ยอดปรับลดรวม" value={formatTHB(decrease.toString())} />
-        <Stat label="ห่างจากเป้าหมายมากสุดหลังปรับ" value={formatPercent(plan.maxDeviation)} />
+        <Stat label="Value after rebalance" value={formatTHB(plan.totalAfter)} />
+        <Stat label="Total increases" value={formatTHB(increase.toString())} />
+        <Stat label="Total decreases" value={formatTHB(decrease.toString())} />
+        <Stat label="Largest deviation after rebalance" value={formatPercent(plan.maxDeviation)} />
       </dl>
 
       <div className="relative overflow-x-auto [&_tbody:last-child>tr:last-child]:border-b-0">
         <table className="w-full min-w-[760px] border-collapse text-sm">
-          <caption className="sr-only">จำนวนเงินที่ต้องปรับแต่ละสินทรัพย์เพื่อกลับสู่เป้าหมาย</caption>
+          <caption className="sr-only">Amount to change in each asset to return to target</caption>
           <thead>
             <tr className="border-b bg-surface text-left type-label text-muted-foreground">
               <th scope="col" className={TH}>
-                สินทรัพย์
+                Asset
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                มูลค่าปัจจุบัน (บาท)
+                Current value (THB)
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                ปรับ (บาท)
+                Change (THB)
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                ประมาณจำนวนหน่วย
+                Approx. units
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                สัดส่วนหลังปรับ
+                Weight after
               </th>
             </tr>
           </thead>
@@ -134,14 +134,14 @@ export function RebalanceCalculator({ holdings, targets }: { holdings: HoldingVa
                     <span className={cn("size-2.5 shrink-0 rounded-[3px]", ASSET_CLASS_BG[c.assetClass])} aria-hidden />
                     {ASSET_CLASS_LABEL[c.assetClass]}
                     <span className="font-normal text-muted-foreground">
-                      เป้าหมาย <span className="num">{formatPercent(c.target)}</span>
+                      Target <span className="num">{formatPercent(c.target)}</span>
                     </span>
                   </span>
                 </th>
                 <td className={cn(TD, "num text-right font-medium")}>{formatNumber(c.valueThb)}</td>
                 <td className={cn(TD, "num text-right font-medium")}>{signed(c.tradeThb)}</td>
                 <td className={cn(TD, "text-right type-caption text-muted-foreground")}>
-                  {c.unheld && "ยังไม่มีสินทรัพย์ในกลุ่มนี้"}
+                  {c.unheld && "No holdings in this class yet"}
                 </td>
                 <td className={cn(TD, "num text-right font-medium")}>{formatPercent(c.afterWeight)}</td>
               </tr>

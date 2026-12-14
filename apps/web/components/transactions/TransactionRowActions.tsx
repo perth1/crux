@@ -35,7 +35,7 @@ export function TransactionRowActions({
   transaction: EditableTransaction;
   /** False for entry types that can no longer be recorded (old hand-entered dividends and fees). */
   canEdit?: boolean;
-  /** e.g. "ซื้อ PTT 12 ธ.ค. 2569", used in labels and the delete prompt. */
+  /** e.g. "Buy PTT 12 Dec 2026", used in labels and the delete prompt. */
   summary: string;
 }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
@@ -50,7 +50,7 @@ export function TransactionRowActions({
         if (result.warning) toast.warning(result.warning, { duration: 10_000 });
         setDialog(null);
       } else {
-        setError(result.message ?? "ลบไม่สำเร็จ");
+        setError(result.message ?? "Couldn't delete");
       }
     });
 
@@ -58,14 +58,14 @@ export function TransactionRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`จัดการรายการ ${summary}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${summary}`}>
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
           {canEdit && (
             <DropdownMenuItem onSelect={() => setDialog("edit")}>
-              <Pencil aria-hidden /> แก้ไข
+              <Pencil aria-hidden /> Edit
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
@@ -75,7 +75,7 @@ export function TransactionRowActions({
               setDialog("delete");
             }}
           >
-            <Trash2 aria-hidden /> ลบ
+            <Trash2 aria-hidden /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -90,9 +90,9 @@ export function TransactionRowActions({
       <AlertDialog open={dialog === "delete"} onOpenChange={(o) => setDialog(o ? "delete" : null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ลบรายการ {summary}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {summary}?</AlertDialogTitle>
             <AlertDialogDescription>
-              ยอดคงเหลือ เงินสด และกราฟมูลค่าพอร์ตจะคำนวณใหม่จากรายการที่เหลือ
+              Holdings, cash and the value chart will be recalculated from the remaining transactions.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
@@ -101,9 +101,9 @@ export function TransactionRowActions({
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel type="button">ยกเลิก</AlertDialogCancel>
+            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
             <Button variant="destructive" onClick={confirmDelete} disabled={deleting}>
-              {deleting ? "กำลังลบ…" : "ลบรายการ"}
+              {deleting ? "Deleting…" : "Delete transaction"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -198,7 +198,7 @@ describe("target form", () => {
   it("rejects totals other than 100, bad numbers and bands out of range", () => {
     expect(parseTargets(values({ cash: "19.99" }))).toEqual({
       ok: false,
-      fieldErrors: { total: "รวมกันต้องได้ 100.00% (ตอนนี้ 99.99%)" },
+      fieldErrors: { total: "Weights must add up to 100.00% (now 99.99%)" },
     });
     const bad = parseTargets(values({ gold: "1.234", crypto: "101", band: "0.1" }));
     expect(bad.ok).toBe(false);

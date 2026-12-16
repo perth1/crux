@@ -3,8 +3,7 @@ import "server-only";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
-import { StoredText, type ChatMessage, type ConversationItem } from "./schema";
-import { TOOL_LABEL } from "./tools";
+import { StoredText, TOOL_SOURCE, type ChatMessage, type ConversationItem } from "./schema";
 
 /** Recent conversations about one portfolio (RLS: the user's own only). */
 export async function listConversations(portfolioId: string): Promise<ConversationItem[]> {
@@ -51,7 +50,7 @@ export async function getConversation(
         id: r.id,
         role: r.role as ChatMessage["role"],
         text: parsed.data.text,
-        tools: (parsed.data.tools ?? []).map((t) => TOOL_LABEL[t] ?? t),
+        tools: (parsed.data.tools ?? []).map((t) => TOOL_SOURCE[t] ?? t),
       },
     ];
   });

@@ -31,9 +31,20 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
-  /** Labels of the tools the answer used. */
+  /** Sources of the figures in the answer: TOOL_SOURCE names of the tools it used. */
   tools: string[];
 }
+
+/** What each tool's figures are, for the "Sources" line under an answer (TOOL_LABEL says what is running). */
+export const TOOL_SOURCE: Record<string, string> = {
+  get_portfolio_summary: "Portfolio summary",
+  get_risk_metrics: "Risk metrics",
+  simulate_allocation_change: "What-if simulation",
+  run_optimizer: "Optimizer",
+  run_monte_carlo: "Monte Carlo simulation",
+  run_backtest: "Backtest",
+  explain_term: "Glossary",
+};
 
 export const StoredText = z.object({ text: z.string(), tools: z.array(z.string()).optional() });
 

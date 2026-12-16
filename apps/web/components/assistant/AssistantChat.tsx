@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteConversation } from "@/lib/assistant/actions";
 import { disclaimerIn } from "@/lib/assistant/guard";
-import { MAX_MESSAGE_CHARS, type ChatMessage, type ConversationItem, type StreamEvent } from "@/lib/assistant/schema";
+import { MAX_MESSAGE_CHARS, TOOL_SOURCE, type ChatMessage, type ConversationItem, type StreamEvent } from "@/lib/assistant/schema";
 import { formatDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -115,7 +115,8 @@ export function AssistantChat({ portfolioId, conversations, conversation, quota:
             streamed += e.delta;
             setPending((p) => p && { ...p, text: streamed, tool: null });
           } else if (e.type === "tool") {
-            if (!labels.includes(e.label)) labels.push(e.label);
+            const source = TOOL_SOURCE[e.name] ?? e.label;
+            if (!labels.includes(source)) labels.push(source);
             setPending((p) => p && { ...p, tool: e.label, tools: [...labels] });
           } else if (e.type === "replace") {
             streamed = e.text;

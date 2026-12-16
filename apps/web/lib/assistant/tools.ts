@@ -295,14 +295,16 @@ function presentRisk(quant: QuantRiskOut, universe: Universe, valueThb: string, 
     [`cvar95_per_${quant.frequency === "weekly" ? "week" : "day"}`]: `${pct(m.cvar95)} per ${unit} (about ${baht(m.cvar95)})`,
     best_period: `${signedPct(m.best_period)} in one ${unit}`,
     worst_period: `${signedPct(m.worst_period)} in one ${unit}`,
-    risk_contribution: Object.entries(quant.assets)
-      .sort(([, a], [, b]) => b.share - a.share)
-      .map(([id, a]) => ({
-        symbol: symbolOf(id),
-        weight: pct(a.weight),
-        volatility_annual: pct(a.volatility),
-        share_of_portfolio_risk: pct(a.share),
-      })),
+    // One self-contained line per symbol (largest share first): with an array of objects the model
+    // has quoted one asset's weight next to another's risk share.
+    risk_contribution_by_symbol: Object.fromEntries(
+      Object.entries(quant.assets)
+        .sort(([, a], [, b]) => b.share - a.share)
+        .map(([id, a]) => {
+          const s = symbolOf(id);
+          return [s, `${s}: ${pct(a.share)} of portfolio risk (weight ${pct(a.weight)}, annual volatility ${pct(a.volatility)})`];
+        }),
+    ),
     ...dataNotes(universe, quant, symbolOf),
   };
 }

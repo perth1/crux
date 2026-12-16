@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createTools, TOOL_DECLARATIONS, TOOL_LABEL, type ToolOutcome } from "@/lib/assistant/tools";
 import { ASSET_CLASS_LABEL } from "@/lib/assets/meta";
+import { TOOL_SOURCE } from "@/lib/assistant/schema";
 import { policyLabel } from "@/lib/backtest/schema";
 import { OBJECTIVE_LABEL } from "@/lib/optimize/schema";
 
@@ -26,6 +27,8 @@ describe("tool declarations", () => {
   it("describes tools and labels in English, for a prompt that is English", () => {
     const thai = /[\u0E00-\u0E7F]/;
     for (const label of Object.values(TOOL_LABEL)) expect(label).not.toMatch(thai);
+    // Every tool also has a source name for the "Sources" line under an answer.
+    expect(Object.keys(TOOL_SOURCE).sort()).toEqual(Object.keys(TOOL_LABEL).sort());
     expect(JSON.stringify(TOOL_DECLARATIONS)).not.toMatch(thai);
   });
 });
@@ -58,9 +61,9 @@ describe("tools on the fixture portfolio", () => {
     const out = output(await createTools(backend).run("get_risk_metrics", { lookback_years: "3" }));
     expect(calls[0]!.body.lookback_years).toBe(3);
     expect(out.var95_per_week).toMatch(/^\d+\.\d{2}% per week \(about [\d,]+\.\d{2} THB of the 500,000\.00 THB portfolio\)$/);
-    const contribution = out.risk_contribution as unknown as { symbol: string }[];
-    expect(contribution.map((c) => c.symbol)).toContain("BTC");
-    expect(contribution.map((c) => c.symbol)).toContain("Cash");
+    const contribution = out.risk_contribution_by_symbol as unknown as Record<string, string>;
+    expect(contribution.BTC).toMatch(/^BTC: \d+\.\d{2}% of portfolio risk \(weight \d+\.\d{2}%, annual volatility \d+\.\d{2}%\)$/);
+    expect(Object.keys(contribution)).toContain("Cash");
     expect(out.max_drawdown).toMatchObject({ peak: "7 Jan 2022", recovery: "21 Jul 2023" });
   });
 

@@ -40,3 +40,9 @@ question.md
 
 # Hallmark design runs (screenshots, local rotation log)
 .hallmark/
+
+# launch-video clips (scripts/record-video.mjs)
+recordings/
+
+# Remotion launch video (local only)
+video/
